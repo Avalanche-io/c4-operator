@@ -1,0 +1,151 @@
+package queue
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
+)
+
+// capturedJob is a one-unit job with a writable input (its unit must be
+// captured), its pod released and bound to the farm's node.
+func capturedJob(t *testing.T, ns string, q *Queue, now *time.Time, name string) *corev1.Pod {
+	t.Helper()
+	j := job(ns, name, "render", "cpu-"+ns, map[string]string{"frames": "1", "estimateSeconds": "60"}, now.Add(time.Hour))
+	j.Spec.Inputs = []c4v1.WorkInput{{Materialization: "out", MountPath: "/out"}}
+	if err := k8s.Create(context.Background(), j); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, q)
+	return boundPod(t, ns, name, ns+"-cpu-0")
+}
+
+// A unit that must be captured is done only on its node's capture report
+// (the output-tree annotation): the API's own word for succeeded is "the
+// output is added and recorded". Before, a unit whose node never reported
+// counted as done once a timer ran out, with its output missing from the
+// job's. Now it waits for the report, however long that takes.
+func TestACapturedUnitIsDoneOnlyOnItsNodesReport(t *testing.T) {
+	ns, q, now, st := graphFarm(t)
+	p := capturedJob(t, ns, q, now, "slow")
+	*now = now.Add(time.Minute)
+	finish(t, p, corev1.PodSucceeded, *now, 50*time.Second, nil)
+	tick(t, q)
+	*now = now.Add(time.Hour)
+	tick(t, q)
+	tick(t, q)
+	if s := get(t, ns, "slow").Status; s.Phase == "Succeeded" || s.UnitStates["egress"] != "0" || s.Interrupted != 0 {
+		t.Fatalf("an hour with no capture report: phase %s, %v, interrupted %d", s.Phase, s.UnitStates, s.Interrupted)
+	}
+	// The report lands: now it is done, with its output.
+	annotatePod(t, p, map[string]string{c4v1.AnnotationOutputTree: viewID("slow"),
+		c4v1.AnnotationOutputChangeset: writeChangeset(t, st, "frame.exr", "a frame")})
+	tick(t, q)
+	tick(t, q)
+	got := get(t, ns, "slow")
+	if files := outputFiles(t, st, got); got.Status.Phase != "Succeeded" || len(files) != 1 || files[0] != "frame.exr" {
+		t.Fatalf("after the report: phase %s, output %v", got.Status.Phase, files)
+	}
+}
+
+// A unit whose node is gone before it reported its capture lost its
+// output: the farm lost the work, an interruption (OutputNotCaptured). Its
+// attempt is given back and it runs again.
+func TestAnUncapturedUnitWhoseNodeIsGoneRunsAgain(t *testing.T) {
+	ns, q, now, _ := graphFarm(t)
+	ctx := context.Background()
+	p := capturedJob(t, ns, q, now, "lost")
+	// A finalizer that isn't the queue's keeps the finished pod listed
+	// after the queue lets it go, as a slow delete would.
+	p.Finalizers = append(p.Finalizers, "test.c4.avalanche.io/hold")
+	if err := k8s.Update(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		var held corev1.Pod
+		if k8s.Get(context.Background(), client.ObjectKeyFromObject(p), &held) == nil {
+			held.Finalizers = nil
+			k8s.Update(context.Background(), &held)
+		}
+	})
+	*now = now.Add(time.Minute)
+	finish(t, p, corev1.PodSucceeded, *now, 50*time.Second, nil)
+	tick(t, q)
+	var n corev1.Node
+	if err := k8s.Get(ctx, types.NamespacedName{Name: ns + "-cpu-0"}, &n); err != nil {
+		t.Fatal(err)
+	}
+	if err := k8s.Delete(ctx, &n); err != nil {
+		t.Fatal(err)
+	}
+	// Another node of the pool, for the unit to run again on.
+	other := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: ns + "-cpu-1", Labels: map[string]string{"pool": ns + "-cpu"}}}
+	if err := k8s.Create(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	other.Status.Conditions = []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}}
+	if err := k8s.Status().Update(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { k8s.Delete(context.Background(), other) })
+	tick(t, q)
+	tick(t, q)
+	s := get(t, ns, "lost").Status
+	if s.Phase == "Succeeded" || len(s.UnitStates["succeeded"]) > 0 {
+		t.Fatalf("a unit whose node is gone with its output counted as done: phase %s, %v", s.Phase, s.UnitStates)
+	}
+	if s.Interrupted != 1 || s.Interruptions[0].Reason != "OutputNotCaptured" || s.Interruptions[0].Node != ns+"-cpu-0" || s.Attempts != "" {
+		t.Fatalf("not an interruption: %d %+v, attempts %q", s.Interrupted, s.Interruptions, s.Attempts)
+	}
+	// The old pod is still listed: it is recorded once, however many ticks
+	// see it.
+	tick(t, q)
+	tick(t, q)
+	if s := get(t, ns, "lost").Status; s.Interrupted != 1 {
+		t.Fatalf("the lost output was recorded again: %d %+v", s.Interrupted, s.Interruptions)
+	}
+	var again []corev1.Pod
+	for _, pod := range unitPods(t, ns, "lost") {
+		if pod.UID != p.UID {
+			again = append(again, pod)
+		}
+	}
+	if len(again) != 1 || again[0].Annotations[c4v1.AnnotationAttempt] != "1" {
+		t.Fatalf("not run again as attempt 1: %v", unitsOf(again))
+	}
+}
+
+// A unit whose node reported its capture with no changeset changed
+// nothing, and is done.
+func TestACapturedUnitThatChangedNothingIsDone(t *testing.T) {
+	ns, q, now, _ := graphFarm(t)
+	p := capturedJob(t, ns, q, now, "nochange")
+	*now = now.Add(time.Minute)
+	finish(t, p, corev1.PodSucceeded, *now, 50*time.Second, map[string]string{c4v1.AnnotationOutputTree: viewID("unchanged")})
+	tick(t, q)
+	if s := get(t, ns, "nochange").Status; s.Phase != "Succeeded" || s.Interrupted != 0 {
+		t.Fatalf("a captured unit that changed nothing: phase %s, interrupted %d", s.Phase, s.Interrupted)
+	}
+}
+
+// annotatePod plays a node daemon writing annotations on a finished pod.
+func annotatePod(t *testing.T, p *corev1.Pod, ann map[string]string) {
+	t.Helper()
+	ctx := context.Background()
+	if err := k8s.Get(ctx, client.ObjectKeyFromObject(p), p); err != nil {
+		t.Fatal(err)
+	}
+	patch := client.MergeFrom(p.DeepCopy())
+	for k, v := range ann {
+		p.Annotations[k] = v
+	}
+	if err := k8s.Patch(ctx, p, patch); err != nil {
+		t.Fatal(err)
+	}
+}

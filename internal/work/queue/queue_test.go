@@ -100,7 +100,7 @@ func farm(t *testing.T, pool string, nodes, slots int) (string, *Queue, *time.Ti
 	}
 	now := time.Date(2026, 10, 16, 9, 0, 0, 0, time.UTC)
 	q := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
-		Now: func() time.Time { return now }, CaptureWait: time.Minute}
+		Now: func() time.Time { return now }}
 	t.Cleanup(func() {
 		k8s.Delete(ctx, p)
 		for i := 0; i < nodes; i++ {
@@ -345,7 +345,7 @@ func TestYieldedUnitResumesFromItsCapturedView(t *testing.T) {
 		t.Fatalf("the relaunch does not mount the captured view, or counted the yield as a failure: %+v", pods[0].Annotations)
 	}
 	// A restarted queue keeps the record of the yield.
-	q2 := &Queue{Client: k8s, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait}
+	q2 := &Queue{Client: k8s, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now}
 	*now = now.Add(20 * time.Second)
 	tick(t, q2)
 	st = get(t, ns, "train").Status
