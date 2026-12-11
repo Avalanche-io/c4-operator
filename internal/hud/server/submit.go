@@ -82,6 +82,9 @@ func (s *Server) project(m *model, v *api.Viewer, project, ns string) (string, s
 	case project != "":
 		ns = m.homeNamespace(project)
 		if ns == "" {
+			if err := m.ownsNone(project); err != nil && v.Sees(project) {
+				return "", "", err
+			}
 			return "", "", fmt.Errorf("no project %s", project)
 		}
 	default:

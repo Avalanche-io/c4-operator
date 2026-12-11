@@ -606,3 +606,22 @@ func (m *model) homeNamespace(project string) string {
 	}
 	return ""
 }
+
+// ownsNone says why a Project that exists owns none of the namespaces it
+// lists: each is also listed by another Project. nil when it doesn't
+// exist or lists none.
+func (m *model) ownsNone(project string) error {
+	for _, p := range m.projects {
+		if p.Name != project || len(p.Spec.Namespaces) == 0 {
+			continue
+		}
+		var why []string
+		for _, ns := range p.Spec.Namespaces {
+			if err := m.nsConflict[ns]; err != nil {
+				why = append(why, err.Error())
+			}
+		}
+		return fmt.Errorf("project %s owns no namespace: each one it lists is also listed by another Project (%s)", project, strings.Join(why, "; "))
+	}
+	return nil
+}
