@@ -74,12 +74,14 @@ type Queue struct {
 	// indexes (fold.go, loadIndex), bounded by maxRecordReadsPerTick.
 	recordReads int
 	st          sched.State
-	jobs        map[types.UID]*jobMem
-	spentMu     sync.Mutex
-	spent       map[string]float64 // burst dollars per project today
-	ledger      spendLedger        // its saved copy (burstledger.go)
-	day         int
-	last        time.Time
+	// stLoaded: st was rebuilt from the records (schedstate.go).
+	stLoaded bool
+	jobs     map[types.UID]*jobMem
+	spentMu  sync.Mutex
+	spent    map[string]float64 // burst dollars per project today
+	ledger   spendLedger        // its saved copy (burstledger.go)
+	day      int
+	last     time.Time
 	// Loc is the farm's time zone, for the times in estimate messages.
 	Loc *time.Location
 	// Signer signs the queue's decisions and job records; nil signs none.
@@ -810,6 +812,11 @@ func (q *Queue) Tick(ctx context.Context) error {
 	q.noteSafepoints(views, now)
 	snap := q.snapshot(now, poolInfo, projects.Items, views)
 	cfg := q.schedCfg()
+	if !q.stLoaded {
+		// A new leader: the policy's state, from what is recorded.
+		q.st = *sched.StateFrom(q.stateFromRecords(views))
+		q.stLoaded = true
+	}
 	var before sched.StateDoc
 	if q.Recorder != nil {
 		before = q.st.Doc()
@@ -1887,6 +1894,7 @@ func (q *Queue) act(ctx context.Context, now time.Time, dec sched.Decisions, vie
 		}
 		v.mem.attempts[idx]++
 		pod := q.podFor(v, idx, v.mem.attempts[idx], p)
+		pod.Annotations[c4v1.AnnotationDispatchTier] = string(d.Tier)
 		basis := ""
 		if node != "" {
 			// Created bound: no runner binds it, and kube-scheduler never
