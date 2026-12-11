@@ -49,6 +49,16 @@ type Volume struct {
 	// copies its files and never links them. Kept across kubelet's retries,
 	// and across a publish of the same volume again (upperMayBeWritten).
 	Detached bool `json:"detached,omitempty"`
+	// CaptureError is the last failed capture's error, kept across
+	// kubelet's retries so the pod's egress note says it until a capture
+	// succeeds (the record goes then).
+	CaptureError string `json:"captureError,omitempty"`
+}
+
+// egress is the egress note for a capture done bytes of of in: progress,
+// with the last failed capture's error until one succeeds.
+func (v *Volume) egress(done, of int64) Egress {
+	return Egress{Bytes: done, Of: of, Error: v.CaptureError}
 }
 
 // PublishRequest is a NodePublishVolume call.
@@ -456,13 +466,16 @@ func (d *Daemon) capture(ctx context.Context, vol *Volume) error {
 	ch := d.captures.DoChan(vol.ID, func() (any, error) {
 		bctx, cancel := context.WithTimeout(context.Background(), d.Cfg.PublishTimeout)
 		defer cancel()
-		return nil, d.runCapture(bctx, vol)
+		err := d.runCapture(bctx, vol)
+		if err != nil {
+			// Noted here, not by the waiting call: kubelet's call may have
+			// given up on a slow capture before it failed.
+			d.noteCaptureFailed(vol, err)
+		}
+		return nil, err
 	})
 	select {
 	case r := <-ch:
-		if r.Err != nil {
-			d.noteCaptureFailed(ctx, vol, r.Err)
-		}
 		return r.Err
 	case <-ctx.Done():
 		return fmt.Errorf("capture of %s is still running; kubelet will retry: %w", vol.ID, ctx.Err())
@@ -470,11 +483,16 @@ func (d *Daemon) capture(ctx context.Context, vol *Volume) error {
 }
 
 // noteCaptureFailed writes a failed capture's error into the pod's egress
-// note. Kubelet tries the unpublish, and so the capture, again; the queue
-// waits for the capture report meanwhile, and the note is how a capture
-// that keeps failing is seen.
-func (d *Daemon) noteCaptureFailed(ctx context.Context, vol *Volume, err error) {
-	d.note(vol.Namespace, vol.Pod, vol.PodUID, c4v1.AnnotationEgress).set(ctx, Egress{Error: err.Error()}, true)
+// note, and saves it with the volume so the next try's progress keeps
+// saying it. Kubelet tries the unpublish, and so the capture, again; the
+// queue waits for the capture report meanwhile, and the note is how a
+// capture that keeps failing is seen.
+func (d *Daemon) noteCaptureFailed(vol *Volume, err error) {
+	vol.CaptureError = err.Error()
+	d.saveVolume(vol) // a lost save only costs the note on the next try
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d.note(vol.Namespace, vol.Pod, vol.PodUID, c4v1.AnnotationEgress).set(ctx, vol.egress(0, 0), true)
 }
 
 func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
@@ -502,7 +520,7 @@ func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
 		// mount was busy and only detached: then something can still
 		// write the upper, and its files are copied.
 		Consume:  vol.consumable(),
-		Progress: func(done, of int64) { egress.set(ctx, Egress{Bytes: done, Of: of}, false) },
+		Progress: func(done, of int64) { egress.set(ctx, vol.egress(done, of), false) },
 	})
 	if err != nil {
 		metrics.NodeCapture.WithLabelValues(p.Name, "error").Inc()
