@@ -152,3 +152,42 @@ func TestAStoreURLStatingCredentialsIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// The endpoint is a URL too: user info in it is refused the same way, and
+// the store's name (Redact) never carries it. Nor does any refusal repeat
+// credentials, whatever else is wrong with the URL.
+func TestCredentialsInAnEndpointOrABadURLAreNeverRepeated(t *testing.T) {
+	creds := Credentials{AccessKeyID: "AK", SecretAccessKey: "SK"}
+	for _, raw := range []string{
+		"s3://bkt/?endpoint=" + url.QueryEscape("AKIAEXAMPLE:hunter2@minio:9000"),
+		"s3://bkt/?endpoint=" + url.QueryEscape("https://AKIAEXAMPLE:hunter2@minio:9000"),
+		"s3://bkt/?endpoint=" + url.QueryEscape("https://s3.amazonaws.com@evil.example"),
+	} {
+		sh, err := Open(raw, creds)
+		if err == nil {
+			t.Errorf("%s opened, named %s", raw, sh.Name())
+			continue
+		}
+		if strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), "AKIAEXAMPLE") {
+			t.Errorf("%s: the refusal repeats the credentials: %v", raw, err)
+		}
+	}
+	if r := Redact("s3://bkt/?endpoint=" + url.QueryEscape("https://AKIAEXAMPLE:hunter2@minio:9000")); strings.Contains(r, "hunter2") || strings.Contains(r, "AKIAEXAMPLE") {
+		t.Errorf("Redact kept an endpoint's credentials: %s", r)
+	}
+	for _, raw := range []string{
+		"s3://AKIAEXAMPLE:hunter2@/p/",
+		"s3://AKIAEXAMPLE:hunter2@bkt:x/",
+		"s3://AKIAEXAMPLE:hunter2@bkt%zz/",
+		"S3://AKIAEXAMPLE:hunter2@bkt/",
+	} {
+		_, err := Open(raw, creds)
+		if err == nil {
+			t.Errorf("%s opened", raw)
+			continue
+		}
+		if strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), "AKIAEXAMPLE") {
+			t.Errorf("%s: the refusal repeats the credentials: %v", raw, err)
+		}
+	}
+}
