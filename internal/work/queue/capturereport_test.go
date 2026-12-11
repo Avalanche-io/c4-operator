@@ -13,6 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
+	"github.com/Avalanche-io/c4-operator/internal/work/class"
 )
 
 // capturedJob is a one-unit job with a writable input (its unit must be
@@ -180,7 +181,8 @@ func TestAFailedCaptureNeedsAPerson(t *testing.T) {
 	*now = now.Add(statusEvery) // a change only to conditions is written at most this often
 	tick(t, q)
 	c := meta.FindStatusCondition(get(t, ns, "refused").Status.Conditions, c4v1.ConditionNeedsPerson)
-	if c == nil || c.Status != metav1.ConditionTrue || c.Reason != c4v1.NeedsCapture || !strings.Contains(c.Message, "quota exceeded") {
+	if c == nil || c.Status != metav1.ConditionTrue || c.Reason != c4v1.NeedsCapture || !strings.Contains(c.Message, "quota exceeded") ||
+		!strings.HasPrefix(c.Message, "unit ") {
 		t.Fatalf("a failed capture: %+v", c)
 	}
 	// The node tries again and the capture lands: done, and nobody is
@@ -192,5 +194,27 @@ func TestAFailedCaptureNeedsAPerson(t *testing.T) {
 	got := get(t, ns, "refused")
 	if c := meta.FindStatusCondition(got.Status.Conditions, c4v1.ConditionNeedsPerson); got.Status.Phase != "Succeeded" || c != nil {
 		t.Fatalf("after the capture: phase %s, needs %+v", got.Status.Phase, c)
+	}
+}
+
+// A capture error never takes the place of another reason a person is
+// needed: each of those has an action in the farm and an incident of its
+// own, and a capture is fixed outside it. Here, a job with no plan.
+func TestACaptureErrorTakesNoOtherReasonsPlace(t *testing.T) {
+	plan := &class.Plan{Units: []class.Unit{{Index: 0, Label: "1001", Slots: 1}}}
+	for _, c := range []struct {
+		plan *class.Plan
+		want string
+	}{{nil, c4v1.NeedsStuck}, {plan, c4v1.NeedsCapture}} {
+		v := &view{job: &c4v1.WorkJob{}, mem: &jobMem{plan: c.plan}, captureErr: map[int]string{0: "store refused the upload"}}
+		var st c4v1.WorkJobStatus
+		needsPerson(&st, v, nil, 0, 0, "", "", 1)
+		got := meta.FindStatusCondition(st.Conditions, c4v1.ConditionNeedsPerson)
+		if got == nil || got.Reason != c.want {
+			t.Errorf("plan %v: NeedsPerson %+v, want reason %s", c.plan != nil, got, c.want)
+		}
+		if c.want == c4v1.NeedsCapture && !strings.HasPrefix(got.Message, "unit 1001's output") {
+			t.Errorf("the message doesn't name the unit: %s", got.Message)
+		}
 	}
 }

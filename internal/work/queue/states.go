@@ -283,10 +283,6 @@ func needsPerson(st *c4v1.WorkJobStatus, v *view, approval *c4v1.CapacityRequest
 		if len(open) > 0 {
 			msg += fmt.Sprintf("; %s for information too", plural(len(open), "a unit waits", fmt.Sprintf("%d units wait", len(open))))
 		}
-	case len(v.captureErr) > 0:
-		first := slices.Min(slices.Collect(maps.Keys(v.captureErr)))
-		reason, msg = c4v1.NeedsCapture, plural(len(v.captureErr), "a finished unit's output", fmt.Sprintf("%d finished units' output", len(v.captureErr)))+
-			" could not be captured, so "+plural(len(v.captureErr), "it is", "they are")+" not done; fix what the node said, and it tries again: "+v.captureErr[first]
 	case len(open) > 0:
 		reason, msg = c4v1.NeedsInformation, "needs information: "+v.mem.needs[open[0]].text
 		if len(open) > 1 {
@@ -315,6 +311,16 @@ func needsPerson(st *c4v1.WorkJobStatus, v *view, approval *c4v1.CapacityRequest
 		reason, msg = c4v1.NeedsStuck, "it waits on "+v.stuckOn+", which failed"
 	case approval != nil:
 		reason, msg = c4v1.NeedsApproval, approvalWords(approval)
+	case len(v.captureErr) > 0:
+		// Last: every reason above has an action in the farm and an
+		// incident of its own, and a capture is fixed outside it, so it
+		// never takes their place.
+		first := slices.Min(slices.Collect(maps.Keys(v.captureErr)))
+		what := "unit " + unitLabel(v, first) + "'s output"
+		if n := len(v.captureErr); n > 1 {
+			what = fmt.Sprintf("%d finished units' output (first, unit %s)", n, unitLabel(v, first))
+		}
+		reason, msg = c4v1.NeedsCapture, what+" could not be captured, so it is not done; fix what the node said, and it tries again: "+v.captureErr[first]
 	}
 	if reason == "" {
 		meta.RemoveStatusCondition(&st.Conditions, c4v1.ConditionNeedsPerson)
@@ -364,4 +370,13 @@ func escalatedTo(m *jobMem) string {
 	}
 	sort.Strings(to)
 	return " to " + strings.Join(to, ", ")
+}
+
+// unitLabel is what a person reads for unit idx: its plan label, or its
+// index.
+func unitLabel(v *view, idx int) string {
+	if p := v.mem.plan; p != nil && idx < len(p.Units) && p.Units[idx].Label != "" {
+		return p.Units[idx].Label
+	}
+	return strconv.Itoa(idx)
 }
