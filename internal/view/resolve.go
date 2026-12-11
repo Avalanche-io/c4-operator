@@ -270,9 +270,6 @@ func (r *resolver) resolveID(id c4.ID, depth int) ([][]item, error) {
 // resolveData returns the chain of item sets a description resolves to,
 // base first.
 func (r *resolver) resolveData(data []byte, depth int) ([][]item, error) {
-	if c4m.IsJournal(data) {
-		return nil, fmt.Errorf("this is a c4 store journal, not a description")
-	}
 	// A changeset or chain stored before 2026-11-09 ends with the bare ID
 	// of the view it resolves to, which the c4m library refuses. It is a
 	// stored object named by ID in signed records, so it is still read,
