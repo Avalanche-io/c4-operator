@@ -51,23 +51,38 @@ func OpenTreeSource(dir string) (*TreeSource, error) {
 
 // Stat returns the stored size of id.
 //
-// Absent is an error wrapping os.ErrNotExist; a lookup that met another
+// Absent is an error wrapping os.ErrNotExist; an open that met another
 // error (a permission error, EIO) returns it, since whether the object is
 // there is then unknown, and an import that took it for absent would
-// record the file with a null size (TreeStore.Lookup).
+// record the file with a null size.
 func (s *TreeSource) Stat(id c4.ID) (int64, error) {
-	p, err := s.TS.Lookup(id)
-	if err != nil && (os.IsNotExist(err) || errors.Is(err, os.ErrNotExist)) {
+	n, ok, err := treeSize(s.TS, id)
+	if err == nil && !ok {
 		return 0, fmt.Errorf("%s: %w", id, os.ErrNotExist)
 	}
+	return n, err
+}
+
+// treeSize is id's size in ts, whether ts holds it, or the error an open
+// met that leaves that unknown (never read as absent).
+func treeSize(ts *store.TreeStore, id c4.ID) (int64, bool, error) {
+	rc, err := ts.Open(id)
 	if err != nil {
-		return 0, err
+		if os.IsNotExist(err) || errors.Is(err, os.ErrNotExist) {
+			return 0, false, nil
+		}
+		return 0, false, err
 	}
-	st, err := os.Stat(p)
+	defer rc.Close()
+	f, ok := rc.(*os.File)
+	if !ok {
+		return 0, false, fmt.Errorf("%s: the tree store opened a %T, not a file", id, rc)
+	}
+	st, err := f.Stat()
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return st.Size(), nil
+	return st.Size(), true, nil
 }
 
 // Open opens id.
@@ -100,19 +115,22 @@ func (s *TreeSink) Copy(_ context.Context, id c4.ID, _ int64, src Source) (bool,
 // Open reads an object back (view.Store), for records.
 func (s *TreeSink) Open(id c4.ID) (io.ReadCloser, error) { return s.TS.Open(id) }
 
+// writeTree stores r as id in ts, checking it is id's: the tree store's
+// Put hashes as it writes and files the bytes under the ID they have, so
+// bytes that are not id's are never under id (they are under their own,
+// harmless) and are refused here.
 func writeTree(ts *store.TreeStore, id c4.ID, r io.Reader) error {
-	w, err := ts.Create(id)
-	if errors.Is(err, os.ErrExist) {
+	if ts.Has(id) {
 		return nil
 	}
+	got, err := ts.Put(r)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(w, r); err != nil {
-		w.Close()
-		return err
+	if got != id {
+		return fmt.Errorf("%s: the bytes given for it are %s", id, got)
 	}
-	return w.Close()
+	return nil
 }
 
 // ShardedSink writes to the project's sharded authoritative store. Each
@@ -171,18 +189,7 @@ type Sizer interface {
 
 // Size implements Sizer.
 func (s *TreeSink) Size(_ context.Context, id c4.ID) (int64, bool, error) {
-	p, err := s.TS.Lookup(id)
-	if err != nil && (os.IsNotExist(err) || errors.Is(err, os.ErrNotExist)) {
-		return 0, false, nil
-	}
-	if err != nil {
-		return 0, false, err
-	}
-	st, err := os.Stat(p)
-	if err != nil {
-		return 0, false, err
-	}
-	return st.Size(), true, nil
+	return treeSize(s.TS, id)
 }
 
 // Size implements Sizer.
