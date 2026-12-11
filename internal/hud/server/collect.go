@@ -85,11 +85,7 @@ func (s *Server) collect(ctx context.Context) error {
 	sort.Slice(m.pools, func(i, j int) bool { return m.pools[i].Name < m.pools[j].Name })
 	sort.Slice(m.projects, func(i, j int) bool { return m.projects[i].Name < m.projects[j].Name })
 	sort.Slice(m.nodes, func(i, j int) bool { return m.nodes[i].Name < m.nodes[j].Name })
-	for _, p := range m.projects {
-		for _, ns := range p.Spec.Namespaces {
-			m.nsProject[ns] = p.Name
-		}
-	}
+	m.nsProject = nsOwners(m.projects)
 	prev := s.current()
 	for i := range jobs.Items {
 		rec := s.jobRecord(m, prev, jobs.Items[i])
@@ -581,4 +577,15 @@ func (s *Server) planOf(key string) (*class.Plan, int64) {
 		return nil, 0
 	}
 	return s.Plans(key)
+}
+
+// nsOwners maps each namespace to the Project that lists it.
+func nsOwners(projects []c4v1.Project) map[string]string {
+	out := map[string]string{}
+	for _, p := range projects {
+		for _, ns := range p.Spec.Namespaces {
+			out[ns] = p.Name
+		}
+	}
+	return out
 }
