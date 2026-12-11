@@ -250,7 +250,7 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 	if region == "" {
 		region = "us-east-1"
 	}
-	if !store.ValidRegion(region) {
+	if !validRegion(region) {
 		return nil, fmt.Errorf("S3 store %s: region %q is not a region name", Redact(raw), region)
 	}
 	if creds == nil {
@@ -274,7 +274,7 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 		region:   region,
 		endpoint: endpoint,
 		creds:    creds,
-		client: store.NoRedirects(&http.Client{Transport: &http.Transport{
+		client: noRedirects(&http.Client{Transport: &http.Transport{
 			MaxIdleConnsPerHost:   64,
 			ResponseHeaderTimeout: 60 * time.Second,
 			IdleConnTimeout:       90 * time.Second,
@@ -481,11 +481,7 @@ func openTree(root string) (Shard, error) {
 func (s *treeShard) Name() string { return "file://" + s.root }
 
 func (s *treeShard) Get(_ context.Context, id c4.ID, offset int64) (io.ReadCloser, int64, int64, error) {
-	p, err := s.lookup(id)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	f, err := os.Open(p)
+	f, err := s.open(id)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -501,24 +497,33 @@ func (s *treeShard) Get(_ context.Context, id c4.ID, offset int64) (io.ReadClose
 	return f, st.Size(), offset, nil
 }
 
-// lookup is the tree store's three-way answer (TreeStore.Lookup): the
-// object's path; ErrNotFound when no level of the store holds a copy; or
-// the error a lookup met (a permission error, EIO), when whether the object
-// is there is unknown, which is never read as absent.
-func (s *treeShard) lookup(id c4.ID) (string, error) {
-	p, err := s.ts.Lookup(id)
-	if err != nil && (os.IsNotExist(err) || errors.Is(err, fs.ErrNotExist)) {
-		return "", fmt.Errorf("%s: %w", id, ErrNotFound)
+// open is the tree store's three-way answer, through its Open: the
+// object; ErrNotFound when no level of the store holds a copy; or the
+// error the open met (a permission error, EIO), when whether the object is
+// there is unknown, which is never read as absent.
+func (s *treeShard) open(id c4.ID) (*os.File, error) {
+	rc, err := s.ts.Open(id)
+	if err != nil {
+		if os.IsNotExist(err) || errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("%s: %w", id, ErrNotFound)
+		}
+		return nil, err
 	}
-	return p, err
+	f, ok := rc.(*os.File)
+	if !ok {
+		rc.Close()
+		return nil, fmt.Errorf("%s: the tree store opened a %T, not a file", id, rc)
+	}
+	return f, nil
 }
 
 func (s *treeShard) Head(_ context.Context, id c4.ID) (int64, error) {
-	p, err := s.lookup(id)
+	f, err := s.open(id)
 	if err != nil {
 		return 0, err
 	}
-	st, err := os.Stat(p)
+	defer f.Close()
+	st, err := f.Stat()
 	if err != nil {
 		return 0, err
 	}

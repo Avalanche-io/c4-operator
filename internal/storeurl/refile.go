@@ -200,13 +200,15 @@ type asideTaker interface {
 // name, named by the ID it was under, and answers its bytes. A store
 // opened again places whatever is left aside (Sharded.mend).
 func (s *treeShard) setAside(id c4.ID) (string, []byte, error) {
-	p, err := s.lookup(id)
+	f, err := s.open(id)
 	if errors.Is(err, ErrNotFound) {
 		return "", nil, nil
 	}
 	if err != nil {
 		return "", nil, err
 	}
+	p := f.Name()
+	f.Close()
 	if filepath.Base(p) != id.String() {
 		return "", nil, fmt.Errorf("%s is still being written", id)
 	}
