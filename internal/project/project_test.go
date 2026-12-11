@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -58,5 +59,34 @@ func TestVerifiesFills(t *testing.T) {
 	r = &Registry{Cache: failingList{}}
 	if !r.VerifiesFills(ctx, lax) {
 		t.Error("a shared project whose partners can't be listed doesn't verify")
+	}
+}
+
+// A namespace belongs to at most one Project (DESIGN 6.1); one listed by
+// more than one belongs to none of them until that is fixed, and every
+// lookup says so, naming the Projects. The registry has refused it since
+// it was written; Owners is the same rule for a list in hand (the queue's,
+// the HUD's), so no reader builds its own map.
+func TestANamespaceListedTwiceBelongsToNone(t *testing.T) {
+	s := runtime.NewScheme()
+	c4v1.AddToScheme(s)
+	a := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-a"}, Spec: c4v1.ProjectSpec{Namespaces: []string{"shared", "a-only"}}}
+	b := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-b"}, Spec: c4v1.ProjectSpec{Namespaces: []string{"shared"}}}
+	c := fake.NewClientBuilder().WithScheme(s).WithObjects(a, b).
+		WithIndex(&c4v1.Project{}, NamespaceIndex, IndexNamespaces).Build()
+	r := &Registry{Cache: c}
+	if _, err := r.ForNamespace(context.Background(), "shared"); err == nil ||
+		!strings.Contains(err.Error(), "show-a") || !strings.Contains(err.Error(), "show-b") {
+		t.Errorf("ForNamespace(shared): %v, want a refusal naming both Projects", err)
+	}
+	if p, err := r.ForNamespace(context.Background(), "a-only"); err != nil || p.Name != "show-a" {
+		t.Errorf("ForNamespace(a-only): %v %v", p, err)
+	}
+	owner, conflict := Owners([]c4v1.Project{*a, *b})
+	if _, ok := owner["shared"]; ok || conflict["shared"] == nil || owner["a-only"] != "show-a" {
+		t.Errorf("Owners: %v, conflicts %v", owner, conflict)
+	}
+	if err := conflict["shared"]; err == nil || !strings.Contains(err.Error(), "show-a") || !strings.Contains(err.Error(), "show-b") {
+		t.Errorf("the conflict doesn't name both Projects: %v", err)
 	}
 }

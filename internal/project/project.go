@@ -11,6 +11,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
@@ -72,13 +74,53 @@ func (r *Registry) ForNamespace(ctx context.Context, ns string) (*c4v1.Project, 
 	if err := r.Cache.List(ctx, &list, client.MatchingFields{NamespaceIndex: ns}); err != nil {
 		return nil, err
 	}
-	switch len(list.Items) {
-	case 0:
-		return nil, fmt.Errorf("%w: %s", ErrNoProject, ns)
-	case 1:
-		return &list.Items[0], nil
+	names := make([]string, 0, len(list.Items))
+	for _, p := range list.Items {
+		names = append(names, p.Name)
 	}
-	return nil, fmt.Errorf("namespace %s is listed by %d Projects; a namespace belongs to at most one", ns, len(list.Items))
+	if err := owner(ns, names); err != nil {
+		return nil, err
+	}
+	return &list.Items[0], nil
+}
+
+// owner is nil when exactly one Project lists namespace ns, else why it
+// belongs to none: ErrNoProject, or more than one lists it. A namespace
+// belongs to at most one Project (DESIGN 6.1); one listed by several
+// belongs to none of them until that is fixed, so it gives no Project's
+// store, quotas or rights to anyone.
+func owner(ns string, listing []string) error {
+	switch len(listing) {
+	case 0:
+		return fmt.Errorf("%w: %s", ErrNoProject, ns)
+	case 1:
+		return nil
+	}
+	sorted := slices.Sorted(slices.Values(listing))
+	return fmt.Errorf("namespace %s is listed by %d Projects (%s); a namespace belongs to at most one, and until one of them drops it, it belongs to none", ns, len(listing), strings.Join(sorted, ", "))
+}
+
+// Owners is ForNamespace for every namespace a list of Projects names:
+// each namespace's owner, and for each listed by more than one, the error
+// that says so. Every reader that maps namespaces to Projects uses it.
+func Owners(ps []c4v1.Project) (map[string]string, map[string]error) {
+	listing := map[string][]string{}
+	for _, p := range ps {
+		for _, ns := range p.Spec.Namespaces {
+			if !slices.Contains(listing[ns], p.Name) {
+				listing[ns] = append(listing[ns], p.Name)
+			}
+		}
+	}
+	own, conflict := map[string]string{}, map[string]error{}
+	for ns, names := range listing {
+		if err := owner(ns, names); err != nil {
+			conflict[ns] = err
+			continue
+		}
+		own[ns] = names[0]
+	}
+	return own, conflict
 }
 
 // Get returns a Project by name.
