@@ -108,13 +108,20 @@ func (s *Server) unitViewer(ctx context.Context, tok string) (*api.Viewer, error
 		v.Unit.Attempt = n
 	}
 	if m := s.current(); m != nil {
-		for _, pr := range m.projects {
-			if slices.Contains(pr.Spec.Namespaces, ns) {
-				v.Projects = append(v.Projects, pr.Name)
-			}
-		}
+		v.Projects = append(v.Projects, unitProjects(m, ns)...)
 	}
 	return v, nil
+}
+
+// unitProjects are the Projects a unit in namespace ns belongs to.
+func unitProjects(m *model, ns string) []string {
+	var out []string
+	for _, pr := range m.projects {
+		if slices.Contains(pr.Spec.Namespaces, ns) {
+			out = append(out, pr.Name)
+		}
+	}
+	return out
 }
 
 func first(xs authnv1.ExtraValue) string {
