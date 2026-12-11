@@ -1073,7 +1073,27 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		case p.DeletionTimestamp != nil && p.Status.Phase != corev1.PodSucceeded && p.Status.Phase != corev1.PodFailed:
 			if letGo(p, now) {
 				// Deleted before it was placed, or its node is gone: it
-				// will not end on its own, and nothing ran to record.
+				// will not end on its own.
+				if p.Spec.NodeName != "" && !m.failed[idx] && !m.succeeded[idx] {
+					// It ran, and its node never ended it: the farm stopped
+					// it, an interruption like any other (interrupt.go).
+					// Recorded once, by its spend record (status keeps the
+					// pods it counted), up to when its delete was asked for.
+					if !m.spentPod[p.UID] {
+						stopped := deleteRequested(p)
+						if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, stopped))/3.6e6) {
+							continue // not recorded yet: kept, tried again next tick
+						}
+						reason := disruption(p)
+						if reason == "" {
+							reason = reasonNodeLost
+						}
+						m.interrupted(idx, p, reason, stopped)
+					}
+					// If its node comes back and ends it, that is not
+					// recorded again.
+					m.foldedPod[p.UID] = true
+				}
 				if err := q.release(ctx, p); err != nil {
 					q.Log.Error(err, "release unit pod", "pod", p.Name)
 				}

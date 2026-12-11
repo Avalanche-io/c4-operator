@@ -44,6 +44,17 @@ type interruptRec struct {
 // interruptedBy says why pod p was stopped by the farm, or "" if it was
 // not: the DisruptionTarget condition's reason, or Deleted.
 func interruptedBy(p *corev1.Pod) string {
+	if r := disruption(p); r != "" {
+		return r
+	}
+	if p.DeletionTimestamp != nil {
+		return "Deleted"
+	}
+	return ""
+}
+
+// disruption is pod p's DisruptionTarget reason, or "" if it has none.
+func disruption(p *corev1.Pod) string {
 	for _, c := range p.Status.Conditions {
 		if c.Type == corev1.DisruptionTarget && c.Status == corev1.ConditionTrue {
 			if c.Reason != "" {
@@ -52,10 +63,21 @@ func interruptedBy(p *corev1.Pod) string {
 			return string(corev1.DisruptionTarget)
 		}
 	}
-	if p.DeletionTimestamp != nil {
-		return "Deleted"
-	}
 	return ""
+}
+
+// reasonNodeLost is the interruption of a pod deleted as it ran that never
+// ended, with no DisruptionTarget reason: its node is gone.
+const reasonNodeLost = "NodeLost"
+
+// deleteRequested is when pod p was asked to stop: the API server stamps a
+// deletion with the time it will be forced, the request plus the grace.
+func deleteRequested(p *corev1.Pod) time.Time {
+	grace := 30 * time.Second
+	if g := p.DeletionGracePeriodSeconds; g != nil {
+		grace = time.Duration(*g) * time.Second
+	}
+	return p.DeletionTimestamp.Time.Add(-grace)
 }
 
 // interrupted records that unit idx's attempt in pod p was interrupted:
