@@ -250,9 +250,6 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 	if region == "" {
 		region = "us-east-1"
 	}
-	if !validRegion(region) {
-		return nil, fmt.Errorf("S3 store %s: region %q is not a region name", Redact(raw), region)
-	}
 	if creds == nil {
 		return nil, fmt.Errorf("S3 store %s needs credentials", Redact(raw))
 	}
@@ -267,6 +264,14 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 	if prefix != "" && !strings.HasSuffix(prefix, "/") {
 		return nil, fmt.Errorf("S3 store %s: the prefix %q must end in \"/\": objects would be stored as %s<id>, outside it", Redact(raw), prefix, prefix)
 	}
+	var rt http.RoundTripper = &http.Transport{
+		MaxIdleConnsPerHost:   64,
+		ResponseHeaderTimeout: 60 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
+	}
+	if endpoint == "" {
+		rt = awsHost{next: rt, host: u.Host + ".s3." + region + ".amazonaws.com"}
+	}
 	return &s3Shard{
 		name:     Redact(raw),
 		bucket:   u.Host,
@@ -274,11 +279,7 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 		region:   region,
 		endpoint: endpoint,
 		creds:    creds,
-		client: noRedirects(&http.Client{Transport: &http.Transport{
-			MaxIdleConnsPerHost:   64,
-			ResponseHeaderTimeout: 60 * time.Second,
-			IdleConnTimeout:       90 * time.Second,
-		}}, 0),
+		client:   noRedirects(&http.Client{Transport: rt}, 0),
 	}, nil
 }
 

@@ -322,19 +322,6 @@ func TestRetriedPartIsTheSamePart(t *testing.T) {
 	}
 }
 
-// A region becomes part of a host name, so it must be a region name.
-func TestRegionMustBeARegionName(t *testing.T) {
-	creds := Credentials{AccessKeyID: "AK", SecretAccessKey: "SK"}
-	for _, r := range []string{"evil.example/x", "us-east-1@evil", "US-EAST-1", "a b"} {
-		if _, err := Open("s3://bucket/?region="+url.QueryEscape(r), creds); err == nil {
-			t.Errorf("region %q accepted", r)
-		}
-	}
-	if _, err := Open("s3://bucket/?region=eu-west-3", creds); err != nil {
-		t.Error(err)
-	}
-}
-
 // Without --aws-instance-role the chain never asks the metadata service:
 // an importer whose Secret is missing fails rather than writing as the
 // machine.

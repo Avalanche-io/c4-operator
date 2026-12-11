@@ -1,6 +1,7 @@
 package storeurl
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 )
@@ -10,18 +11,22 @@ import (
 // drops its copy), which waits on core's credential chain on the release
 // line.
 
-// validRegion keeps a region name to what can safely become part of a host
-// name.
-func validRegion(r string) bool {
-	if r == "" {
-		return false
+// awsHost keeps a shard with no endpoint to its bucket's own AWS host:
+// every request goes through it, and one to any other host is refused
+// before anything is sent. A region or a bucket holding a delimiter would
+// otherwise choose the host the signed request goes to. With an endpoint
+// the host is the endpoint's and the region never reaches it, so there is
+// nothing to check.
+type awsHost struct {
+	next http.RoundTripper
+	host string
+}
+
+func (g awsHost) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Host != g.host {
+		return nil, fmt.Errorf("S3 request to %q refused: a store with no endpoint sends only to %q", r.URL.Host, g.host)
 	}
-	for _, ch := range r {
-		if !(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '-') {
-			return false
-		}
-	}
-	return true
+	return g.next.RoundTrip(r)
 }
 
 // noRedirects is cl (or a client with timeout) that never follows a
