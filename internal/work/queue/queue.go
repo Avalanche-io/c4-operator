@@ -1671,9 +1671,10 @@ func schedJob(v *view, free int) sched.Job {
 			j.Runnable = append(j.Runnable, sched.UnitRef{ID: unitID(v.key, idx), Info: u.Info, Slots: u.Slots})
 		}
 	}
+	taken := tradePreemptions(v.mem)
 	for idx, r := range v.running {
 		j.Running[r.pool] += r.slots
-		ru := sched.RunningUnit{ID: unitID(v.key, idx), Pool: r.pool, Slots: r.slots, Started: r.started, Preemptions: 0}
+		ru := sched.RunningUnit{ID: unitID(v.key, idx), Pool: r.pool, Slots: r.slots, Started: r.started, Preemptions: taken[idx]}
 		if left := v.runRem[idx]; left > 0 {
 			ru.Remaining = time.Duration(left * float64(time.Second))
 		}
@@ -1687,6 +1688,29 @@ func schedJob(v *view, free int) sched.Job {
 	}
 	sort.Slice(j.RunningUnits, func(a, b int) bool { return j.RunningUnits[a].ID < j.RunningUnits[b].ID })
 	return j
+}
+
+// tradePreemptions is how often the policy's trade between jobs asked
+// each unit to give way (reclaim, feasibility, guard), from the job's
+// decision records: the count MaxPreemptionsPerUnit caps. A soft stop is
+// counted when it is asked, since the forced stop at its deadline writes
+// no record of its own; one withdrawn at the unit's safe point
+// (safepoint-continue) still counts, which only tightens the cap. A
+// hold-stop, a wrangler's suspend or a pool shrinking is not the trade
+// taking a unit, and is not counted. The records come back from status
+// after a restart, the newest 16.
+func tradePreemptions(m *jobMem) map[int]int {
+	out := map[int]int{}
+	for _, d := range m.decisions {
+		if d.Kind != "stop" && d.Kind != "yield" {
+			continue
+		}
+		switch sched.PreemptReason(d.Reason) {
+		case sched.ReasonReclaim, sched.ReasonFeasibility, sched.ReasonGuard:
+			out[d.Unit]++
+		}
+	}
+	return out
 }
 
 func isFinished(v *view) bool {
