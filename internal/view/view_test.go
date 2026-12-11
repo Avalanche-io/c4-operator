@@ -78,7 +78,7 @@ func scanMode(t *testing.T, dir string, mode scan.ScanMode) *c4m.Manifest {
 // showViewID is the view of the show tree (writeTree's show).
 const showViewID = "c41jQ9wxHpwLauzVyuh724jCNHYmPEBP4EJ52S7sJGjq4KXu5dtz8krrwyENk2aohNcdb3knn25qKzoqXfda8NDK8P"
 
-func TestViewIDMatchesContentScan(t *testing.T) {
+func TestTheShowTreesViewIDIsFixed(t *testing.T) {
 	src := t.TempDir()
 	writeTree(t, src, show)
 	data, err := c4m.Marshal(scanMode(t, src, scan.ModeFull))
@@ -90,9 +90,9 @@ func TestViewIDMatchesContentScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The view of this tree, under the view projection. Fixed, so a
-	// projection change shows as a failing ID: the projection keeps the
-	// exec bit and a link's type, so it is the operator's own and not a
-	// library scan mode's.
+	// projection change shows as a failing ID. It equals the content scan
+	// mode of the c4 commit the operator pins, but that mode exists only on
+	// core's `master`, so the test states the ID instead.
 	content, err := c4.Parse(showViewID)
 	if err != nil {
 		t.Fatalf("showViewID: %v (the view is %s)", err, r.View().ID)

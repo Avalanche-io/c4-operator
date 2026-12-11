@@ -10,11 +10,13 @@ import (
 	"github.com/Avalanche-io/c4"
 )
 
-// A tree store's lookup has three answers (TreeStore.Lookup): there, absent
-// at every level, or unknown because a lookup met another error. Head and
-// Get say ErrNotFound only for absent; a lookup that meets a permission
-// error returns that error, never "not found", since a reader that took an
-// unknown for absent would fetch elsewhere, fill, or record a null.
+// A tree store's Open has three answers: there, absent at every level, or
+// unknown because it met another error. Head and Get say ErrNotFound only
+// for absent; an open that meets a permission error returns that error,
+// never "not found", since a reader that took an unknown for absent would
+// fetch elsewhere, fill, or record a null. (Only as far as Open reports
+// such an error: core release/1.0.27's Open reads an error met while
+// searching the other levels as absence.)
 func TestATreeShardTellsAbsentFromUnknown(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("permissions do not bind root")

@@ -10,7 +10,7 @@ import (
 	"github.com/Avalanche-io/c4/store"
 )
 
-// A c4git store's lookup that meets an error other than absence returns it,
+// A c4git store's open that meets an error other than absence returns it,
 // so an import fails rather than recording the file as missing, with a null
 // size (c4gitObject reads os.ErrNotExist as missing); and an absent object
 // is os.ErrNotExist, as before.
