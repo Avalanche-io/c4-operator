@@ -148,7 +148,7 @@ func TestBundleOnHostRunner(t *testing.T) {
 
 	now := time.Date(2026, 10, 18, 22, 0, 0, 0, time.UTC)
 	q := &queue.Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
-		Now: func() time.Time { return now }, CaptureWait: time.Minute}
+		Now: func() time.Time { return now }}
 	rec := &controller.AgentBundleReconciler{Client: k8s}
 
 	b := &c4v1.AgentBundle{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "team", Annotations: noors}, Spec: c4v1.AgentBundleSpec{
@@ -404,7 +404,7 @@ func TestPowerCapShedsAtTurnBoundary(t *testing.T) {
 		Capacity: func() (int, string) { return slots, reason }, RaiseAfter: time.Minute,
 		Now: func() time.Time { return now }, Logf: t.Logf}
 	q := &queue.Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
-		Now: func() time.Time { return now }, CaptureWait: time.Minute}
+		Now: func() time.Time { return now }}
 	rec := &controller.AgentBundleReconciler{Client: k8s, Now: func() time.Time { return now }}
 	push := &c4v1.AgentBundle{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "push", Annotations: noors}, Spec: c4v1.AgentBundleSpec{
 		Pools: []string{pool.Name}, Members: []c4v1.AgentMemberSpec{{Name: "tutorials"}},

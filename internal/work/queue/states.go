@@ -74,6 +74,8 @@ func PreflightOf(p *corev1.Pod) *Preflight {
 type Egress struct {
 	Bytes int64 `json:"bytes,omitempty"`
 	Of    int64 `json:"of,omitempty"`
+	// Error is the node's last failed capture, when it failed.
+	Error string `json:"error,omitempty"`
 	// Sealed: the output is captured (its tree has a C4 ID); Folded:
 	// added to the job's output; Verified: the addition is recorded.
 	Sealed   bool `json:"sealed"`

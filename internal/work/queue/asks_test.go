@@ -112,7 +112,7 @@ func TestUnitsAskUnits(t *testing.T) {
 	}
 	// A restart keeps the questions, and routes none again.
 	n := len(get(t, ns, "asked").Status.Asks)
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	if m := len(get(t, ns, "asked").Status.Asks); m != n {
 		t.Fatalf("after a restart: %d asks, was %d", m, n)

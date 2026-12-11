@@ -58,7 +58,7 @@ func TestRestartDoesNotCountAFinishedPodAgain(t *testing.T) {
 	}
 
 	// The restart: a new queue with no memory, seeing that pod again.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	tick(t, q)
 	got = get(t, ns, "bon")
@@ -131,7 +131,7 @@ func TestRestartDoesNotCountAModelUnitAgain(t *testing.T) {
 	}
 	before := *got.Status.Spend
 	u1 := got.Status.ModelUsage["1"]
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	tick(t, q)
 	got = get(t, ns, "bonm")

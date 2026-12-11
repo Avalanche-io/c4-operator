@@ -94,7 +94,7 @@ func TestSteerARunningUnit(t *testing.T) {
 		t.Fatalf("steers %+v", st.Steers)
 	}
 	// A restart keeps the messages and does not carry any out again.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	if st := get(t, ns, "steered").Status; len(st.Steers) != 3 {
 		t.Fatalf("after a restart: steers %+v", st.Steers)

@@ -184,7 +184,7 @@ func TestPlanSplitWithdrawReplay(t *testing.T) {
 	// A restart replays the calls, the append and the expansion in their
 	// order, from the log; a key listed again is not applied again.
 	before := got.Status.UnitStates
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	planTo(t, ns, "comp", c4v1.WorkPlanRequest{Key: "k3", Document: split, Units: []string{"docs-api", "docs-guide"}})
 	tick(t, q)
 	if names := planNames(t, q, ns+"/comp"); !slices.Equal(names, want) {

@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -90,4 +91,17 @@ func TestNoteSkipsAReplacedPod(t *testing.T) {
 	}
 	var none *podNote
 	none.set(context.Background(), Egress{}, true) // a nil note does nothing
+}
+
+// A failed capture leaves its error in the pod's egress note, where the
+// queue's unit state shows it.
+func TestAFailedCaptureNotesItsError(t *testing.T) {
+	c, _ := notePod(t)
+	d := &Daemon{Kube: c}
+	vol := &Volume{Namespace: "saltmarsh", Pod: "sm0140-light-v001-u3-x", PodUID: "u3"}
+	d.noteCaptureFailed(context.Background(), vol, errors.New("store refused the upload"))
+	var eg Egress
+	if err := json.Unmarshal([]byte(annotation(t, c, c4v1.AnnotationEgress)), &eg); err != nil || eg.Error != "store refused the upload" {
+		t.Fatalf("egress note %+v (%v)", eg, err)
+	}
 }

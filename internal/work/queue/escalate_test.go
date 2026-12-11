@@ -492,7 +492,7 @@ func TestNeedsBooked(t *testing.T) {
 }
 
 func newQueueFrom(q *Queue) *Queue {
-	return &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	return &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 }
 
 // An open question holds the job, never fails it: its unit is in state

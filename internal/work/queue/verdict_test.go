@@ -142,7 +142,7 @@ func TestVerdictRenderQC(t *testing.T) {
 		t.Fatalf("after the second verdict: %v total %d", got.Status.UnitStates, got.Status.Units.Total)
 	}
 	// The verdict of a pod is carried out once, even after a restart.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	if n := len(get(t, ns, "qc1").Status.Verdicts); n != 2 {
 		t.Fatalf("%d verdicts after a restart", n)

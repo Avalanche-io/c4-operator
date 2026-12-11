@@ -59,7 +59,7 @@ func TestRoundsRunAsSiblings(t *testing.T) {
 	// 4 r2/work, 5 r2/judge, 6 r3/plan
 
 	// A restart rebuilds the loop from status and the store.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores, Signer: q.Signer}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores, Signer: q.Signer}
 	tick(t, q)
 	plan, _ = q.PlanOf(ns + "/refine")
 	if plan == nil || len(plan.Units) != 7 || plan.Units[4].Name != "r2/work" || plan.Units[6].Name != "r3/plan" || plan.Units[6].Rounds.Round != 3 {

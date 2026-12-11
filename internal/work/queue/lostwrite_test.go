@@ -76,7 +76,7 @@ func TestAStatusWriteThatFailsAfterTheIndexLosesNoFold(t *testing.T) {
 	}
 
 	// The restart: a new queue with no memory, the real client.
-	q = &Queue{Client: k8s, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: k8s, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	tick(t, q)
 	got := get(t, ns, "bon")

@@ -50,7 +50,7 @@ func TestRenderWithoutDeadlineGetsSuggestion(t *testing.T) {
 		t.Fatalf("95%% finish after the suggestion: %+v, at risk %v", e, st.Suggestion.AtRisk)
 	}
 
-	q2 := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: q.Log, Now: q.Now, CaptureWait: time.Minute}
+	q2 := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: q.Log, Now: q.Now}
 	*now = now.Add(time.Minute)
 	tick(t, q2)
 	if got := get(t, ns, "sh030").Status.Suggestion; got == nil || !got.Deadline.Time.Equal(d) || len(got.History) != 1 {

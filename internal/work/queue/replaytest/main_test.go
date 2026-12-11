@@ -100,7 +100,7 @@ func farm(t *testing.T, pool string, nodes, slots int) (string, *queue.Queue, *t
 	}
 	now := time.Date(2026, 10, 16, 9, 0, 0, 0, time.UTC)
 	q := &queue.Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
-		Now: func() time.Time { return now }, CaptureWait: time.Minute}
+		Now: func() time.Time { return now }}
 	t.Cleanup(func() {
 		k8s.Delete(ctx, p)
 		for i := 0; i < nodes; i++ {

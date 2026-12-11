@@ -96,7 +96,7 @@ func TestBlockOpensAWait(t *testing.T) {
 	check("waiting")
 
 	// A restart rebuilds the wait from status.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait,
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now,
 		Stores: q.Stores, Safepoints: q.Safepoints}
 	tick(t, q)
 	check("after a restart")

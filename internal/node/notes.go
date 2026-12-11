@@ -29,6 +29,9 @@ type Preflight struct {
 type Egress struct {
 	Bytes int64 `json:"bytes"`
 	Of    int64 `json:"of"`
+	// Error is a failed capture's error: the queue waits for the capture
+	// report, so a capture that fails says so where a person looks.
+	Error string `json:"error,omitempty"`
 }
 
 // podNote writes one annotation on one pod, throttled, so the HUD can show

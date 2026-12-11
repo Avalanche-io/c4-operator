@@ -119,7 +119,7 @@ func TestAppendAddsUnits(t *testing.T) {
 
 	// A restart replays both appends and the expansion in their order, and
 	// a key listed again is not applied again.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	appendTo(t, ns, "noor-lead", c4v1.WorkAppendRequest{Key: "k1", Document: w1, Units: []string{"worker-1", "worker-1-check"}, Actor: "noor"})
 	tick(t, q)
 	if names := planNames(t, q, ns+"/noor-lead"); !slices.Equal(names, want) {

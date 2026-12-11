@@ -149,3 +149,13 @@ func annotatePod(t *testing.T, p *corev1.Pod, ann map[string]string) {
 		t.Fatal(err)
 	}
 }
+
+// A failed capture's error, noted by the node, is part of the unit's
+// egress.
+func TestEgressCarriesAFailedCapturesError(t *testing.T) {
+	p := &corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodSucceeded}}
+	p.Annotations = map[string]string{c4v1.AnnotationEgress: `{"bytes":0,"of":0,"error":"store refused the upload"}`}
+	if e := EgressOf(p); e == nil || e.Error != "store refused the upload" || e.Sealed {
+		t.Fatalf("egress %+v", e)
+	}
+}

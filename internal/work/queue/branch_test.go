@@ -60,7 +60,7 @@ func TestUnitBranchInStatus(t *testing.T) {
 	if err := k8s.DeleteAllOf(ctx, &corev1.Pod{}, client.InNamespace(ns), client.MatchingLabels{c4v1.LabelJob: "port"}); err != nil {
 		t.Fatal(err)
 	}
-	fresh := &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	fresh := &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, fresh)
 	if b := get(t, ns, "port").Status.UnitBranches["0"]; b.Head != "h2" || b.Commits != 3 {
 		t.Fatalf("after a restart: %+v", b)
@@ -109,7 +109,7 @@ func TestUnitSummaryInStatus(t *testing.T) {
 	if err := k8s.DeleteAllOf(ctx, &corev1.Pod{}, client.InNamespace(ns), client.MatchingLabels{c4v1.LabelJob: "port"}); err != nil {
 		t.Fatal(err)
 	}
-	fresh := &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	fresh := &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, fresh)
 	if s := get(t, ns, "port").Status.UnitSummaries["0"]; s.Doc != id {
 		t.Fatalf("after a restart: %+v", s)

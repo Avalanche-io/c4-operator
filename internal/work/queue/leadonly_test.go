@@ -132,7 +132,7 @@ func TestUnitJobExpandsIntoAgentUnits(t *testing.T) {
 				t.Fatalf("record names a unit that runs no agent: %s", pred)
 			}
 			// A restart keeps the refusal and its condition.
-			q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores, Signer: q.Signer}
+			q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores, Signer: q.Signer}
 			tick(t, q)
 			got = get(t, ns, "lanes")
 			if c := meta.FindStatusCondition(got.Status.Conditions, c4v1.ConditionAgentWork); c == nil || got.Status.Units.Total != 1 {

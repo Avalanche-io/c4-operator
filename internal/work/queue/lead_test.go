@@ -155,7 +155,7 @@ func TestLeadJobIdleClose(t *testing.T) {
 
 	// Short of the idle close it stays open, across a restart.
 	*now = idle.Add(DefaultLeadIdleClose - time.Minute)
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores, Signer: q.Signer}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores, Signer: q.Signer}
 	tick(t, q)
 	if got := get(t, ns, "session-1"); got.Status.Lead.State != c4v1.LeadIdle || !got.Status.Lead.IdleSince.Time.Equal(idle) {
 		t.Fatalf("before the idle close: lead %+v", got.Status.Lead)
@@ -183,7 +183,7 @@ func TestLeadJobIdleClose(t *testing.T) {
 	}
 
 	// A restart keeps the closing.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores, Signer: q.Signer}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores, Signer: q.Signer}
 	tick(t, q)
 	if again := get(t, ns, "session-1"); again.Status.Phase != "Failed" || again.Status.Lead.Closed == nil || *again.Status.Lead.Closed != *c {
 		t.Fatalf("after a restart: phase %s closed %+v", again.Status.Phase, again.Status.Lead.Closed)

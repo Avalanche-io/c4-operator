@@ -138,7 +138,7 @@ func TestUnitStatesThroughFailureAndAcks(t *testing.T) {
 	}
 
 	// A restarted queue keeps it.
-	q2 := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: q.Log, Now: q.Now, CaptureWait: time.Minute}
+	q2 := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: q.Log, Now: q.Now}
 	tick(t, q2)
 	if st := states(); st.UnitStates["accepted"] != u || len(st.Acks) != 1 {
 		t.Fatalf("after a restart: %v %+v", st.UnitStates, st.Acks)

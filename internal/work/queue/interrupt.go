@@ -27,6 +27,10 @@ import (
 // with whatever its node daemon captured; the queue removes the finalizer
 // as it deletes the recorded pod.
 
+// reasonOutputNotCaptured is the interruption of a unit that ended and
+// whose node went away before it reported its capture.
+const reasonOutputNotCaptured = "OutputNotCaptured"
+
 // interruptKept is how many interruptions status lists.
 const interruptKept = 16
 

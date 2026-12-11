@@ -813,7 +813,7 @@ func TestARestartWhileAnOldIndexWaits(t *testing.T) {
 				t.Fatal(err)
 			}
 			restart := func() {
-				q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores, Roots: rs.roots}
+				q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores, Roots: rs.roots}
 			}
 			// The upgraded manager starts while the store cannot answer.
 			restart()

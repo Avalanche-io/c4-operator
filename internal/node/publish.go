@@ -460,10 +460,21 @@ func (d *Daemon) capture(ctx context.Context, vol *Volume) error {
 	})
 	select {
 	case r := <-ch:
+		if r.Err != nil {
+			d.noteCaptureFailed(ctx, vol, r.Err)
+		}
 		return r.Err
 	case <-ctx.Done():
 		return fmt.Errorf("capture of %s is still running; kubelet will retry: %w", vol.ID, ctx.Err())
 	}
+}
+
+// noteCaptureFailed writes a failed capture's error into the pod's egress
+// note. Kubelet tries the unpublish, and so the capture, again; the queue
+// waits for the capture report meanwhile, and the note is how a capture
+// that keeps failing is seen.
+func (d *Daemon) noteCaptureFailed(ctx context.Context, vol *Volume, err error) {
+	d.note(vol.Namespace, vol.Pod, vol.PodUID, c4v1.AnnotationEgress).set(ctx, Egress{Error: err.Error()}, true)
 }
 
 func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {

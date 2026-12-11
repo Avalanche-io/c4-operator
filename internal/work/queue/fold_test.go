@@ -353,7 +353,7 @@ func TestOutputIsRestoredAfterARestartAndFoldedOnto(t *testing.T) {
 		t.Fatalf("after the first unit: %+v", got.Status.Output)
 	}
 	// The restart: a new queue with no memory.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	finishUnit(t, now, ns, "bon", 2, map[string]string{c4v1.AnnotationOutputChangeset: writeChangeset(t, st, "a2.txt", "two")})
 	tick(t, q)
@@ -1125,7 +1125,7 @@ func TestRestartDoesNotFoldAFinishedUnitAgain(t *testing.T) {
 	}
 
 	// The restart: a new queue with no memory, seeing that pod again.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	tick(t, q)
 	got = get(t, ns, "bon")

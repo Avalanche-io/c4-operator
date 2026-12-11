@@ -119,7 +119,7 @@ func TestCalibrationsSurviveRestart(t *testing.T) {
 
 	fresh := func(open StoreFunc) *Queue {
 		return &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
-			Now: func() time.Time { return *now }, CaptureWait: time.Minute, Namespace: ns, Stores: open}
+			Now: func() time.Time { return *now }, Namespace: ns, Stores: open}
 	}
 	q2 := fresh(open)
 	tick(t, q2)

@@ -25,7 +25,7 @@ func TestBurstSpendSurvivesARestart(t *testing.T) {
 
 	leader := func(at time.Time) *Queue {
 		return &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
-			Now: func() time.Time { return at }, CaptureWait: time.Minute, Namespace: ns}
+			Now: func() time.Time { return at }, Namespace: ns}
 	}
 	next := leader(now.Add(time.Minute))
 	tick(t, next)

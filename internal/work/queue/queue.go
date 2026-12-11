@@ -62,9 +62,6 @@ type Queue struct {
 	Cfg    sched.Config
 	Log    logr.Logger
 	Now    func() time.Time
-	// CaptureWait bounds how long a finished unit waits for its capture
-	// annotation before it counts as done without one.
-	CaptureWait time.Duration
 	// LeadIdleClose is how long a lead's job may stay idle, every worker
 	// ended and none added, before the farm closes it (lead.go); 0 is
 	// DefaultLeadIdleClose.
@@ -175,6 +172,8 @@ type Queue struct {
 	// milestones are the Milestones by namespace at the last tick
 	// (milestone.go).
 	milestones map[string][]*c4v1.Milestone
+	// nodeNames are the farm's nodes at the last tick.
+	nodeNames map[string]bool
 	// sites is each pool's site at the last tick (recompute.go). derivMu
 	// guards it and the books map: the Placement reads both during a tick,
 	// which holds mu.
@@ -229,9 +228,6 @@ func (q *Queue) Start(ctx context.Context) error {
 		// The policy writes times into its messages; they read in the
 		// farm's own time zone.
 		q.Now = func() time.Time { return time.Now().In(loc) }
-	}
-	if q.CaptureWait <= 0 {
-		q.CaptureWait = 2 * time.Minute
 	}
 	if q.FarmBook != nil {
 		// The book seals on its own interval, seconds apart, beside the
@@ -718,6 +714,10 @@ func (q *Queue) Tick(ctx context.Context) error {
 	}
 
 	q.milestones = q.listMilestones(ctx)
+	q.nodeNames = make(map[string]bool, len(nodes.Items))
+	for _, n := range nodes.Items {
+		q.nodeNames[n.Name] = true
+	}
 	poolInfo := q.pools(ctx, pools.Items, nodes.Items, pods.Items, crs.Items)
 	sites, owners, hosts := map[string]string{}, map[string][]string{}, map[string]bool{}
 	for name, p := range poolInfo {
@@ -1113,8 +1113,28 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 			v.pods[idx] = p
 			v.running[idx] = runInfo{pool: p.Labels[c4v1.LabelPool], slots: slots, started: startOf(p), node: p.Spec.NodeName}
 		case p.Status.Phase == corev1.PodSucceeded:
-			if capture && p.Annotations[c4v1.AnnotationOutputTree] == "" && now.Sub(finishOf(p, now)) < q.CaptureWait {
-				v.finishing[idx] = true
+			if capture && p.Annotations[c4v1.AnnotationOutputTree] == "" {
+				// A unit that must be captured is done only on its node's
+				// capture report (the output tree): succeeded means "the
+				// output is added and recorded". It waits for the report
+				// for as long as its node is there; a failed capture shows
+				// as an error in its egress note.
+				if n := p.Spec.NodeName; n == "" || q.nodeNames[n] {
+					v.finishing[idx] = true
+					continue
+				}
+				// Its node is gone with the output: the farm lost the work,
+				// an interruption, and the unit runs again. Recorded once,
+				// though the pod may be seen again before it is deleted.
+				if !m.failed[idx] && !m.succeeded[idx] && !m.foldedPod[p.UID] {
+					if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6) {
+						v.finishing[idx] = true
+						continue
+					}
+					m.interrupted(idx, p, reasonOutputNotCaptured, now)
+					m.foldedPod[p.UID] = true
+				}
+				v.done = append(v.done, p)
 				continue
 			}
 			if !q.foldPod(ctx, v, p, idx) {

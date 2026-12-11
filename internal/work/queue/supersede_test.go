@@ -120,7 +120,7 @@ func TestSelectSupersedes(t *testing.T) {
 	}
 	// A restart keeps the superseded units, and the same output.
 	view := got.Status.Output.View
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	got = get(t, ns, "bon")
 	if !slices.Equal(states(t, got, "superseded"), []int{1, 3}) || got.Status.Output.View != view {

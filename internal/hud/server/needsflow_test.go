@@ -74,7 +74,7 @@ func TestSupplyAndWithdrawReachTheUnit(t *testing.T) {
 		WithObjects(node, pool, project, job).Build()
 
 	q := &queue.Queue{Client: kc, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(&bytes.Buffer{})),
-		Now: func() time.Time { return now }, CaptureWait: time.Minute, Signer: signer("queue"), Roots: roots, Stores: stores}
+		Now: func() time.Time { return now }, Signer: signer("queue"), Roots: roots, Stores: stores}
 	tick := func() {
 		t.Helper()
 		if err := q.Tick(ctx); err != nil {

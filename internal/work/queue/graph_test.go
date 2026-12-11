@@ -109,7 +109,7 @@ func TestGraphJobExpands(t *testing.T) {
 	}
 
 	// A restart rebuilds the same table from status and the store.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	plan, _ = q.PlanOf(ns + "/plan1")
 	if plan == nil || len(plan.Units) != 4 || !slices.Equal(plan.Units[2].After, []int{1}) {
@@ -313,7 +313,7 @@ func TestGateIsFirstComeFirstServed(t *testing.T) {
 		t.Fatalf("after a1: lane-b %v, lane-a %v", podUnits(unitPods(t, ns, "lane-b")), podUnits(unitPods(t, ns, "lane-a")))
 	}
 	// The line survives a restart.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	a = get(t, ns, "lane-a")
 	if len(a.Status.Gates) != 1 || a.Status.Gates[0].Name != "a2" || a.Status.Gates[0].Position != 1 || a.Status.Gates[0].Holder != ns+"/lane-b#b1" {
@@ -395,7 +395,7 @@ func TestEdgesFromASource(t *testing.T) {
 		t.Fatalf("B after %v", plan.Units[3].After)
 	}
 	// A restart replays the edges.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	if plan, _ := q.PlanOf(ns + "/edges"); !slices.Equal(plan.Units[3].After, []int{1, 2}) {
 		t.Fatalf("after a restart B after %v", plan.Units[3].After)
@@ -464,7 +464,7 @@ func TestSpendByKind(t *testing.T) {
 		}
 	}
 	check("after the run")
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	check("after a restart")
 }

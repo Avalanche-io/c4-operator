@@ -205,7 +205,7 @@ func TestWaitWithAReply(t *testing.T) {
 	}
 
 	// A restart rebuilds the reply from status.
-	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, CaptureWait: q.CaptureWait, Stores: q.Stores}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	got = get(t, ns, "briefed")
 	if got.Status.Waits[0].View != reply || got.Status.UnitOutputs["2"] != reply || !slices.Contains(states(t, got, "succeeded"), 2) {
