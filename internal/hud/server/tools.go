@@ -915,12 +915,7 @@ func (s *Server) editGrants(ctx context.Context, name string, edit func(*c4v1.Pr
 // of the same name. Only published tools (a version in use) count;
 // agent configurations have none.
 func (s *Server) projectTools(ctx context.Context, m *model, project string) (map[string]c4v1.Tool, map[string]string, error) {
-	ns := ""
-	for _, p := range m.projects {
-		if p.Name == project && len(p.Spec.Namespaces) > 0 {
-			ns = p.Spec.Namespaces[0]
-		}
-	}
+	ns := m.homeNamespace(project)
 	out, scope := map[string]c4v1.Tool{}, map[string]string{}
 	for _, x := range []struct{ ns, scope string }{{s.Namespace, "farm"}, {ns, "project"}} {
 		if x.ns == "" {

@@ -65,3 +65,17 @@ func TestAUnitInANamespaceTwoProjectsListHasNoProject(t *testing.T) {
 		}
 	}
 }
+
+// Work submitted to a Project without a namespace goes to the first
+// namespace that belongs to it, never to one another Project lists too.
+func TestWorkForAProjectGoesToANamespaceItOwns(t *testing.T) {
+	s := farm(t)
+	s.m.projects = append(s.m.projects, c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-c"},
+		Spec: c4v1.ProjectSpec{Namespaces: []string{"show-a", "show-c"}}})
+	s.m.nsProject = nsOwners(s.m.projects)
+	for project, want := range map[string]string{"show-c": "show-c", "show-a": "", "show-b": "show-b"} {
+		if got := s.m.homeNamespace(project); got != want {
+			t.Errorf("work for %s goes to %q, want %q", project, got, want)
+		}
+	}
+}

@@ -80,11 +80,7 @@ func (s *Server) project(m *model, v *api.Viewer, project, ns string) (string, s
 		}
 		project = p
 	case project != "":
-		for _, p := range m.projects {
-			if p.Name == project && len(p.Spec.Namespaces) > 0 {
-				ns = p.Spec.Namespaces[0]
-			}
-		}
+		ns = m.homeNamespace(project)
 		if ns == "" {
 			return "", "", fmt.Errorf("no project %s", project)
 		}

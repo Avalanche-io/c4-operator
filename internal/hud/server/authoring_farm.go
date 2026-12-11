@@ -72,12 +72,7 @@ func (f *hudFarm) Root(project string) string {
 }
 
 func (f *hudFarm) Namespace(project string) string {
-	for _, p := range f.m.projects {
-		if p.Name == project && len(p.Spec.Namespaces) > 0 {
-			return p.Spec.Namespaces[0]
-		}
-	}
-	return ""
+	return f.m.homeNamespace(project)
 }
 
 // Cut: the farm keeps no shot's cut yet (a tracker sync would bring it),

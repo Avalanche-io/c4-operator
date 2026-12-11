@@ -589,3 +589,20 @@ func nsOwners(projects []c4v1.Project) map[string]string {
 	own, _ := project.Owners(projects)
 	return own
 }
+
+// homeNamespace is where work for project goes when no namespace is
+// named: the first namespace it lists that belongs to it (project.Owners),
+// "" when it owns none.
+func (m *model) homeNamespace(project string) string {
+	for _, p := range m.projects {
+		if p.Name != project {
+			continue
+		}
+		for _, ns := range p.Spec.Namespaces {
+			if m.nsProject[ns] == project {
+				return ns
+			}
+		}
+	}
+	return ""
+}
