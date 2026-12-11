@@ -470,6 +470,7 @@ func (m *jobMem) load(spec *c4v1.WorkJobSpec, st *c4v1.WorkJobStatus) {
 		}
 	}
 	m.requeued = st.Requeued
+	m.allowed = st.Allowed
 	m.loadAcks(st)
 	m.loadWaits(st)
 	m.loadSteers(st)

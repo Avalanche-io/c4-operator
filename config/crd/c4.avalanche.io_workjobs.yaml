@@ -374,6 +374,11 @@ spec:
                   - units
                   type: object
                 type: array
+              allowed:
+                description: |-
+                  Allowed is the token of the last allow-node request carried out
+                  (AnnotationAllowNodes).
+                type: string
               appends:
                 description: |-
                   Appends lists every addition of units its owner made while it ran

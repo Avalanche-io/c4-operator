@@ -628,6 +628,10 @@ type WorkJobStatus struct {
 	// Requeued is the token of the last requeue request carried out.
 	// +optional
 	Requeued string `json:"requeued,omitempty"`
+	// Allowed is the token of the last allow-node request carried out
+	// (AnnotationAllowNodes).
+	// +optional
+	Allowed string `json:"allowed,omitempty"`
 	// Acked is the token of the last acknowledgement request carried out
 	// (AnnotationAcks).
 	// +optional

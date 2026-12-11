@@ -429,6 +429,7 @@ func (q *Queue) status(now time.Time, dec sched.Decisions, v *view) c4v1.WorkJob
 		st.Preemptions += int32(n)
 	}
 	st.Requeued = m.requeued
+	st.Allowed = m.allowed
 	for node := range v.avoid {
 		st.Blacklist = append(st.Blacklist, node)
 	}
