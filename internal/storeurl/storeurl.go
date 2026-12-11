@@ -79,7 +79,7 @@ func OpenWith(raw string, src CredentialSource) (Shard, error) {
 	case strings.HasPrefix(raw, "/"):
 		return openTree(raw)
 	}
-	return nil, fmt.Errorf("unsupported store URL %q (want s3://, c4d://, http(s)://, or an absolute path)", raw)
+	return nil, fmt.Errorf("unsupported store URL %s (want s3://, c4d://, http(s)://, or an absolute path)", Redact(raw))
 }
 
 // Local reports whether a store URL is a path on this machine (file://, or
@@ -210,13 +210,19 @@ func (s *Sharded) PutBytes(ctx context.Context, data []byte) (c4.ID, error) {
 	return id, s.Put(ctx, id, bytes.NewReader(data), int64(len(data)))
 }
 
-// Redact removes credentials and query secrets from a URL for logs.
+// Redact removes credentials and query secrets from a URL for logs: its
+// user info, and an endpoint's.
 func Redact(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return "<unparseable URL>"
 	}
 	u.User = nil
+	if q := u.Query(); strings.Contains(q.Get("endpoint"), "@") {
+		e := q.Get("endpoint")
+		q.Set("endpoint", "<redacted>@"+e[strings.LastIndex(e, "@")+1:])
+		u.RawQuery = q.Encode()
+	}
 	return u.String()
 }
 
@@ -241,16 +247,22 @@ type s3Shard struct {
 func openS3(raw string, creds CredentialSource) (Shard, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
+		// url.Error repeats the whole URL, credentials and all.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return nil, fmt.Errorf("parse S3 URL: %w", err)
 	}
 	if u.Host == "" {
-		return nil, fmt.Errorf("S3 URL %q has no bucket", raw)
+		return nil, fmt.Errorf("S3 URL %s has no bucket", Redact(raw))
 	}
 	// A URL that states credentials would open with others (the ones
 	// given here, from a Secret), against the bucket after the "@":
-	// refused, never ignored. Redact drops them from the message. A
-	// Project's shards are refused earlier too, when it is applied
-	// (controller, "carries credentials"); this covers every other opener.
+	// refused, never ignored. Redact drops them from the message. The
+	// controller marks such a Project Invalid ("carries credentials"),
+	// but nothing reads that before opening its store: this is the
+	// refusal, for every opener.
 	if u.User != nil {
 		return nil, fmt.Errorf("S3 store %s: the URL has user info before its bucket; credentials come from a Secret, never from the store URL", Redact(raw))
 	}
@@ -268,6 +280,11 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 		return nil, fmt.Errorf("S3 store %s: instance-role is not allowed in a store URL here; credentials come from the Project's Secret, or the command's --aws-instance-role", Redact(raw))
 	}
 	endpoint := u.Query().Get("endpoint")
+	if strings.Contains(endpoint, "@") {
+		// The same rule as the URL's own user info: the endpoint would
+		// send to the host after the "@", with other credentials.
+		return nil, fmt.Errorf("S3 store %s: the endpoint has user info before its host; credentials come from a Secret, never from the store URL", Redact(raw))
+	}
 	prefix := strings.TrimPrefix(u.Path, "/")
 	if prefix != "" && !strings.HasSuffix(prefix, "/") {
 		return nil, fmt.Errorf("S3 store %s: the prefix %q must end in \"/\": objects would be stored as %s<id>, outside it", Redact(raw), prefix, prefix)
