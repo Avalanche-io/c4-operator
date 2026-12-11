@@ -56,10 +56,11 @@ func (s *Server) devMay(v *api.Viewer, ns, verb, resource string) error {
 		return nil
 	}
 	if m := s.current(); m != nil {
-		for _, p := range m.projects {
-			if slices.Contains(p.Spec.Namespaces, ns) && v.Sees(p.Name) {
-				return nil
-			}
+		if p := m.nsProject[ns]; p != "" && v.Sees(p) {
+			return nil
+		}
+		if err := m.nsConflict[ns]; err != nil {
+			return fmt.Errorf("%s may not %s %s in %s: %w", v.User, verb, resource, ns, err)
 		}
 	}
 	return fmt.Errorf("%s may not %s %s in %s, which is in no project they see", v.User, verb, resource, ns)

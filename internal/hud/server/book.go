@@ -144,7 +144,8 @@ func (s *Server) book(ctx context.Context, m *model, v *api.Viewer, only *jobRec
 				continue
 			}
 			for _, ns := range p.Spec.Namespaces {
-				if nsSeen[ns] || (only != nil && ns != only.job.Namespace) {
+				// only the namespaces the Project owns (project.Owners)
+				if m.nsProject[ns] != p.Name || nsSeen[ns] || (only != nil && ns != only.job.Namespace) {
 					continue
 				}
 				nsSeen[ns] = true

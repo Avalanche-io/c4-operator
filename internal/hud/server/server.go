@@ -528,6 +528,9 @@ func (s *Server) access(ctx context.Context, user string, groups []string) (*api
 		for _, p := range m.projects {
 			ok := false
 			for _, ns := range p.Spec.Namespaces {
+				if m.nsProject[ns] != p.Name {
+					continue // a namespace it doesn't own (project.Owners)
+				}
 				allowed, err := s.allowed(ctx, user, groups, ns, "list", "workjobs", "")
 				if err != nil {
 					return nil, err

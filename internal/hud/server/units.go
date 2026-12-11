@@ -113,15 +113,13 @@ func (s *Server) unitViewer(ctx context.Context, tok string) (*api.Viewer, error
 	return v, nil
 }
 
-// unitProjects are the Projects a unit in namespace ns belongs to.
+// unitProjects are the Projects a unit in namespace ns belongs to: its
+// namespace's owner, or none when more than one Project lists it.
 func unitProjects(m *model, ns string) []string {
-	var out []string
-	for _, pr := range m.projects {
-		if slices.Contains(pr.Spec.Namespaces, ns) {
-			out = append(out, pr.Name)
-		}
+	if p := m.nsProject[ns]; p != "" {
+		return []string{p}
 	}
-	return out
+	return nil
 }
 
 func first(xs authnv1.ExtraValue) string {
@@ -143,10 +141,11 @@ func (s *Server) unitMay(v *api.Viewer, ns, resource, name string) error {
 		return fmt.Errorf("%s may act only on its own job, %s/%s", v.User, u.Namespace, u.Job)
 	case "project":
 		if m := s.current(); m != nil {
-			for _, pr := range m.projects {
-				if slices.Contains(pr.Spec.Namespaces, ns) && v.Sees(pr.Name) {
-					return nil
-				}
+			if p := m.nsProject[ns]; p != "" && v.Sees(p) {
+				return nil
+			}
+			if err := m.nsConflict[ns]; err != nil {
+				return fmt.Errorf("%s may not act in %s: %w", v.User, ns, err)
 			}
 		}
 		return fmt.Errorf("%s may act only in its own project", v.User)
