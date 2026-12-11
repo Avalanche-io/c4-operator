@@ -180,8 +180,11 @@ type Queue struct {
 	// which holds mu.
 	sites map[string]string
 	// poolOwners are the owners each pool runs work for, at the last tick
-	// (Pool spec.owners; none is anyone's). derivMu guards it too.
+	// (Pool spec.owners; none is anyone's), and hostPools the pools that
+	// run on people's own machines, where nothing captures a unit's
+	// writes. derivMu guards them too.
 	poolOwners map[string][]string
+	hostPools  map[string]bool
 	// subs are the input substitutes by project, site and view.
 	subs    map[string]map[string]map[string]substitute
 	derivMu sync.Mutex
@@ -716,15 +719,18 @@ func (q *Queue) Tick(ctx context.Context) error {
 
 	q.milestones = q.listMilestones(ctx)
 	poolInfo := q.pools(ctx, pools.Items, nodes.Items, pods.Items, crs.Items)
-	sites, owners := map[string]string{}, map[string][]string{}
+	sites, owners, hosts := map[string]string{}, map[string][]string{}, map[string]bool{}
 	for name, p := range poolInfo {
 		sites[name] = p.site
 		if o := p.spec.Spec.Owners; len(o) > 0 {
 			owners[name] = o
 		}
+		if p.host {
+			hosts[name] = true
+		}
 	}
 	q.derivMu.Lock()
-	q.sites, q.poolOwners = sites, owners
+	q.sites, q.poolOwners, q.hostPools = sites, owners, hosts
 	q.derivMu.Unlock()
 	nsProject := map[string]string{}
 	q.shareHist = map[string]bool{}
