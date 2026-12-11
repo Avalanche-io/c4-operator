@@ -145,6 +145,19 @@ func unitPods(t *testing.T, ns, name string) []corev1.Pod {
 
 func unitOf(p corev1.Pod) int { n, _ := strconv.Atoi(p.Labels[c4v1.LabelUnit]); return n }
 
+// boundPod is job name's one released pod not yet ended, bound to node.
+func boundPod(t *testing.T, ns, name, node string) *corev1.Pod {
+	t.Helper()
+	for _, p := range unitPods(t, ns, name) {
+		if p.Status.Phase == "" || p.Status.Phase == corev1.PodPending {
+			bind(t, &p, node)
+			return &p
+		}
+	}
+	t.Fatalf("job %s has no released pod: %v", name, unitsOf(unitPods(t, ns, name)))
+	return nil
+}
+
 // finish plays kubelet: the pod ran for d and ended in phase.
 func finish(t *testing.T, p *corev1.Pod, phase corev1.PodPhase, end time.Time, d time.Duration, annotations map[string]string) {
 	t.Helper()

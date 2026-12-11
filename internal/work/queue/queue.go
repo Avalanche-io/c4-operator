@@ -1856,6 +1856,7 @@ func (q *Queue) act(ctx context.Context, now time.Time, dec sched.Decisions, vie
 		}
 		q.Log.Info("released", "job", key, "unit", idx, "pool", d.Pool, "tier", d.Tier)
 	}
+	stopped := map[types.UID]bool{} // pods the preemptions below deleted
 	for _, pr := range dec.Preempt {
 		key, idx, ok := parseUnitID(pr.Unit)
 		v := byKey[key]
@@ -1902,6 +1903,7 @@ func (q *Queue) act(ctx context.Context, now time.Time, dec sched.Decisions, vie
 			q.Log.Error(err, "preempt", "job", key, "unit", idx)
 			continue
 		}
+		stopped[pod.UID] = true
 		q.recordDecision(ctx, v, idx, "stop", string(pr.Reason), pr.For, now)
 		q.Log.Info("preempted", "job", key, "unit", idx, "reason", pr.Reason, "for", pr.For)
 	}
@@ -1917,16 +1919,23 @@ func (q *Queue) act(ctx context.Context, now time.Time, dec sched.Decisions, vie
 			delete(v.mem.yieldAsked, idx)
 		}
 	}
-	// Hold-stop: stop every running unit of the job. A unit asked above to
-	// stop softly (its class checkpoints, or it announces safe points) is
-	// left to stop at its next safe point (the deadline still stops one
-	// that does not), so its work since its last safe point is kept
-	// (DESIGN 10.13).
+	// Hold-stop: stop every running unit of the job. The policy preempts
+	// the units of a job on hold-stop that it sees (work/sched holdStop,
+	// DESIGN 10.13), carried out above; this stops the rest, a job the
+	// policy doesn't see (one that can't be scheduled) and a stop whose
+	// delete failed. A unit asked above to stop softly (its class
+	// checkpoints, or it announces safe points) is left to stop at its next
+	// safe point (the deadline still stops one that does not), so its work
+	// since its last safe point is kept. A pod already stopping, or stopped
+	// above in this tick, has had its attempt given back once already.
 	for _, v := range views {
 		if !v.job.Spec.Nudge.HoldStop {
 			continue
 		}
 		for idx, pod := range v.pods {
+			if pod.DeletionTimestamp != nil || stopped[pod.UID] {
+				continue
+			}
 			_, safe := v.safe[idx]
 			if _, asked := v.mem.yieldAsked[idx]; asked && (v.driver.Checkpoints() || safe) {
 				continue
