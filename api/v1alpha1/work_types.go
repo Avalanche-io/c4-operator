@@ -37,6 +37,11 @@ const (
 	// has not stopped by then is stopped (the hard stop), losing what it
 	// did since its last safe point.
 	AnnotationYieldBy = "c4.avalanche.io/yield-by"
+	// AnnotationDispatchTier on a unit pod is the policy's tier that
+	// released it (sched.Tier: starvation, deadline-need, ...), set at
+	// release. A new leader reads it once, to know which running units
+	// the starvation guard started; nothing reads it for policy.
+	AnnotationDispatchTier = "c4.avalanche.io/dispatch-tier"
 	// AnnotationSafepoint on a running unit's pod is the last safe point
 	// it reached and asked a decision for, written by the node daemon:
 	// {"seq", "at", "checkpoint"?} (JSON).
