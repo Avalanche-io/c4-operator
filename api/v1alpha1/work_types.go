@@ -1616,6 +1616,11 @@ const (
 	// NeedsDecision: a wait for a person (a ruling, an approval) holds up
 	// work that could otherwise run: decide it.
 	NeedsDecision = "Decision"
+	// NeedsCapture: a finished unit's node failed to capture its output
+	// (the message carries the node's error), so the unit is not done;
+	// the node tries again, and the output is kept only once whatever
+	// refused it is fixed.
+	NeedsCapture = "Capture"
 	// NeedsQuota and NeedsPermission are reserved for a project's quota
 	// and an access block.
 	NeedsQuota      = "Quota"

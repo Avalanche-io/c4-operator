@@ -2,10 +2,12 @@ package queue
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -157,5 +159,38 @@ func TestEgressCarriesAFailedCapturesError(t *testing.T) {
 	p.Annotations = map[string]string{c4v1.AnnotationEgress: `{"bytes":0,"of":0,"error":"store refused the upload"}`}
 	if e := EgressOf(p); e == nil || e.Error != "store refused the upload" || e.Sealed {
 		t.Fatalf("egress %+v", e)
+	}
+}
+
+// A unit waiting for its capture, whose node noted a failed capture, needs
+// a person: its output is not kept until whatever refused it is fixed. The
+// job says so where a person looks (the NeedsPerson condition, which the
+// HUD shows), with the node's error, and stops saying it once the capture
+// lands. Before, the error was only in the pod's egress note.
+func TestAFailedCaptureNeedsAPerson(t *testing.T) {
+	ns, q, now, st := graphFarm(t)
+	p := capturedJob(t, ns, q, now, "refused")
+	*now = now.Add(time.Minute)
+	finish(t, p, corev1.PodSucceeded, *now, 50*time.Second, nil)
+	tick(t, q)
+	if c := meta.FindStatusCondition(get(t, ns, "refused").Status.Conditions, c4v1.ConditionNeedsPerson); c != nil {
+		t.Fatalf("waiting with no error: %s %s", c.Reason, c.Message)
+	}
+	annotatePod(t, p, map[string]string{c4v1.AnnotationEgress: `{"error":"store refused the upload: quota exceeded"}`})
+	*now = now.Add(statusEvery) // a change only to conditions is written at most this often
+	tick(t, q)
+	c := meta.FindStatusCondition(get(t, ns, "refused").Status.Conditions, c4v1.ConditionNeedsPerson)
+	if c == nil || c.Status != metav1.ConditionTrue || c.Reason != c4v1.NeedsCapture || !strings.Contains(c.Message, "quota exceeded") {
+		t.Fatalf("a failed capture: %+v", c)
+	}
+	// The node tries again and the capture lands: done, and nobody is
+	// needed.
+	annotatePod(t, p, map[string]string{c4v1.AnnotationEgress: `{"bytes":7,"of":7}`, c4v1.AnnotationOutputTree: viewID("refused"),
+		c4v1.AnnotationOutputChangeset: writeChangeset(t, st, "frame.exr", "a frame")})
+	tick(t, q)
+	tick(t, q)
+	got := get(t, ns, "refused")
+	if c := meta.FindStatusCondition(got.Status.Conditions, c4v1.ConditionNeedsPerson); got.Status.Phase != "Succeeded" || c != nil {
+		t.Fatalf("after the capture: phase %s, needs %+v", got.Status.Phase, c)
 	}
 }
