@@ -42,6 +42,7 @@ import (
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/hud/api"
 	"github.com/Avalanche-io/c4-operator/internal/effect"
+	"github.com/Avalanche-io/c4-operator/internal/project"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/tracker"
 	"github.com/Avalanche-io/c4-operator/internal/tracker/farm"
@@ -614,8 +615,11 @@ func Deadline(d *tracker.Due, rule c4v1.TrackerDeadline, conv *c4v1.DueTime) (*t
 func (s *Syncer) zone(ctx context.Context, ns string) *time.Location {
 	var ps c4v1.ProjectList
 	if err := s.Client.List(ctx, &ps); err == nil {
+		// The namespace's owner only: one more than one Project lists
+		// belongs to none (project.Owners), and gets the farm's zone.
+		own, _ := project.Owners(ps.Items)
 		for _, p := range ps.Items {
-			if !slices.Contains(p.Spec.Namespaces, ns) || p.Spec.Work == nil || p.Spec.Work.DueTime == nil || p.Spec.Work.DueTime.TimeZone == "" {
+			if p.Name != own[ns] || p.Spec.Work == nil || p.Spec.Work.DueTime == nil || p.Spec.Work.DueTime.TimeZone == "" {
 				continue
 			}
 			if loc, err := time.LoadLocation(p.Spec.Work.DueTime.TimeZone); err == nil {
@@ -638,8 +642,12 @@ func (s *Syncer) deadline(ctx context.Context, ns string, d *tracker.Due, rule c
 		if err := s.Client.List(ctx, &ps); err != nil {
 			return nil, "", fmt.Errorf("reading the project's due time: %w", err)
 		}
+		own, conflict := project.Owners(ps.Items)
+		if err := conflict[ns]; err != nil {
+			return nil, "", err
+		}
 		for _, p := range ps.Items {
-			if slices.Contains(p.Spec.Namespaces, ns) && p.Spec.Work != nil {
+			if p.Name == own[ns] && p.Spec.Work != nil {
 				conv = p.Spec.Work.DueTime
 			}
 		}
