@@ -125,3 +125,30 @@ func TestAnS3StoreWithAnEndpointTakesAnyRegion(t *testing.T) {
 		t.Fatalf("read back %q", got)
 	}
 }
+
+// A store URL that states credentials, or anything else, before its bucket
+// (s3://KEY:SECRET@bucket/, s3://evil@bkt/) is refused when it is read:
+// credentials come from the Project's Secret, never from the URL. Before,
+// the user info was dropped and the store opened with the Project's
+// credentials, against the bucket after the "@", so a URL could name
+// credentials that were never used and a bucket other than the one it
+// seemed to.
+func TestAStoreURLStatingCredentialsIsRefused(t *testing.T) {
+	creds := Credentials{AccessKeyID: "AK", SecretAccessKey: "SK"}
+	id := c4.Identify(strings.NewReader("x"))
+	for _, raw := range []string{"s3://evil@bkt/", "s3://AKIAEXAMPLE:hunter2@bkt/p/?region=eu-west-3", "s3://:@bkt/"} {
+		sh, err := Open(raw, creds)
+		if err == nil {
+			dials := countDials(t, sh)
+			_, herr := sh.Head(context.Background(), id)
+			t.Errorf("%s opened (bucket %q); a request then dialled %d times: %v", raw, sh.(*s3Shard).bucket, dials.Load(), herr)
+			continue
+		}
+		if strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), "AKIAEXAMPLE") {
+			t.Errorf("%s: the refusal repeats the credentials: %v", raw, err)
+		}
+		if !strings.Contains(err.Error(), "Secret") {
+			t.Errorf("%s: the refusal doesn't say where credentials come from: %v", raw, err)
+		}
+	}
+}
