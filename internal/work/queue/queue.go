@@ -30,6 +30,7 @@ import (
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/farmbook"
+	"github.com/Avalanche-io/c4-operator/internal/project"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/work/class"
 	"github.com/Avalanche-io/c4-operator/internal/work/policy"
@@ -174,6 +175,10 @@ type Queue struct {
 	milestones map[string][]*c4v1.Milestone
 	// nodeNames are the farm's nodes at the last tick.
 	nodeNames map[string]bool
+	// nsConflict are the namespaces more than one Project lists, with
+	// the refusal naming them, filled each tick: they belong to none
+	// (project.Owners), so their jobs are not placed.
+	nsConflict map[string]error
 	// sites is each pool's site at the last tick (recompute.go). derivMu
 	// guards it and the books map: the Placement reads both during a tick,
 	// which holds mu.
@@ -733,16 +738,14 @@ func (q *Queue) Tick(ctx context.Context) error {
 	q.derivMu.Lock()
 	q.sites, q.poolOwners, q.hostPools = sites, owners, hosts
 	q.derivMu.Unlock()
-	nsProject := map[string]string{}
+	nsProject, nsConflict := project.Owners(projects.Items)
+	q.nsConflict = nsConflict
 	q.shareHist = map[string]bool{}
 	q.projectObjs = map[string]*c4v1.Project{}
 	for i := range projects.Items {
 		q.projectObjs[projects.Items[i].Name] = &projects.Items[i]
 	}
 	for _, p := range projects.Items {
-		for _, ns := range p.Spec.Namespaces {
-			nsProject[ns] = p.Name
-		}
 		if w := p.Spec.Work; w != nil && w.ShareHistory == "aggregate" {
 			q.shareHist[p.Name] = true
 		}
@@ -853,18 +856,11 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		m = newMem()
 		m.load(&j.Spec, &j.Status)
 		q.jobs[j.UID] = m
-		project := nsProject[j.Namespace]
-		if project == "" {
-			project = "namespace/" + j.Namespace
-		}
-		q.loadAccounts(j.Namespace+"/"+j.Name, project, m)
+		q.loadAccounts(j.Namespace+"/"+j.Name, q.nsProjectOf(j.Namespace, nsProject), m)
 	}
 	v := &view{job: j, key: j.Namespace + "/" + j.Name, mem: m, pods: map[int]*corev1.Pod{},
 		running: map[int]runInfo{}, finishing: map[int]bool{}, captureErr: map[int]string{}, preflight: map[int]bool{}}
-	v.project = nsProject[j.Namespace]
-	if v.project == "" {
-		v.project = "namespace/" + j.Namespace
-	}
+	v.project = q.nsProjectOf(j.Namespace, nsProject)
 	d, err := class.Lookup(j.Spec.Class)
 	if err != nil {
 		m.planErr = err
@@ -897,6 +893,11 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		v.pools = d.Pools()
 	}
 	v.pools, v.unschedulable = q.servingPools(j, v.pools)
+	if err := q.nsConflict[j.Namespace]; err != nil {
+		// Its namespace belongs to no Project while more than one lists
+		// it: nothing of it is placed (units already running finish).
+		v.unschedulable = err.Error()
+	}
 	if isForecast(j) {
 		q.observeForecast(v, pools, now)
 		return v
@@ -1711,6 +1712,19 @@ func tradePreemptions(m *jobMem) map[int]int {
 		}
 	}
 	return out
+}
+
+// nsProjectOf is the Project namespace ns belongs to, "namespace/<ns>" for
+// one no Project lists, and "" for one more than one lists: that is not an
+// unowned namespace, and gets no Project's store, quotas or spend.
+func (q *Queue) nsProjectOf(ns string, nsProject map[string]string) string {
+	if q.nsConflict[ns] != nil {
+		return ""
+	}
+	if p := nsProject[ns]; p != "" {
+		return p
+	}
+	return "namespace/" + ns
 }
 
 func isFinished(v *view) bool {

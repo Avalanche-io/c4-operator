@@ -66,9 +66,9 @@ func (q *Queue) noteSubstitutes(jobs []c4v1.WorkJob, nsProject map[string]string
 		if view == "" || site == "" || j.Status.Phase != "Succeeded" || out == "" || out == view {
 			continue
 		}
-		project := nsProject[j.Namespace]
+		project := q.nsProjectOf(j.Namespace, nsProject)
 		if project == "" {
-			project = "namespace/" + j.Namespace
+			continue // its namespace belongs to no Project (project.Owners)
 		}
 		if subs[project] == nil {
 			subs[project] = map[string]map[string]substitute{}
