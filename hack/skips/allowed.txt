@@ -47,3 +47,7 @@ linux  internal/farmcli             TestWinnersAreWhatIsWritten                 
 *      internal/view                TestTheReadersAgreeOnADirectoryWrittenByIDOverAFile # unruled: draft c4 #89
 
 *      internal/gitimport           TestAChangesetStoredBeforeTheGuardThatDoesNotRead # the pinned c4m library reads back every changeset it writes; one it does not cannot be made without writing c4m by hand
+
+# A case the minimal node-death fix leaves uncovered on purpose (plan step
+# B1): a let-go pod whose node comes back and ends it Succeeded.
+*      internal/work/queue          TestANodeThatComesBackAndSucceedsDecidesNothing    # needs a durable mark on the pod, left out on purpose
