@@ -246,6 +246,14 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 	if u.Host == "" {
 		return nil, fmt.Errorf("S3 URL %q has no bucket", raw)
 	}
+	// A URL that states credentials would open with others (the ones
+	// given here, from a Secret), against the bucket after the "@":
+	// refused, never ignored. Redact drops them from the message. A
+	// Project's shards are refused earlier too, when it is applied
+	// (controller, "carries credentials"); this covers every other opener.
+	if u.User != nil {
+		return nil, fmt.Errorf("S3 store %s: the URL has user info before its bucket; credentials come from a Secret, never from the store URL", Redact(raw))
+	}
 	region := u.Query().Get("region")
 	if region == "" {
 		region = "us-east-1"
