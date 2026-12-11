@@ -582,8 +582,9 @@ type view struct {
 	acceptValidated bool
 	done            []*corev1.Pod // terminal pods to delete once recorded
 	running         map[int]runInfo
-	finishing       map[int]bool // succeeded, waiting for capture
-	preflight       map[int]bool // live pods still preparing
+	finishing       map[int]bool   // succeeded, waiting for capture
+	captureErr      map[int]string // a waiting unit's failed capture, its node's error
+	preflight       map[int]bool   // live pods still preparing
 	runnable        []int
 	// parked: every unit of the open lead's job left is held, or waits on
 	// a held one, and nothing runs (plans.go).
@@ -859,7 +860,7 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		q.loadAccounts(j.Namespace+"/"+j.Name, project, m)
 	}
 	v := &view{job: j, key: j.Namespace + "/" + j.Name, mem: m, pods: map[int]*corev1.Pod{},
-		running: map[int]runInfo{}, finishing: map[int]bool{}, preflight: map[int]bool{}}
+		running: map[int]runInfo{}, finishing: map[int]bool{}, captureErr: map[int]string{}, preflight: map[int]bool{}}
 	v.project = nsProject[j.Namespace]
 	if v.project == "" {
 		v.project = "namespace/" + j.Namespace
@@ -1121,6 +1122,9 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 				// as an error in its egress note.
 				if n := p.Spec.NodeName; n == "" || q.nodeNames[n] {
 					v.finishing[idx] = true
+					if e := EgressOf(p); e != nil && e.Error != "" {
+						v.captureErr[idx] = e.Error
+					}
 					continue
 				}
 				// Its node is gone with the output: the farm lost the work,

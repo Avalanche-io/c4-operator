@@ -140,7 +140,7 @@ func (q *Queue) DryRunTables(ctx context.Context, jobs []*c4v1.WorkJob, project 
 			key = draft.Namespace + "/dry-run-" + strconv.Itoa(n)
 		}
 		v := &view{job: draft, key: key, mem: m, driver: r.d, project: project,
-			running: map[int]runInfo{}, finishing: map[int]bool{}, pools: draft.Spec.Pools}
+			running: map[int]runInfo{}, finishing: map[int]bool{}, captureErr: map[int]string{}, pools: draft.Spec.Pools}
 		if len(v.pools) == 0 {
 			v.pools = r.d.Pools()
 		}

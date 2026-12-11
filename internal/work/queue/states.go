@@ -3,6 +3,7 @@ package queue
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -282,6 +283,10 @@ func needsPerson(st *c4v1.WorkJobStatus, v *view, approval *c4v1.CapacityRequest
 		if len(open) > 0 {
 			msg += fmt.Sprintf("; %s for information too", plural(len(open), "a unit waits", fmt.Sprintf("%d units wait", len(open))))
 		}
+	case len(v.captureErr) > 0:
+		first := slices.Min(slices.Collect(maps.Keys(v.captureErr)))
+		reason, msg = c4v1.NeedsCapture, plural(len(v.captureErr), "a finished unit's output", fmt.Sprintf("%d finished units' output", len(v.captureErr)))+
+			" could not be captured, so "+plural(len(v.captureErr), "it is", "they are")+" not done; fix what the node said, and it tries again: "+v.captureErr[first]
 	case len(open) > 0:
 		reason, msg = c4v1.NeedsInformation, "needs information: "+v.mem.needs[open[0]].text
 		if len(open) > 1 {
