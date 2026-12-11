@@ -140,8 +140,17 @@ func unique() string { return fmt.Sprintf("t%d", names.Add(1)) }
 // exists".)
 func newNamespace(t *testing.T, prefix string) string {
 	t.Helper()
+	return api{k8s}.newNamespace(t, prefix)
+}
+
+// api is the test helpers that write objects, against one API server's
+// client: the package's shared one (k8s), or a test's own (pinMoveEnv).
+type api struct{ c client.Client }
+
+func (a api) newNamespace(t *testing.T, prefix string) string {
+	t.Helper()
 	ns := prefix + "-" + unique()
-	if err := k8s.Create(context.Background(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}); err != nil {
+	if err := a.c.Create(context.Background(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}); err != nil {
 		t.Fatal(err)
 	}
 	return ns
@@ -233,10 +242,15 @@ func show(tag string) map[string]string {
 
 func putProject(t *testing.T, name string, namespaces []string, st *tree, scope c4v1.Scope, grants []c4v1.Grant) {
 	t.Helper()
+	api{k8s}.putProject(t, name, namespaces, st, scope, grants)
+}
+
+func (a api) putProject(t *testing.T, name string, namespaces []string, st *tree, scope c4v1.Scope, grants []c4v1.Grant) {
+	t.Helper()
 	ctx := context.Background()
 	p := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: name}}
 	var existing c4v1.Project
-	err := k8s.Get(ctx, types.NamespacedName{Name: name}, &existing)
+	err := a.c.Get(ctx, types.NamespacedName{Name: name}, &existing)
 	if err == nil {
 		p = &existing
 	}
@@ -247,9 +261,9 @@ func putProject(t *testing.T, name string, namespaces []string, st *tree, scope 
 		Grants:     grants,
 	}
 	if err == nil {
-		err = k8s.Update(ctx, p)
+		err = a.c.Update(ctx, p)
 	} else {
-		err = k8s.Create(ctx, p)
+		err = a.c.Create(ctx, p)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -258,11 +272,16 @@ func putProject(t *testing.T, name string, namespaces []string, st *tree, scope 
 
 func putMat(t *testing.T, ns, name string, src c4v1.ManifestSource, include ...string) {
 	t.Helper()
+	api{k8s}.putMat(t, ns, name, src, include...)
+}
+
+func (a api) putMat(t *testing.T, ns, name string, src c4v1.ManifestSource, include ...string) {
+	t.Helper()
 	m := &c4v1.Materialization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
 		Spec:       c4v1.MaterializationSpec{Source: src, Include: include},
 	}
-	if err := k8s.Create(context.Background(), m); err != nil {
+	if err := a.c.Create(context.Background(), m); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -283,10 +302,15 @@ func byConfigMap(t *testing.T, ns, name string, c4mText []byte) c4v1.ManifestSou
 // condition's reason, and returns it.
 func waitMat(t *testing.T, ns, name, phase, reason string) *c4v1.Materialization {
 	t.Helper()
+	return api{k8s}.waitMat(t, ns, name, phase, reason)
+}
+
+func (a api) waitMat(t *testing.T, ns, name, phase, reason string) *c4v1.Materialization {
+	t.Helper()
 	var mat c4v1.Materialization
 	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
-		err := k8s.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: name}, &mat)
+		err := a.c.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: name}, &mat)
 		if err == nil && mat.Status.Phase == phase && mat.Status.ObservedGeneration == mat.Generation {
 			c := meta.FindStatusCondition(mat.Status.Conditions, c4v1.ConditionReady)
 			if c != nil && c.Reason == reason {
