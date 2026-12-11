@@ -98,7 +98,7 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	var source *provenance.Verified
 	st.SourceRecord = ""
 	if rec := mat.Annotations[c4v1.AnnotationSourceRecord]; rec != "" {
-		if source, err = r.sourceRecord(store, p, rec, sourceID); err != nil {
+		if source, err = r.sourceRecord(ctx, store, p, rec, sourceID); err != nil {
 			return r.fail(ctx, orig, &mat, "SourceRecordInvalid", err, 0)
 		}
 		st.SourceRecord = rec

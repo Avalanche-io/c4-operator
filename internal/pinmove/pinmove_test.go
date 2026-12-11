@@ -474,3 +474,17 @@ func TestACarryThatFailsWritesNothingForTheProject(t *testing.T) {
 		}
 	}
 }
+
+// A migration surveys only the namespaces its Project owns: one another
+// Project lists too belongs to neither (project.Owners).
+func TestAMigrationLeavesANamespaceTwoProjectsListAlone(t *testing.T) {
+	s := runtime.NewScheme()
+	c4v1.AddToScheme(s)
+	a := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-a"}, Spec: c4v1.ProjectSpec{Namespaces: []string{"a-only", "shared"}}}
+	b := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-b"}, Spec: c4v1.ProjectSpec{Namespaces: []string{"shared"}}}
+	c := fake.NewClientBuilder().WithScheme(s).WithObjects(a, b).Build()
+	got, err := ownedNamespaces(context.Background(), c, a)
+	if err != nil || len(got) != 1 || got[0] != "a-only" {
+		t.Fatalf("show-a's migration surveys %v (%v), want [a-only]", got, err)
+	}
+}

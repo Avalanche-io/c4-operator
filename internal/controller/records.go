@@ -48,7 +48,7 @@ type resolution struct {
 // policy says (an import or ingest by a workload of this project, or the
 // queue's record of the job that produced the source), and have the source
 // among its subjects.
-func (r *MaterializationReconciler) sourceRecord(store *storeurl.Sharded, p *c4v1.Project, id string, source c4.ID) (*provenance.Verified, error) {
+func (r *MaterializationReconciler) sourceRecord(ctx context.Context, store *storeurl.Sharded, p *c4v1.Project, id string, source c4.ID) (*provenance.Verified, error) {
 	rid, err := c4.Parse(id)
 	if err != nil {
 		return nil, fmt.Errorf("source record %q is not a C4 ID", id)
@@ -69,8 +69,18 @@ func (r *MaterializationReconciler) sourceRecord(store *storeurl.Sharded, p *c4v
 	}
 	switch v.PredicateType {
 	case provenance.PredicateImport, provenance.PredicateIngest:
-		// A workload may vouch only for content of its own project.
-		if ns := provenance.SignerNamespace(v.Identity); !slices.Contains(p.Spec.Namespaces, ns) {
+		// A workload may vouch only for content of its own project: one
+		// in a namespace the project owns (project.Owners), never one
+		// another Project lists too.
+		ns := provenance.SignerNamespace(v.Identity)
+		if !slices.Contains(p.Spec.Namespaces, ns) {
+			return nil, fmt.Errorf("source record %s is signed by %s, which is not a workload of project %s", id, v.Identity, p.Name)
+		}
+		owner, err := r.Projects.ForNamespace(ctx, ns)
+		if err != nil {
+			return nil, fmt.Errorf("source record %s is signed by %s, which is not a workload of project %s: %w", id, v.Identity, p.Name, err)
+		}
+		if owner.Name != p.Name {
 			return nil, fmt.Errorf("source record %s is signed by %s, which is not a workload of project %s", id, v.Identity, p.Name)
 		}
 	case provenance.PredicateJob:

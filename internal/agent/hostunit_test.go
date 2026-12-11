@@ -546,3 +546,20 @@ func TestHostHoldsForAnswer(t *testing.T) {
 		t.Fatalf("resumes %+v", e.fake.resumes)
 	}
 }
+
+// A host unit's store project is its namespace's owner; a namespace two
+// Projects list belongs to neither, and is refused, naming them, rather
+// than given to the first.
+func TestAHostUnitInANamespaceTwoProjectsListHasNoProject(t *testing.T) {
+	s := runtime.NewScheme()
+	c4v1.AddToScheme(s)
+	a := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-a"}, Spec: c4v1.ProjectSpec{Namespaces: []string{"a-only", "shared"}}}
+	b := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-b"}, Spec: c4v1.ProjectSpec{Namespaces: []string{"shared"}}}
+	r := &Runner{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(a, b).Build()}
+	if p, err := r.projectOf(context.Background(), "shared"); err == nil || !strings.Contains(err.Error(), "show-b") {
+		t.Errorf("shared: %q %v, want a refusal naming both Projects", p, err)
+	}
+	if p, err := r.projectOf(context.Background(), "a-only"); err != nil || p != "show-a" {
+		t.Errorf("a-only: %q %v", p, err)
+	}
+}

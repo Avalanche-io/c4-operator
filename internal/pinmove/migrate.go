@@ -17,6 +17,7 @@ import (
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/gitimport"
+	"github.com/Avalanche-io/c4-operator/internal/project"
 	"github.com/Avalanche-io/c4-operator/internal/view"
 )
 
@@ -99,7 +100,11 @@ func Migrate(ctx context.Context, o Options) error {
 	}
 	var unfinished []string
 	var mats []c4v1.Materialization
-	for _, ns := range p.Spec.Namespaces {
+	owned, err := ownedNamespaces(ctx, o.Client, &p)
+	if err != nil {
+		return err
+	}
+	for _, ns := range owned {
 		var ml c4v1.MaterializationList
 		if err := o.Client.List(ctx, &ml, client.InNamespace(ns)); err != nil {
 			return err
@@ -406,7 +411,11 @@ func idOrDash(id c4.ID) string {
 // in its namespaces, and the farm's (spread into every project's store).
 func toolsOf(ctx context.Context, c client.Client, p *c4v1.Project, farm string) ([]c4v1.Tool, error) {
 	var out []c4v1.Tool
-	for _, ns := range p.Spec.Namespaces {
+	owned, err := ownedNamespaces(ctx, c, p)
+	if err != nil {
+		return nil, err
+	}
+	for _, ns := range owned {
 		var l c4v1.ToolList
 		if err := c.List(ctx, &l, client.InNamespace(ns)); err != nil {
 			return nil, err
@@ -511,4 +520,22 @@ func readBack(ctx context.Context, c client.Reader, name string, table c4.ID) er
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// ownedNamespaces are the namespaces p lists that belong to it: one
+// another Project lists too belongs to neither (project.Owners), so a
+// migration leaves what is in it alone.
+func ownedNamespaces(ctx context.Context, c client.Client, p *c4v1.Project) ([]string, error) {
+	var ps c4v1.ProjectList
+	if err := c.List(ctx, &ps); err != nil {
+		return nil, fmt.Errorf("which namespaces project %s owns: %w", p.Name, err)
+	}
+	own, _ := project.Owners(ps.Items)
+	var out []string
+	for _, ns := range p.Spec.Namespaces {
+		if own[ns] == p.Name {
+			out = append(out, ns)
+		}
+	}
+	return out, nil
 }

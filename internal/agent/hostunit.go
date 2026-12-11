@@ -18,6 +18,7 @@ import (
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/node"
+	"github.com/Avalanche-io/c4-operator/internal/project"
 )
 
 // A unit run on the host has no pod sandbox, so the runner gives it what
@@ -361,12 +362,12 @@ func (r *Runner) projectOf(ctx context.Context, ns string) (string, error) {
 	if err := r.Client.List(ctx, &ps); err != nil {
 		return "", fmt.Errorf("the project of namespace %s: %w (set --store-project)", ns, err)
 	}
-	for _, p := range ps.Items {
-		for _, x := range p.Spec.Namespaces {
-			if x == ns {
-				return p.Name, nil
-			}
-		}
+	own, conflict := project.Owners(ps.Items)
+	if err := conflict[ns]; err != nil {
+		return "", err
+	}
+	if p := own[ns]; p != "" {
+		return p, nil
 	}
 	return "namespace/" + ns, nil
 }
