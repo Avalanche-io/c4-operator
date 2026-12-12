@@ -102,6 +102,11 @@ func farm(t *testing.T, pool string, nodes, slots int) (string, *Queue, *time.Ti
 	q := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
 		Now: func() time.Time { return now }}
 	t.Cleanup(func() {
+		// The test's jobs go with it: every later test's queue lists jobs
+		// in all namespaces, and one left behind is planned against a
+		// store that went with its test, an error line ("not in store")
+		// that means nothing.
+		k8s.DeleteAllOf(ctx, &c4v1.WorkJob{}, client.InNamespace(ns))
 		k8s.Delete(ctx, p)
 		for i := 0; i < nodes; i++ {
 			k8s.Delete(ctx, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("%s-%d", label, i)}})
