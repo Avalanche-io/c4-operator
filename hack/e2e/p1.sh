@@ -223,4 +223,27 @@ echo "PROBE gone0: waited ${i}s; the node's log lines naming the pod:" >&2
 k -n c4-system logs "$G0NODE" -c node | grep "$NS/gone0" | tail -20 | sed 's/^/PROBE node: /' >&2 || true
 echo "PROBE gone0: get after the capture: $(k -n "$NS" get pod gone0 -o name 2>&1)" >&2
 k -n c4-system get events --field-selector "involvedObject.kind=Node" -o custom-columns=REASON:.reason,MSG:.message 2>/dev/null | grep -i "gone0\|$G0UID" | sed 's/^/PROBE event: /' >&2 || true
+# PROBE, not to land: a capturing pod held by a finalizer through a grace-0
+# delete. Samples the held object (its phase, its containers' state, and
+# whether the capture annotation reached it) to show when its containers
+# stop, whether it reaches a terminal phase while held, and whether the
+# node's capture lands on it; then lets it go.
+log "PROBE: a capturing pod held by a finalizer through a grace-0 delete"
+pod held0 "${NODES[1]}" sh010 false "echo probe > /show/probe-held0.txt; sleep 600"
+wait_phase held0 Running
+k -n "$NS" patch pod held0 --type=merge -p '{"metadata":{"finalizers":["c4.avalanche.io/probe"]}}' >/dev/null 2>&1 || true
+sleep 5
+k -n "$NS" delete pod held0 --grace-period=0 --force --wait=false 2>&1 | sed 's/^/PROBE delete: /' >&2 || true
+LAST=""
+for i in $(seq 1 240); do
+  S=$(k -n "$NS" get pod held0 -o go-template='{{.status.phase}} deleting={{if .metadata.deletionTimestamp}}yes{{else}}no{{end}} containers={{range .status.containerStatuses}}{{if .state.running}}running{{else if .state.terminated}}terminated{{else}}waiting{{end}}{{end}} tree={{index .metadata.annotations "c4.avalanche.io/output-tree"}}' 2>&1) || true
+  if [ "$S" != "$LAST" ]; then echo "PROBE held0: t=$((i / 2))s $S" >&2; LAST=$S; fi
+  case "$S" in *"tree=c4"*) break ;; *NotFound*|*"not found"*) break ;; esac
+  sleep 0.5
+done
+echo "PROBE held0: the node's log lines naming the pod:" >&2
+k -n c4-system logs "$(node_pod "${NODES[1]}")" -c node | grep "$NS/held0" | tail -20 | sed 's/^/PROBE node: /' >&2 || true
+k -n "$NS" patch pod held0 --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]' >/dev/null 2>&1 || true
+k -n "$NS" wait --for=delete pod/held0 --timeout=60s >/dev/null 2>&1 || true
+echo "PROBE held0: after the finalizer is removed: $(k -n "$NS" get pod held0 -o name 2>&1)" >&2
 echo "P1 PASS"
