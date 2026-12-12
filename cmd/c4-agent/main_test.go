@@ -366,6 +366,20 @@ func TestHookUsage(t *testing.T) {
 	if r := read().Reasoning; r == nil || r.Does != "model" || r.Model != "claude-opus-5-5" {
 		t.Fatalf("reasoning %+v", r)
 	}
+	// A member session's usage.json is the hook's alone: it never has
+	// c4-unit add to it (c4-unit usage, the adder model units use), whose
+	// additions the next turn's rewrite would drop.
+	calls, _ := os.ReadFile(filepath.Join(root, "unit.log"))
+	for _, l := range strings.Split(string(calls), "\n") {
+		for _, f := range strings.Fields(l) { // the command is the first word that is not a key=value
+			if !strings.Contains(f, "=") {
+				if f == "usage" {
+					t.Fatalf("the hook asked c4-unit to add usage: %s", l)
+				}
+				break
+			}
+		}
+	}
 }
 
 // At the end of a turn that goes on, the hook gives the session what
