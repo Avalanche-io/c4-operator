@@ -108,11 +108,6 @@ type MaterializationSpec struct {
 	// grant paths further limit it.
 	// +optional
 	Include []string `json:"include,omitempty"`
-
-	// RetainOnNode keeps the view's layers on a node for this long after
-	// the last volume using them is unmounted.
-	// +optional
-	RetainOnNode *metav1.Duration `json:"retainOnNode,omitempty"`
 }
 
 // Phases.
