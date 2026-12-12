@@ -644,3 +644,54 @@ func TestTheHostRunnerWritesOnlyToItsOwnPod(t *testing.T) {
 		t.Fatalf("the runner was not told its pod is gone: %v", err)
 	}
 }
+
+// actsHook runs during a patch of a pod's unit-acts annotation: what a
+// unit does while its acts are on their way to the pod.
+type actsHook struct {
+	client.Client
+	during func()
+}
+
+func (h actsHook) Patch(ctx context.Context, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+	if b, err := patch.Data(obj); err == nil && strings.Contains(string(b), c4v1.AnnotationUnitActs) && h.during != nil {
+		h.during()
+	}
+	return h.Client.Patch(ctx, obj, patch, opts...)
+}
+
+// The host runner reads a unit's safe point with its notes, before its
+// acts, as the node daemon does: a wait the unit signs and opens while its
+// acts are on their way is not relayed against the list read before it.
+// Before, the runner read the safe point after relaying the acts, and the
+// second wait reached the pod without its act.
+func TestTheHostRunnerReadsTheSafepointBeforeActs(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	m := e.register("lead", sess)
+	r, c := hostRunner(t, e, hostPod())
+	p := getPod(t, c)
+	u, err := r.prepareUnit(p, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dot := filepath.Join(u.Out, ".c4")
+	os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"wait-1"}]`), 0o644)
+	os.WriteFile(filepath.Join(dot, "safepoint"), []byte("seq 1\nat 2026-12-12T10:00:00Z\nwait {\"server\":\"person:owner\",\"ask\":\"one?\"}\n"), 0o644)
+	once := false
+	r.Client = actsHook{Client: c, during: func() {
+		if once {
+			return
+		}
+		once = true
+		os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"wait-1"},{"mediaType":"wait-2"}]`), 0o644)
+		os.WriteFile(filepath.Join(dot, "safepoint"), []byte("seq 2\nat 2026-12-12T10:01:00Z\nwait {\"server\":\"person:owner\",\"ask\":\"two?\"}\n"), 0o644)
+	}}
+	if err := r.relay(ctx, p, u); err != nil {
+		t.Fatal(err)
+	}
+	got := getPod(t, c)
+	acts, sp := got.Annotations[c4v1.AnnotationUnitActs], got.Annotations[c4v1.AnnotationSafepoint]
+	if strings.Contains(sp, "two?") && !strings.Contains(acts, "wait-2") {
+		t.Fatalf("the second wait was relayed without its act: acts %q, safepoint %q", acts, sp)
+	}
+}
