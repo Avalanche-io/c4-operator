@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/Avalanche-io/c4"
+	"github.com/Avalanche-io/c4/store"
 
 	"github.com/Avalanche-io/c4-operator/internal/view"
 )
@@ -140,19 +141,20 @@ func copyFile(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	tmp := dst + ".tmp"
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	// core's durable writer: a 0600 temp of its own, synced, renamed over
+	// dst; then the directory synced
+	out, err := store.NewDurableWriter(dst)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
+		out.Abort()
 		return err
 	}
 	if err := out.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, dst)
+	return store.SyncDir(filepath.Dir(dst))
 }
 
 // ViewStore stores a view's objects and records in a project's store: a

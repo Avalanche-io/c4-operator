@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 )
 
 // Reading is the battery now.
@@ -74,11 +76,7 @@ func Write(path string, slots int, reason string) (bool, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return false, err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(line), 0o644); err != nil {
-		return false, err
-	}
-	return true, os.Rename(tmp, path)
+	return true, durable.WriteFile(path, []byte(line), 0o644, nil)
 }
 
 // ErrNoBattery is a machine with no battery to read: a desktop, or a

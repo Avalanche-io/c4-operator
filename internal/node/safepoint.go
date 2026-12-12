@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 )
 
 // Safe-point decisions. A unit at a safe point (c4-unit safepoint) writes
@@ -306,9 +307,5 @@ func writeFileAtomic(p string, value any) error {
 	if _, err := os.Stat(filepath.Dir(p)); err != nil {
 		return err // the pod has no control volume (an older pod)
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return durable.Replace(p, data, 0o644)
 }

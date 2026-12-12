@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Avalanche-io/c4-operator/internal/agent"
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 	"github.com/Avalanche-io/c4-operator/internal/node"
 )
 
@@ -365,7 +366,7 @@ func hookUsage(h *agent.Harness, input []byte, cp *agent.Checkpoint, out string)
 		if m != nil && cp != nil {
 			from = h.Store.AttemptStart(m.Name, cp)
 		}
-		if err := os.WriteFile(fromFile, []byte(strconv.FormatInt(from, 10)+"\n"), 0o644); err != nil {
+		if err := durable.WriteFile(fromFile, []byte(strconv.FormatInt(from, 10)+"\n"), 0o644, nil); err != nil {
 			return err
 		}
 	}
@@ -384,11 +385,7 @@ func hookUsage(h *agent.Harness, input []byte, cp *agent.Checkpoint, out string)
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, ".usage.json.tmp")
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, "usage.json"))
+	return durable.WriteFile(filepath.Join(dir, "usage.json"), append(b, '\n'), 0o644, nil)
 }
 
 // unitDirOf is the unit directory a host runner recorded for the session's

@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 	"github.com/Avalanche-io/c4-operator/internal/needs"
 	"github.com/Avalanche-io/c4-operator/internal/node"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
@@ -222,9 +223,5 @@ func fitNeeds(msg string) (string, map[string]any) {
 // writePrivateFile writes data to path whole, readable only by this
 // account.
 func writePrivateFile(path string, data []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return durable.WriteFile(path, data, 0o600, nil)
 }

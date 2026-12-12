@@ -28,6 +28,7 @@ import (
 
 	"github.com/Avalanche-io/c4"
 
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 	"github.com/Avalanche-io/c4-operator/internal/objcache"
 	"github.com/Avalanche-io/c4-operator/internal/view"
 )
@@ -435,9 +436,5 @@ func writeJSON(p string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return durable.WriteFile(p, data, 0o600, nil)
 }

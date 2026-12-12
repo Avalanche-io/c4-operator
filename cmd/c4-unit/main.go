@@ -81,6 +81,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -788,7 +789,14 @@ func preview(e env, src, dst string, width int) error {
 	if tool == "" {
 		tool = "oiiotool"
 	}
-	tmp := dst + ".tmp.png"
+	// oiiotool writes the preview to a temp of its own beside dst (its
+	// extension tells oiiotool the format), renamed over dst when it ends.
+	f, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.png")
+	if err != nil {
+		return err
+	}
+	f.Close()
+	tmp := f.Name()
 	cmd := exec.Command(tool, src, "--colorconfig", "ocio://studio-config-latest",
 		"--ociodisplay", "sRGB - Display", "ACES 2.0 - SDR 100 nits (Rec.709)",
 		"--resize", fmt.Sprintf("%dx0", width), "-d", "uint8", "-o", tmp)
@@ -801,7 +809,15 @@ func preview(e env, src, dst string, width int) error {
 		}
 		return fmt.Errorf("%s: %w", tool, err)
 	}
-	return os.Rename(tmp, dst)
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // errNoOiiotool is a preview's failure that is not its frame's: the image
@@ -834,20 +850,11 @@ func previewNative(src, dst string, width int) error {
 	if b.Dx() > width && width > 0 {
 		img = scale(img, width)
 	}
-	tmp := dst + ".tmp"
-	out, err := os.Create(tmp)
-	if err != nil {
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
 		return err
 	}
-	if err := png.Encode(out, img); err != nil {
-		out.Close()
-		os.Remove(tmp)
-		return err
-	}
-	if err := out.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dst)
+	return durable.Replace(dst, out.Bytes(), 0o644)
 }
 
 func scale(src image.Image, w int) image.Image {
@@ -877,11 +884,7 @@ func writeAtomic(p string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return durable.Replace(p, data, 0o644)
 }
 
 // addUsage adds one model call to the unit's usage file, under its model:
