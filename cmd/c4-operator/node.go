@@ -47,7 +47,6 @@ func runNode(args []string) error {
 	maxServing := fs.Int("max-serving", 256, "concurrent responses to peers")
 	retain := fs.Duration("retain", 10*time.Minute, "keep unused layers at least this long")
 	gcEvery := fs.Duration("gc-interval", 30*time.Second, "eviction interval")
-	noAuth := fs.Bool("insecure-no-auth", false, "skip TokenReview (tests only)")
 	signerURL := fs.String("signer-url", "http://c4-signer.c4-system.svc", "the farm's certificate issuer; task records are signed as this node (empty turns records off)")
 	signerToken := fs.String("signer-token", "/var/run/secrets/c4-signer/token", "projected token that proves this daemon's identity to the issuer (audience c4-signer)")
 	fs.Parse(args)
@@ -132,13 +131,11 @@ func runNode(args []string) error {
 	} else {
 		log.Info("no signer; task records are off")
 	}
-	if !*noAuth {
-		cs, err := kubernetes.NewForConfig(cfg)
-		if err != nil {
-			return err
-		}
-		d.Reviewer = &auth.Reviewer{Client: cs, Tier: "node"}
+	cs, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		return err
 	}
+	d.Reviewer = &auth.Reviewer{Client: cs, Tier: "node"}
 	if err := d.Open(); err != nil {
 		return err
 	}

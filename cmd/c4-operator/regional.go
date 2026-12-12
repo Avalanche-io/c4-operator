@@ -41,7 +41,6 @@ func runRegional(args []string) error {
 	maxServing := fs.Int("max-serving", 2048, "concurrent responses")
 	warmPerDay := fs.Int64("warm-bytes-per-day", 0, "bytes POST /warm may fetch per UTC day for staged work (0: no warming)")
 	warmRate := fs.Int64("warm-bytes-per-second", 0, "pace of warm fetches (0: unpaced)")
-	noAuth := fs.Bool("insecure-no-auth", false, "skip TokenReview (tests only)")
 	maxRate := fs.String("max-rate", "0", "pace each response to this many bytes per second (test knob; 0 is unlimited)")
 	fs.Parse(args)
 
@@ -120,27 +119,25 @@ func runRegional(args []string) error {
 		Log:        log,
 	}
 	metricsHandler := metrics.Handler()
-	if !*noAuth {
-		cs, err := kubernetes.NewForConfig(cfg)
-		if err != nil {
-			return err
-		}
-		ns := *namespace
-		rev := &auth.Reviewer{Client: cs, Tier: "regional"}
-		// The node daemons read and write (a unit's capture uploads
-		// through them); the manager, which also serves the HUD, reads,
-		// checks what is held and warms (POST /warm), and never adds an
-		// object to a store. No pod runs as c4-hud: the HUD's ClusterRole
-		// is bound to c4-manager.
-		srv.Authorize = rev.TierAuthorizer(ns+"/c4-node:GET,HEAD,PUT", ns+"/c4-manager:GET,HEAD,POST")
-		// Only a scraper the API server lets get /metrics reads them.
-		metricsHandler = (&auth.MetricsGuard{Reviewer: rev}).Wrap(metricsHandler)
-		// Warming spends egress: only the operator (the queue) may ask,
-		// within a daily byte budget. Without authentication it is off.
-		if *warmPerDay > 0 {
-			srv.Warm = &tier.WarmPolicy{Callers: []string{"system:serviceaccount:" + ns + ":c4-manager"},
-				BytesPerDay: *warmPerDay, BytesPerSecond: *warmRate}
-		}
+	cs, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		return err
+	}
+	ns := *namespace
+	rev := &auth.Reviewer{Client: cs, Tier: "regional"}
+	// The node daemons read and write (a unit's capture uploads
+	// through them); the manager, which also serves the HUD, reads,
+	// checks what is held and warms (POST /warm), and never adds an
+	// object to a store. No pod runs as c4-hud: the HUD's ClusterRole
+	// is bound to c4-manager.
+	srv.Authorize = rev.TierAuthorizer(ns+"/c4-node:GET,HEAD,PUT", ns+"/c4-manager:GET,HEAD,POST")
+	// Only a scraper the API server lets get /metrics reads them.
+	metricsHandler = (&auth.MetricsGuard{Reviewer: rev}).Wrap(metricsHandler)
+	// Warming spends egress: only the operator (the queue) may ask,
+	// within a daily byte budget. Without authentication it is off.
+	if *warmPerDay > 0 {
+		srv.Warm = &tier.WarmPolicy{Callers: []string{"system:serviceaccount:" + ns + ":c4-manager"},
+			BytesPerDay: *warmPerDay, BytesPerSecond: *warmRate}
 	}
 	go func() {
 		t := time.NewTicker(30 * time.Second)
