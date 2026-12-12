@@ -33,13 +33,13 @@ func TestAFileEndsWithTheModeAsked(t *testing.T) {
 	}
 }
 
-// Replace leaves the file whole with the mode asked, wider than the umask
+// ReplaceUnsynced leaves the file whole with the mode asked, wider than the umask
 // allows os.WriteFile; a rename that fails leaves the target as it was and
 // no temp beside it.
-func TestReplaceSetsTheModeAndLeavesNoTemp(t *testing.T) {
+func TestReplaceUnsyncedSetsTheModeAndLeavesNoTemp(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "progress")
-	if err := Replace(p, []byte("0.5\n"), 0o666); err != nil {
+	if err := ReplaceUnsynced(p, []byte("0.5\n"), 0o666); err != nil {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(p)
@@ -48,7 +48,7 @@ func TestReplaceSetsTheModeAndLeavesNoTemp(t *testing.T) {
 	}
 	held := filepath.Join(dir, "held")
 	os.MkdirAll(filepath.Join(held, "x"), 0o755)
-	if err := Replace(held, []byte("y"), 0o644); err == nil {
+	if err := ReplaceUnsynced(held, []byte("y"), 0o644); err == nil {
 		t.Fatal("a rename over a folder succeeded")
 	}
 	if ents, _ := os.ReadDir(dir); len(ents) != 2 {

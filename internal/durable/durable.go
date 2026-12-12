@@ -2,7 +2,10 @@
 // (a temp file of its own beside the target, synced, then renamed over
 // it), then a sync of the directory, which makes the rename itself
 // durable. After a power loss the target is the old file or the new one,
-// whole, never one cut short under its name.
+// whole, never one cut short under its name. ReplaceUnsynced is the one
+// exception, and its name says so: whole but not synced, for files a
+// writer rewrites often and a reader polls, which a power cut may lose at
+// no cost.
 package durable
 
 import (
@@ -41,7 +44,7 @@ func WriteFile(path string, data []byte, mode os.FileMode, syncDir func(dir stri
 	return syncDir(filepath.Dir(path))
 }
 
-// Replace puts data at path whole, without syncing: written to a temp file
+// ReplaceUnsynced puts data at path whole, without syncing: written to a temp file
 // of its own beside path, given mode, then renamed over it. A reader sees
 // the old file or the new one, never part of one, and the new one has its
 // mode from the moment it has the name. The mode is set as given, not
@@ -49,7 +52,7 @@ func WriteFile(path string, data []byte, mode os.FileMode, syncDir func(dir stri
 // reader polls (a unit's progress, a pod's control files), which a power
 // cut may lose at no cost; a record that must survive one is WriteFile's.
 // On an error the file at path is as it was, and no temp is left.
-func Replace(path string, data []byte, mode os.FileMode) error {
+func ReplaceUnsynced(path string, data []byte, mode os.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err

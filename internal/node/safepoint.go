@@ -307,5 +307,5 @@ func writeFileAtomic(p string, value any) error {
 	if _, err := os.Stat(filepath.Dir(p)); err != nil {
 		return err // the pod has no control volume (an older pod)
 	}
-	return durable.Replace(p, data, 0o644)
+	return durable.ReplaceUnsynced(p, data, 0o644)
 }

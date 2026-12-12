@@ -854,7 +854,7 @@ func previewNative(src, dst string, width int) error {
 	if err := png.Encode(&out, img); err != nil {
 		return err
 	}
-	return durable.Replace(dst, out.Bytes(), 0o644)
+	return durable.ReplaceUnsynced(dst, out.Bytes(), 0o644)
 }
 
 func scale(src image.Image, w int) image.Image {
@@ -884,7 +884,7 @@ func writeAtomic(p string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	return durable.Replace(p, data, 0o644)
+	return durable.ReplaceUnsynced(p, data, 0o644)
 }
 
 // addUsage adds one model call to the unit's usage file, under its model:
