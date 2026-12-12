@@ -1,7 +1,8 @@
 package queue
 
-// Measurements, not tests: each prints what the API server did and never
-// fails on it. They answer two questions a design waits on: whether a
+// Measurements, not tests: each prints what the API server did, then
+// fails on purpose so CI prints its output (only a failed test's output
+// reaches the job log). They answer two questions a design waits on: whether a
 // grace-0 DELETE removes a scheduled unit pod from the API at once (so the
 // node's capture of it finds no pod to record on), and whether a merge
 // patch carrying a different metadata.uid is refused (so a write can name
@@ -45,6 +46,7 @@ func TestProbeGraceZeroDeleteOfAScheduledPod(t *testing.T) {
 		err := k8s.Get(ctx, types.NamespacedName{Namespace: "default", Name: tc.name}, &got)
 		t.Logf("PROBE %s (nodeName n1): get after delete: err=%v deletionTimestamp=%v", tc.name, err, got.DeletionTimestamp)
 	}
+	t.Errorf("PROBE: a measurement, printed by failing; not a fault in the code")
 }
 
 func TestProbeMergePatchWithADifferentUID(t *testing.T) {
@@ -67,4 +69,5 @@ func TestProbeMergePatchWithADifferentUID(t *testing.T) {
 	k8s.Get(ctx, types.NamespacedName{Namespace: "default", Name: "probe-uid"}, &got)
 	t.Logf("PROBE uid: after it, b's annotation k=%q", got.Annotations["k"])
 	t.Logf("PROBE uid: merge patch of a name that is not there: err=%v", patch(a.UID, "probe-none"))
+	t.Errorf("PROBE: a measurement, printed by failing; not a fault in the code")
 }
