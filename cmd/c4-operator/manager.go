@@ -96,7 +96,6 @@ func runManager(args []string) error {
 	namespace := fs.String("namespace", env("POD_NAMESPACE", "c4-system"), "the operator's namespace (holds store credentials and the work queue's calibration pointers)")
 	webhookConfig := fs.String("webhook-config", "c4-operator", "MutatingWebhookConfiguration to keep the CA in")
 	retry := fs.Duration("retry", time.Minute, "recheck interval for Materializations that failed for a reason that may heal")
-	work := fs.Bool("work", true, "run the work queue (WorkJobs, Pools, CapacityRequests)")
 	tick := fs.Duration("work-tick", 2*time.Second, "work queue decision period")
 	leadIdle := fs.Duration("lead-idle-close", queue.DefaultLeadIdleClose, "how long a lead's job may stay idle, every worker ended and none added, before the farm closes it")
 	unitPriority := fs.String("unit-priority-class", "c4-unit", "PriorityClass for unit pods (preemptionPolicy Never: only c4 preempts them); empty sets none")
@@ -208,9 +207,6 @@ func runManager(args []string) error {
 		}
 		sig.useBindings(r, *farmBookSeal)
 	}
-	if book != nil && !*work {
-		log.Info("--system-store without --work: nothing seals the farm book, and its entries wait")
-	}
 	if *peopleStore != "" {
 		installer, err := installerToken(*hudDev, *hudInstaller, *hudDevOpen)
 		if err != nil {
@@ -272,48 +268,46 @@ func runManager(args []string) error {
 		}
 		return reg.Store(ctx, p)
 	}
-	if *work {
-		pol, err := policyFor(*policy)
-		if err != nil {
+	pol, err := policyFor(*policy)
+	if err != nil {
+		return err
+	}
+	loc, err := time.LoadLocation(*farmTZ)
+	if err != nil {
+		return fmt.Errorf("--tz: %w", err)
+	}
+	q = &queue.Queue{Loc: loc, Client: mgr.GetClient(), Every: *tick, Policy: pol, Cfg: sched.DefaultConfig(), Log: ctrl.Log.WithName("queue"),
+		Stores: stores, Signer: sig.queue, Roots: sig.pool, PolicyName: *policy, Namespace: *namespace,
+		// Units' reported progress, filled by the HUD's scrape of the
+		// node daemons (without the HUD, units are estimated from
+		// elapsed time alone).
+		Progress: &queue.ProgressCache{}, Safepoints: &queue.SafepointCache{}, PriorityClass: *unitPriority,
+		HolderTransfer: *holderTransfer == "allow", EgressProxy: *egressProxy, HUDService: *hudService, SignerService: *signerService,
+		LeadIdleClose: *leadIdle}
+	if book != nil {
+		q.FarmBook = book.sealer
+	}
+	// The farm's telemetry ring (DESIGN.md section 6.9): the queue tells
+	// it each decision; the HUD writes bundles from it. Its key is read,
+	// or made, the first time it is needed.
+	ns := *namespace
+	tier := ring.TierFrom(*telemetryRing)
+	// The farm admin's setting, once there is one, wins over the
+	// install's preset; the kill switch over both.
+	if t, _, ok, err := farmkey.LoadTier(ctx, kube, ns); err != nil {
+		log.Error(err, "the farm's telemetry setting could not be read; starting at the install's preset")
+	} else if pt, known := ring.ParseTier(t); ok && known && !ring.KillSwitch() {
+		tier = pt
+	}
+	q.Recorder = ring.New(tier, telemetry.PolicyOf(*policy), func(ctx context.Context) (telemetry.Key, error) {
+		return farmkey.LoadOrCreate(ctx, kube, ns)
+	})
+	if err := mgr.Add(q); err != nil {
+		return err
+	}
+	if *staging {
+		if err := addStaging(mgr, q, stores, *hudSites, *tierToken); err != nil {
 			return err
-		}
-		loc, err := time.LoadLocation(*farmTZ)
-		if err != nil {
-			return fmt.Errorf("--tz: %w", err)
-		}
-		q = &queue.Queue{Loc: loc, Client: mgr.GetClient(), Every: *tick, Policy: pol, Cfg: sched.DefaultConfig(), Log: ctrl.Log.WithName("queue"),
-			Stores: stores, Signer: sig.queue, Roots: sig.pool, PolicyName: *policy, Namespace: *namespace,
-			// Units' reported progress, filled by the HUD's scrape of the
-			// node daemons (without the HUD, units are estimated from
-			// elapsed time alone).
-			Progress: &queue.ProgressCache{}, Safepoints: &queue.SafepointCache{}, PriorityClass: *unitPriority,
-			HolderTransfer: *holderTransfer == "allow", EgressProxy: *egressProxy, HUDService: *hudService, SignerService: *signerService,
-			LeadIdleClose: *leadIdle}
-		if book != nil {
-			q.FarmBook = book.sealer
-		}
-		// The farm's telemetry ring (DESIGN.md section 6.9): the queue tells
-		// it each decision; the HUD writes bundles from it. Its key is read,
-		// or made, the first time it is needed.
-		ns := *namespace
-		tier := ring.TierFrom(*telemetryRing)
-		// The farm admin's setting, once there is one, wins over the
-		// install's preset; the kill switch over both.
-		if t, _, ok, err := farmkey.LoadTier(ctx, kube, ns); err != nil {
-			log.Error(err, "the farm's telemetry setting could not be read; starting at the install's preset")
-		} else if pt, known := ring.ParseTier(t); ok && known && !ring.KillSwitch() {
-			tier = pt
-		}
-		q.Recorder = ring.New(tier, telemetry.PolicyOf(*policy), func(ctx context.Context) (telemetry.Key, error) {
-			return farmkey.LoadOrCreate(ctx, kube, ns)
-		})
-		if err := mgr.Add(q); err != nil {
-			return err
-		}
-		if *staging {
-			if err := addStaging(mgr, q, stores, *hudSites, *tierToken); err != nil {
-				return err
-			}
 		}
 	}
 	if *hudAddr != "" {

@@ -20,7 +20,7 @@ func (s *Server) handleDeadlineOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Queue == nil {
-		fail(w, http.StatusNotImplemented, "deadline options need the work queue (the manager runs without --work)")
+		fail(w, http.StatusNotImplemented, "deadline options need the work queue, and this HUD has none")
 		return
 	}
 	var at []time.Time
