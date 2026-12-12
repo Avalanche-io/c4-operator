@@ -80,8 +80,11 @@ func setActs(p *corev1.Pod, acts ...json.RawMessage) {
 
 // A unit's control is carried out signed when its act holds, unsigned
 // when it has none, and not at all when its act is there and doesn't
-// hold: another attempt's, another unit's, for someone else, on another
-// pod, or saying something else. Each refusal is reported on the job.
+// hold: another attempt's, another unit's (signed with its key), for
+// someone else, on another pod (a valid act copied onto this one), or
+// saying something else. Each refusal is reported on the job. An act that
+// doesn't verify (signed under a CA the farm doesn't trust) can't be
+// anyone's: it is reported and ignored, and its control runs unsigned.
 func TestUnitControlsAgainstTheirActs(t *testing.T) {
 	ctx, now := context.Background(), time.Now()
 	q, v, p, sign, ca := unitActsFarm(t)
@@ -130,6 +133,33 @@ func TestUnitControlsAgainstTheirActs(t *testing.T) {
 		if len(v.mem.refusedControls) != 1 {
 			t.Errorf("%s: reported %d times", name, len(v.mem.refusedControls))
 		}
+	}
+
+	// unverifiable: this unit's identity, this pod, these params, but signed
+	// under a CA the farm does not trust, as anything that writes the
+	// annotation could make one. It is reported once and books nothing as
+	// signed; its control is carried out unsigned, as with no act at all,
+	// on the node's word.
+	forger, err := provenance.NewCA(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, err := provenance.NewSigner(ctx, provenance.LocalIssuer(forger, me, time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	forged, err := provenance.SignUnitAct(ctx, fs, provenance.UnitAct{Subject: provenance.ActSubject("pod", "show-a", "sh040-comp-u3", actsPodUID, strings.Repeat("ab", 32)),
+		Act: "ask", Params: json.RawMessage(`{"seq":1,"to":"unit:plan","ask":"Which module owns the tokenizer?"}`), Owner: "dana"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.mem = newMem()
+	setActs(p, forged)
+	if r, err := q.unitControl(ctx, v, p, "ask", bySeq(1), ask, now); err != nil || r["custody"] != custodyUnitUnsigned {
+		t.Errorf("an unverifiable act: %v %v, want the control carried out unsigned", r, err)
+	}
+	if len(v.mem.refusedControls) != 1 {
+		t.Errorf("an unverifiable act: reported %d times, want once", len(v.mem.refusedControls))
 	}
 
 	// a host unit's act names its runner: the one its pod runs on
