@@ -280,7 +280,7 @@ spec:
       - name: work
         image: c4-e2e:dev
         imagePullPolicy: IfNotPresent
-        command: [sh, -c, 'echo probe > /show/probe-gone.txt; sleep 600']
+        command: [sh, -c, 'echo probe > /show/probe-gone.txt; mkdir -p /show/.c4; echo "{\\"models\\":[{\\"model\\":\\"probe-model\\",\\"inputTokens\\":10,\\"outputTokens\\":5,\\"cacheReadTokens\\":0,\\"cacheWriteTokens\\":0}],\\"costSource\\":\\"\\"}" > /show/.c4/usage.json; sleep 600']
         securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 EOF
 PG=""
@@ -297,7 +297,13 @@ else
   PGNODE=$(node_pod "$(k -n show-a get pod "$PG" -o jsonpath='{.spec.nodeName}')") || true
   echo "PROBE unit: $PG uid $PGUID; its annotations before: $(k -n show-a get pod "$PG" -o jsonpath='{.metadata.annotations}')" >&2
   k -n show-a delete pod "$PG" --grace-period=0 --force --wait=false 2>&1 | sed 's/^/PROBE delete: /' >&2 || true
-  echo "PROBE unit: get right after the delete: $(k -n show-a get pod "$PG" -o name 2>&1)" >&2
+  LAST=""
+  for i in $(seq 1 240); do
+    S=$(k -n show-a get pod "$PG" -o go-template='{{.status.phase}} deleting={{if .metadata.deletionTimestamp}}yes{{else}}no{{end}} finalizers={{.metadata.finalizers}} tree={{index .metadata.annotations "c4.avalanche.io/output-tree"}} usage={{index .metadata.annotations "c4.avalanche.io/output-usage"}}' 2>&1) || true
+    if [ "$S" != "$LAST" ]; then echo "PROBE unit: t=$((i / 2))s $S" >&2; LAST=$S; fi
+    case "$S" in *NotFound*|*"not found"*) break ;; esac
+    sleep 0.5
+  done
   NEXT=""
   for i in $(seq 1 300); do
     NEXT=$(k -n show-a get pod -l c4.avalanche.io/job=probe-gone -o jsonpath='{range .items[*]}{.metadata.name}{" "}{end}' 2>/dev/null | tr ' ' '\n' | grep -v "^$PG$" | grep . | head -1) || true
