@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -209,5 +210,21 @@ func TestEveryKeyHasAFormAndADefault(t *testing.T) {
 		if !valid(k, v) {
 			t.Errorf("%s's default %q is not %s", k, v, Forms[k])
 		}
+	}
+}
+
+// A project value that is not its key's form (stored before the API
+// refused such values: a stored one passes every write that leaves
+// spec.work.policy alone) is set aside for the farm's, and the decision
+// says so, the way it says a value was held to the farm's limit.
+func TestAProjectValueSetAsideIsSaid(t *testing.T) {
+	p := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
+		Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{PressAfter: "banana"}}}}}
+	v, from := Value(nil, p, -1, PressAfter)
+	if v != "2h" || from.Scope != "farm" || !strings.Contains(from.Note, `"banana"`) || !strings.Contains(from.Note, "a duration of at least 0s") || !strings.Contains(from.Note, "show") {
+		t.Fatalf("a project value set aside: %s, %+v", v, from)
+	}
+	if _, from := Value(nil, nil, -1, PressAfter); from.Note != "" {
+		t.Fatalf("no project: %+v", from)
 	}
 }
