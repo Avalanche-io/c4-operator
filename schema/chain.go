@@ -120,7 +120,7 @@ type Names interface {
 	// Deployment is a deployment's display name ("the queue").
 	Deployment(name string) string
 	// Subject is a non-party subject in words ("c4-sync itself",
-	// "dana@studio.com (no party yet)"). People never read a raw
+	// "dana@studio.example (no party yet)"). People never read a raw
 	// service-account name.
 	Subject(subject string) string
 }

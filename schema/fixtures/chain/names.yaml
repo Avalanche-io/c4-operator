@@ -15,6 +15,6 @@
   },
   "subjects": {
     "system:serviceaccount:c4-system:c4-sync": "c4-sync itself",
-    "dana@studio.com": "dana@studio.com (no party yet)"
+    "dana@studio.example": "dana@studio.example (no party yet)"
   }
 }

@@ -202,7 +202,7 @@ func TestOwnerName(t *testing.T) {
 	for raw, want := range map[string]string{
 		"lena@studio.example": "lena",
 		"Noor Haddad":         "noor-haddad",
-		"12345678+mrjoshuak@users.noreply.github.com": "mrjoshuak",
+		"12345678+noor-h@users.noreply.github.com": "noor-h",
 		`STUDIO\nhaddad`: "nhaddad",
 		"  n.haddad  ":   "n.haddad",
 		"o'brien--x":     "o-brien-x",
@@ -211,7 +211,7 @@ func TestOwnerName(t *testing.T) {
 			t.Errorf("%q: %q, %v", raw, got, err)
 		}
 	}
-	for _, raw := range []string{"td@studio.com", "Admin", "farm-admin", "", "@", "---"} {
+	for _, raw := range []string{"td@studio.example", "Admin", "farm-admin", "", "@", "---"} {
 		if got, err := OwnerName(raw); err == nil {
 			t.Errorf("%q: %q, want refused", raw, got)
 		}

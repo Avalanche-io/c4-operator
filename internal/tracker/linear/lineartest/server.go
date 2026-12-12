@@ -118,7 +118,7 @@ func New(key string) *Server {
 		{"In Review", "started"}, {"Done", "completed"}, {"Canceled", "canceled"}} {
 		s.states = append(s.states, State{ID: s.id("state"), Name: st[0], Type: st[1], Position: float64(i)})
 	}
-	s.Viewer = *s.AddUser("C4", "c4-sync@apps.linear.app")
+	s.Viewer = *s.AddUser("C4", "c4-sync@linear.example")
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
 }
