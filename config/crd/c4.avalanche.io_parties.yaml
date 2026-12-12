@@ -83,11 +83,6 @@ spec:
                 maxLength: 200
                 minLength: 1
                 type: string
-              document:
-                description: |-
-                  Document is the C4 ID of the party's founding document (ownership
-                  MODEL 3.1), once it has made one (ORGANIZATION 7). Not set yet.
-                type: string
               kind:
                 description: Kind is person or organisation, and never changes.
                 enum:

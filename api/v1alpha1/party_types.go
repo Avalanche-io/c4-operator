@@ -75,10 +75,6 @@ type PartySpec struct {
 	// purpose held but not in effect.
 	// +optional
 	PerPersonViews bool `json:"perPersonViews,omitempty"`
-	// Document is the C4 ID of the party's founding document (ownership
-	// MODEL 3.1), once it has made one (ORGANIZATION 7). Not set yet.
-	// +optional
-	Document string `json:"document,omitempty"`
 	// Made is who made the party, when, and the make-party record.
 	Made PartyAct `json:"made"`
 	// Changed is the party's last change, if any.
