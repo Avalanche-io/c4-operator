@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -233,5 +235,16 @@ func TestAFoldKeepsIncompleteUsage(t *testing.T) {
 	again.fold(older) // a fold folded again counts its units, not one
 	if again.incompleteUnits != 2 {
 		t.Fatalf("a fold folded again: %d", again.incompleteUnits)
+	}
+}
+
+// A long usage-incomplete note is cut at the start of a character: an
+// error's text can hold a path with a multi-byte character.
+func TestALongNoteIsCutOnACharacter(t *testing.T) {
+	s := strings.Repeat("a", 498) + "é/frame.exr" // é is two bytes, at 498 and 499
+	for n, want := range map[int]string{499: strings.Repeat("a", 498) + "...", 500: strings.Repeat("a", 498) + "é...", 1000: s} {
+		if got := cutNote(s, n); got != want || !utf8.ValidString(got) {
+			t.Fatalf("cut at %d: %q", n, got[490:])
+		}
 	}
 }

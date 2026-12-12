@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -118,6 +119,18 @@ func (s *unitSpend) add(u modelUse) {
 // maxIncompleteNote bounds a unit's usage-incomplete note as status keeps it.
 const maxIncompleteNote = 500
 
+// cutNote cuts s to at most n bytes and marks the cut with "...", at the
+// start of a character, so the note never ends in half of one.
+func cutNote(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "..."
+}
+
 // noteSpend adds pod p's attempt, which ran for hours, to unit idx's
 // spend, once per pod. It reports false when the pod's usage could not be
 // read yet.
@@ -147,9 +160,7 @@ func (q *Queue) noteSpend(ctx context.Context, v *view, idx int, p *corev1.Pod, 
 			q.Log.Error(err, "usage-incomplete note", "job", v.key, "pod", p.Name)
 			return false
 		}
-		if incomplete = strings.TrimSpace(string(b)); len(incomplete) > maxIncompleteNote {
-			incomplete = incomplete[:maxIncompleteNote] + "..."
-		}
+		incomplete = cutNote(strings.TrimSpace(string(b)), maxIncompleteNote)
 	}
 	if m.spend == nil {
 		m.spend = map[int]*unitSpend{}
