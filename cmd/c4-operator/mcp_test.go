@@ -54,7 +54,7 @@ func TestMCPOverHTTPNeedsABearer(t *testing.T) {
 		w.Write([]byte("{}"))
 	}))
 	defer hud.Close()
-	srv := httptest.NewServer(mcpHTTPHandler(hud.URL, "", "an-agent"))
+	srv := httptest.NewServer(mcpHTTPHandler(hud.URL, ""))
 	defer srv.Close()
 	call := func(auth string) int {
 		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"c4_farm_status","arguments":{}}}`

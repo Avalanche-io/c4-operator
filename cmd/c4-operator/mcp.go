@@ -28,7 +28,6 @@ func runMCP(args []string) error {
 	hud := fs.String("hud", env("C4_HUD", ""), "the HUD's address (or C4_HUD); c4 farm mcp finds a farm you signed in to")
 	tokenFile := fs.String("token-file", "", "file holding the bearer token sent to the HUD (stdio only; over HTTP each request sends its own, and one without is refused)")
 	as := fs.String("as", "", "development only: the viewer to ask as, on a HUD started with --hud-dev-viewers")
-	agent := fs.String("agent", "", "the agent's name; the farm's book records its controls as agent/NAME for the user")
 	addr := fs.String("http", "", "serve Streamable HTTP on this address instead of stdio")
 	toolsMD := fs.Bool("tools-md", false, "print the tool reference as markdown and exit")
 	fs.Parse(args)
@@ -54,12 +53,12 @@ func runMCP(args []string) error {
 	if *addr == "" {
 		// the file is read again at each call: a unit's projected token
 		// rotates within the hour
-		return mcpserver.Serve(ctx, &mcpserver.Client{Base: *hud, Token: token, TokenFile: *tokenFile, As: *as, Agent: *agent}, &mcp.StdioTransport{})
+		return mcpserver.Serve(ctx, &mcpserver.Client{Base: *hud, Token: token, TokenFile: *tokenFile, As: *as}, &mcp.StdioTransport{})
 	}
 	if token != "" {
 		return errors.New("--token-file is for stdio: over HTTP each request sends its own bearer token, and one without is refused")
 	}
-	srv := &http.Server{Addr: *addr, Handler: mcpHTTPHandler(*hud, *as, *agent), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: *addr, Handler: mcpHTTPHandler(*hud, *as), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -76,10 +75,10 @@ func runMCP(args []string) error {
 // caller its bearer token names. A request without one is refused (401),
 // unless as names a development viewer, which only a HUD started with
 // development viewers accepts.
-func mcpHTTPHandler(hud, as, agent string) http.Handler {
+func mcpHTTPHandler(hud, as string) http.Handler {
 	h := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		t, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		return mcpserver.New(&mcpserver.Client{Base: hud, Token: t, As: as, Agent: agent})
+		return mcpserver.New(&mcpserver.Client{Base: hud, Token: t, As: as})
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
