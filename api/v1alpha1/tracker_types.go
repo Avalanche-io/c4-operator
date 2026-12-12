@@ -248,10 +248,6 @@ type TrackerMatch struct {
 
 // TrackerDeadline says how a tracker due date becomes a C4 deadline.
 type TrackerDeadline struct {
-	// Field names the due date (github: milestone.due_on). Empty uses the
-	// adapter's default.
-	// +optional
-	Field string `json:"field,omitempty"`
 	// DateOnlyAt is the local time ("18:00") a due date that carries no
 	// time of day means, in TimeZone. Without it such a due date falls at
 	// the project's due time (Project spec.work.dueTime; 18:00 UTC without

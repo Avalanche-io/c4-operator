@@ -142,11 +142,6 @@ spec:
                             one), as the farm reads a date sent to it.
                           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
                           type: string
-                        field:
-                          description: |-
-                            Field names the due date (github: milestone.due_on). Empty uses the
-                            adapter's default.
-                          type: string
                         timeZone:
                           description: TimeZone is an IANA zone for DateOnlyAt (default
                             UTC).
