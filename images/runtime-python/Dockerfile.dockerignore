@@ -6,5 +6,6 @@
 !internal/needs/
 !internal/provenance/
 !internal/unitact/
+!internal/durable/
 !schema/
 !images/runtime-python/

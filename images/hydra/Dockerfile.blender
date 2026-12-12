@@ -21,6 +21,7 @@ COPY cmd/c4-unit ./cmd/c4-unit
 COPY internal/needs ./internal/needs
 COPY internal/provenance ./internal/provenance
 COPY internal/unitact ./internal/unitact
+COPY internal/durable ./internal/durable
 COPY schema ./schema
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/c4-unit ./cmd/c4-unit
 

@@ -34,6 +34,7 @@ var dataPlane = []string{
 // imports it.
 var dataPlaneMayImport = []string{
 	"internal/metrics",
+	"internal/durable", // core's durable writer and a directory sync, nothing else
 }
 
 // Packages the data plane must never reach, directly or through anything.
