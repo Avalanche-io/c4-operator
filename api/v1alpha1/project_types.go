@@ -123,7 +123,6 @@ type Grant struct {
 
 // ProjectSpec defines a project.
 // +kubebuilder:validation:XValidation:rule="!has(self.importers) || self.importers.all(i, i.namespace in self.namespaces)",message="an importer is a service account in one of the project's namespaces"
-// +kubebuilder:validation:XValidation:rule="!has(self.work) || !has(self.work.escalation)",message="spec.work.escalation is refused: set spec.work.policy.values instead (escalation.pressAfter, escalation.pressMargin, escalation.recheck.max, escalation.recheck.minInterval); the field is removed on or after 2027-01-12"
 // +kubebuilder:validation:XValidation:rule="!has(self.isolation) || self.isolation != 'Shared' || (has(self.sharingGroup) && size(self.sharingGroup) > 0)",message="Shared isolation needs a sharingGroup: the group whose caches the project shares (without one it would be Strict)"
 type ProjectSpec struct {
 	// Namespaces whose Materializations belong to this project. A
@@ -213,6 +212,7 @@ func (s *ProjectSpec) TreeRoot() string {
 }
 
 // ProjectWork is the project's entitlement and budgets in the work queue.
+// +kubebuilder:validation:XValidation:rule="!has(self.escalation)",message="spec.work.escalation is refused: set spec.work.policy.values instead (escalation.pressAfter, escalation.pressMargin, escalation.recheck.max, escalation.recheck.minInterval); the field is removed on or after 2027-01-12"
 type ProjectWork struct {
 	// Quotas per pool, with Kueue's semantics: nominal slots are
 	// guaranteed when the pool is contended; unused nominal slots are lent

@@ -124,7 +124,9 @@ func TestTheEscalationDateIsTheCRDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	var msg string
-	for _, r := range crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].XValidations {
+	// the rule sits on spec.work (a stored Project meets it only when
+	// spec.work changes)
+	for _, r := range crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].Properties["work"].XValidations {
 		if strings.Contains(r.Message, "spec.work.escalation is refused") {
 			msg = r.Message
 		}
