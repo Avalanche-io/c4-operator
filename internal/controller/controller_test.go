@@ -658,3 +658,35 @@ func TestAdvanceClockQueueSuspension(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+// An include pattern is matched per path component (path.Match), with no
+// recursive form, so "**" matches one component, the same as "*". A
+// Materialization whose include holds "**" is told so, once for its
+// generation, with the pattern quoted, whatever else becomes of it; one
+// without is told nothing. Not refused: what an include pattern should
+// mean is the maintainer's question, and the field may go.
+func TestADoubleStarIncludeIsTold(t *testing.T) {
+	ns := newNamespace(t, "dstar")
+	id := c4.Identify(strings.NewReader("some tree"))
+	putMat(t, ns, "deep", byID(id), "**/*.exr")
+	putMat(t, ns, "flat", byID(id), "shots/*/plates")
+	var said *corev1.Event
+	for i := 0; i < 100 && said == nil; i++ {
+		var l corev1.EventList
+		if err := k8s.List(context.Background(), &l, client.InNamespace(ns)); err != nil {
+			t.Fatal(err)
+		}
+		for j := range l.Items {
+			if e := &l.Items[j]; e.Reason == "IncludeDoubleStar" {
+				if e.InvolvedObject.Name != "deep" {
+					t.Fatalf("told a Materialization with no ** : %+v", e)
+				}
+				said = e
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if said == nil || said.Type != corev1.EventTypeWarning || !strings.Contains(said.Message, `"**/*.exr"`) || !strings.Contains(said.Message, "one path component") {
+		t.Fatalf("the notice: %+v", said)
+	}
+}
