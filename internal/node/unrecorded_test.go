@@ -2,14 +2,19 @@ package node
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	"github.com/Avalanche-io/c4"
 
@@ -28,7 +33,7 @@ func TestACaptureWhosePodIsGoneIsSaid(t *testing.T) {
 	s := runtime.NewScheme()
 	corev1.AddToScheme(s)
 	other := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "show-a", Name: "replaced", UID: "u-new"}}
-	c := fake.NewClientBuilder().WithScheme(s).WithObjects(other).Build()
+	c := uidChecked(fake.NewClientBuilder().WithScheme(s).WithObjects(other))
 	d := &Daemon{Kube: c, Cfg: Config{NodeName: "n1"}}
 	out := c4.Identify(strings.NewReader("the output view"))
 	res := &capture.Result{Output: out, Changeset: c4.Identify(strings.NewReader("its changeset")), Added: 1}
@@ -69,4 +74,28 @@ func TestACaptureWhosePodIsGoneIsSaid(t *testing.T) {
 			t.Fatalf("an empty capture was said: %s", e.Message)
 		}
 	}
+}
+
+// uidChecked builds a fake client that checks a patch's metadata.uid the
+// way the API server does: a patch naming another uid than the object's
+// is refused, 422 Invalid on the field metadata.uid ("field is immutable"),
+// as measured (TestAnnotatePodNamesThePodItMeans, internal/work/queue).
+// The fake client alone would write the uid.
+func uidChecked(b *fake.ClientBuilder) client.Client {
+	return b.WithInterceptorFuncs(interceptor.Funcs{
+		Patch: func(ctx context.Context, cl client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+			var body struct {
+				Metadata struct {
+					UID string `json:"uid"`
+				} `json:"metadata"`
+			}
+			if data, err := patch.Data(obj); err == nil && json.Unmarshal(data, &body) == nil && body.Metadata.UID != "" {
+				cur := obj.DeepCopyObject().(client.Object)
+				if err := cl.Get(ctx, client.ObjectKeyFromObject(obj), cur); err == nil && string(cur.GetUID()) != body.Metadata.UID {
+					return apierrors.NewInvalid(schema.GroupKind{Kind: "Pod"}, obj.GetName(),
+						field.ErrorList{field.Invalid(field.NewPath("metadata", "uid"), body.Metadata.UID, "field is immutable")})
+				}
+			}
+			return cl.Patch(ctx, obj, patch, opts...)
+		}}).Build()
 }

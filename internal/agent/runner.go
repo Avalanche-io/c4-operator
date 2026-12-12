@@ -19,6 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
+	"github.com/Avalanche-io/c4-operator/internal/node"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
 
@@ -750,15 +751,24 @@ func (r *Runner) annotateEpoch(ctx context.Context, p *corev1.Pod, m *Member) er
 	return r.annotate(ctx, p, map[string]string{c4v1.AnnotationOutputEpoch: strconv.Itoa(m.Epoch)})
 }
 
+// annotate sets annotations on pod p if it is still that pod (its UID),
+// and on p as held; a pod that is gone, or whose name another pod has
+// taken since, is NotFound, as a deleted pod always was.
 func (r *Runner) annotate(ctx context.Context, p *corev1.Pod, ann map[string]string) error {
-	orig := p.DeepCopy()
+	gone, err := node.AnnotatePod(ctx, r.Client, p.Namespace, p.Name, string(p.UID), ann)
+	if err != nil {
+		return err
+	}
+	if gone {
+		return apierrors.NewNotFound(corev1.Resource("pods"), p.Name)
+	}
 	if p.Annotations == nil {
 		p.Annotations = map[string]string{}
 	}
 	for k, v := range ann {
 		p.Annotations[k] = v
 	}
-	return r.Client.Patch(ctx, p, client.MergeFrom(orig))
+	return nil
 }
 
 func (r *Runner) running(ctx context.Context, p *corev1.Pod, m *Member) error {

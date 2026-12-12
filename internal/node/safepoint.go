@@ -11,7 +11,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/durable"
@@ -291,12 +290,8 @@ func (d *Daemon) setPodNote(ctx context.Context, ns, name, uid, key string, valu
 	if err != nil {
 		return false
 	}
-	var pod corev1.Pod
-	if err := d.Kube.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &pod); err != nil || string(pod.UID) != uid {
-		return false
-	}
-	patch, _ := json.Marshal(map[string]any{"metadata": map[string]any{"annotations": map[string]string{key: string(data)}}})
-	return d.Kube.Patch(ctx, &pod, client.RawPatch(types.MergePatchType, patch)) == nil
+	gone, err := AnnotatePod(ctx, d.Kube, ns, name, uid, map[string]string{key: string(data)})
+	return err == nil && !gone
 }
 
 func writeFileAtomic(p string, value any) error {

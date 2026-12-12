@@ -11,10 +11,8 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/Avalanche-io/c4"
 
@@ -596,14 +594,6 @@ func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
 // daemon may change, and only on pods bound to its own node, is its
 // admission policy's to say (config/policy/node-writes.yaml).
 func (d *Daemon) annotate(ctx context.Context, vol *Volume, res *capture.Result, record string, docs map[string]string) error {
-	var pod corev1.Pod
-	err := d.Kube.Get(ctx, types.NamespacedName{Namespace: vol.Namespace, Name: vol.Pod}, &pod)
-	if apierrors.IsNotFound(err) || err == nil && string(pod.UID) != vol.PodUID {
-		return d.unrecorded(ctx, vol, res, record)
-	}
-	if err != nil {
-		return err
-	}
 	tree, changeset, changes := res.AnnotationValues()
 	moved, _ := json.Marshal(Egress{Bytes: res.Bytes, Of: res.Bytes})
 	ann := map[string]string{
@@ -619,10 +609,8 @@ func (d *Daemon) annotate(ctx context.Context, vol *Volume, res *capture.Result,
 	for k, id := range docs {
 		ann[k] = id
 	}
-	patch := map[string]any{"metadata": map[string]any{"annotations": ann}}
-	data, _ := json.Marshal(patch)
-	err = d.Kube.Patch(ctx, &pod, client.RawPatch(types.MergePatchType, data))
-	if apierrors.IsNotFound(err) {
+	gone, err := AnnotatePod(ctx, d.Kube, vol.Namespace, vol.Pod, vol.PodUID, ann)
+	if gone {
 		return d.unrecorded(ctx, vol, res, record)
 	}
 	return err

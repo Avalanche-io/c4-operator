@@ -25,7 +25,7 @@ func notePod(t *testing.T) (client.Client, *time.Time) {
 	corev1.AddToScheme(s)
 	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "saltmarsh", Name: "sm0140-light-v001-u3-x", UID: "u3"}}
 	now := time.Date(2026, 10, 22, 14, 0, 0, 0, time.UTC)
-	return fake.NewClientBuilder().WithScheme(s).WithObjects(pod).Build(), &now
+	return uidChecked(fake.NewClientBuilder().WithScheme(s).WithObjects(pod)), &now
 }
 
 func annotation(t *testing.T, c client.Client, key string) string {

@@ -6,9 +6,6 @@ import (
 	"sync"
 	"time"
 
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
@@ -77,14 +74,7 @@ func (n *podNote) set(ctx context.Context, value any, final bool) {
 	}
 	n.last, n.sent = n.now(), v
 	n.mu.Unlock()
-	var pod corev1.Pod
-	if err := n.c.Get(ctx, types.NamespacedName{Namespace: n.ns, Name: n.name}, &pod); err != nil || (n.uid != "" && string(pod.UID) != n.uid) {
-		return
-	}
-	patch, _ := json.Marshal(map[string]any{"metadata": map[string]any{"annotations": map[string]string{n.key: v}}})
-	if err := n.c.Patch(ctx, &pod, client.RawPatch(types.MergePatchType, patch)); err != nil && !apierrors.IsNotFound(err) {
-		return
-	}
+	AnnotatePod(ctx, n.c, n.ns, n.name, n.uid, map[string]string{n.key: v})
 }
 
 type progressKey struct{}
