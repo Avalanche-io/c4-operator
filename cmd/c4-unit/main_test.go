@@ -385,3 +385,50 @@ func TestNeedsAboutAndWithdraw(t *testing.T) {
 		t.Fatalf("withdraw with no why: %d", c)
 	}
 }
+
+// A unit's usage.json that is there and won't read is never written over:
+// c4-unit usage refuses, naming the file, and the totals in it stay as
+// they are. Before, it was read as no usage and replaced by one holding
+// only the latest call, losing the unit's earlier spend without a word.
+func TestUsageRefusesAFileItCannotRead(t *testing.T) {
+	good := func(t *testing.T) (string, []byte) {
+		out := t.TempDir()
+		e := vars(map[string]string{"C4_OUTPUT": out})
+		for i := 0; i < 2; i++ {
+			if c, err := run([]string{"usage", "--model", "opus", "--input", "1000", "--output", "200"}, nil, e); c != 0 || err != nil {
+				t.Fatal(c, err)
+			}
+		}
+		b, _ := os.ReadFile(filepath.Join(out, ".c4", "usage.json"))
+		return out, b
+	}
+	for name, spoil := range map[string]func(p string, good []byte){
+		"empty":      func(p string, _ []byte) { os.WriteFile(p, nil, 0o644) },
+		"cut short":  func(p string, g []byte) { os.WriteFile(p, g[:len(g)/2], 0o644) },
+		"unreadable": func(p string, _ []byte) { os.Chmod(p, 0o000) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if name == "unreadable" && os.Getuid() == 0 {
+				t.Skip("root reads a file whatever its mode")
+			}
+			out, g := good(t)
+			p := filepath.Join(out, ".c4", "usage.json")
+			spoil(p, g)
+			was, _ := os.ReadFile(p)
+			wasMode, _ := os.Stat(p)
+			c, err := run([]string{"usage", "--model", "opus", "--input", "5"}, nil, vars(map[string]string{"C4_OUTPUT": out}))
+			os.Chmod(p, 0o644)
+			if c == 0 || err == nil || !strings.Contains(err.Error(), p) || !strings.Contains(err.Error(), "nothing was changed") {
+				t.Fatalf("adding to it: %d, %v", c, err)
+			}
+			if now, _ := os.ReadFile(p); wasMode.Mode().Perm() != 0 && !bytes.Equal(now, was) {
+				t.Fatalf("the file was changed: %q, was %q", now, was)
+			}
+			if name == "unreadable" {
+				if now, _ := os.ReadFile(p); !bytes.Equal(now, g) {
+					t.Fatalf("the unreadable file was changed: %q", now)
+				}
+			}
+		})
+	}
+}
