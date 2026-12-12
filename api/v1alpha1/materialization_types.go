@@ -79,9 +79,11 @@ const (
 // ManifestSource says where the description comes from. Exactly one field
 // is set.
 // +kubebuilder:validation:XValidation:rule="has(self.configMapKeyRef) != has(self.id)",message="set exactly one of configMapKeyRef or id"
+// +kubebuilder:validation:XValidation:rule="!has(self.configMapKeyRef) || !has(self.configMapKeyRef.optional) || !self.configMapKeyRef.optional",message="configMapKeyRef.optional cannot be true: a Materialization's source must exist"
 type ManifestSource struct {
 	// ConfigMapKeyRef selects a ConfigMap key holding c4m text, in the
-	// Materialization's namespace.
+	// Materialization's namespace. Its optional must not be true: a
+	// Materialization with no description has nothing to materialize.
 	// +optional
 	ConfigMapKeyRef *corev1.ConfigMapKeySelector `json:"configMapKeyRef,omitempty"`
 
