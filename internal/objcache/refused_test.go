@@ -22,9 +22,9 @@ func commitBytes(t *testing.T, c *Cache, id c4.ID, data string) {
 	}
 }
 
-// Refused takes out the plain copy only if it is still the file that was
-// sent, and the executable variant only if it is not id's either.
-func TestRefusedTakesOutOnlyWhatWasSentAndWrong(t *testing.T) {
+// Refused takes out each copy, the plain one and the executable variant,
+// only if its bytes are not id's.
+func TestRefusedTakesOutOnlyWrongCopies(t *testing.T) {
 	s, err := OpenSet(t.TempDir(), Options{Mode: 0o666, ExecMode: 0o777, Budget: 1 << 20})
 	if err != nil {
 		t.Fatal(err)
@@ -37,8 +37,7 @@ func TestRefusedTakesOutOnlyWhatWasSentAndWrong(t *testing.T) {
 	if _, err := c.ExecPath(id); err != nil {
 		t.Fatal(err)
 	}
-	sent, _ := os.Lstat(c.Path(id))
-	removed, err := c.Refused(id, sent)
+	removed, err := c.Refused(id)
 	if err != nil || !removed {
 		t.Fatalf("the refused copy: removed %v, %v", removed, err)
 	}
@@ -52,12 +51,11 @@ func TestRefusedTakesOutOnlyWhatWasSentAndWrong(t *testing.T) {
 	// A right copy committed after the wrong one was sent stays when the
 	// refusal of the wrong one comes late.
 	commitBytes(t, c, id, "wrong")
-	stale, _ := os.Lstat(c.Path(id))
 	if err := c.Remove(id); err != nil {
 		t.Fatal(err)
 	}
 	commitBytes(t, c, id, "right")
-	if removed, err := c.Refused(id, stale); err != nil || removed {
+	if removed, err := c.Refused(id); err != nil || removed {
 		t.Fatalf("a late refusal: removed %v, %v", removed, err)
 	}
 	if b, _ := c.ReadAll(id); string(b) != "right" {
@@ -72,8 +70,7 @@ func TestRefusedTakesOutOnlyWhatWasSentAndWrong(t *testing.T) {
 		t.Fatal(err)
 	}
 	commitBytes(t, c, id, "wrong")
-	sent, _ = os.Lstat(c.Path(id))
-	if _, err := c.Refused(id, sent); err != nil {
+	if _, err := c.Refused(id); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(c.ExecPathOf(id)); err != nil || string(b) != "right" {
@@ -85,9 +82,10 @@ func TestRefusedTakesOutOnlyWhatWasSentAndWrong(t *testing.T) {
 // identity (device and inode) is no record of what it holds: a removed
 // file's inode number can be given to the next file made (Linux reuses
 // them; APFS does not), so a right copy committed after a wrong one was
-// sent can look like the file that was sent. Here the right copy's own
-// FileInfo stands in for that: it is "the file that was sent" by identity,
-// and its bytes are id's, so it stays.
+// sent looked like the file that was sent, and was taken out. Refused now
+// takes no file identity at all: the right copy stays because its bytes
+// are id's. On main this test passed the right copy's own FileInfo as the
+// file sent, which is what inode reuse produces, and the copy was removed.
 func TestARightCopyStaysWhateverItsInode(t *testing.T) {
 	s, err := OpenSet(t.TempDir(), Options{Mode: 0o666, ExecMode: 0o777, Budget: 1 << 20})
 	if err != nil {
@@ -96,8 +94,7 @@ func TestARightCopyStaysWhateverItsInode(t *testing.T) {
 	c, _ := s.Partition("p")
 	id := c4.Identify(strings.NewReader("right"))
 	commitBytes(t, c, id, "right")
-	same, _ := os.Lstat(c.Path(id))
-	if removed, err := c.Refused(id, same); err != nil || removed {
+	if removed, err := c.Refused(id); err != nil || removed {
 		t.Fatalf("a right copy, refused late: removed %v, %v", removed, err)
 	}
 	if b, _ := c.ReadAll(id); string(b) != "right" {
@@ -108,7 +105,30 @@ func TestARightCopyStaysWhateverItsInode(t *testing.T) {
 		t.Fatal(err)
 	}
 	commitBytes(t, c, id, "wrong")
-	if removed, err := c.Refused(id, nil); err != nil || !removed || c.Has(id) {
+	if removed, err := c.Refused(id); err != nil || !removed || c.Has(id) {
 		t.Fatalf("a wrong copy: removed %v, %v, still cached %v", removed, err, c.Has(id))
+	}
+}
+
+// A copy that can't be read is an error and stays: its bytes are unknown,
+// so they are not known to be wrong. (Before, c4.Identify's zero ID for a
+// failed read was a mismatch, and the copy went as "not id's".) The copy
+// here is a directory, which opens and then fails to read.
+func TestACopyThatCannotBeReadStays(t *testing.T) {
+	s, err := OpenSet(t.TempDir(), Options{Mode: 0o666, ExecMode: 0o777, Budget: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := s.Partition("p")
+	id := c4.Identify(strings.NewReader("right"))
+	if err := os.MkdirAll(c.Path(id), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := c.Refused(id)
+	if err == nil || removed {
+		t.Fatalf("a copy that can't be read: removed %v, %v", removed, err)
+	}
+	if _, err := os.Stat(c.Path(id)); err != nil {
+		t.Fatalf("it went: %v", err)
 	}
 }

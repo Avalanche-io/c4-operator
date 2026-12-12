@@ -32,6 +32,8 @@ import (
 	"time"
 
 	"github.com/Avalanche-io/c4"
+
+	"github.com/Avalanche-io/c4-operator/internal/view"
 )
 
 // Options configure a cache set.
@@ -651,43 +653,60 @@ func (s *Set) Evict() EvictStats {
 
 // Refused takes out the copy of id that a store refused as bytes that are
 // not id's. Committing an ID already cached keeps what is there, so
-// without this every later send of id would send those bytes again. The
-// plain object goes only if it is still seen, the file that was sent: a
-// copy committed since is another file and stays. The executable variant
-// is copied from the plain object without being hashed, so it is hashed
-// here and goes only if it is not id's either. Refused reports whether it
-// took the plain object out.
-func (c *Cache) Refused(id c4.ID, seen os.FileInfo) (bool, error) {
-	removed := false
-	fi, err := os.Lstat(c.Path(id))
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-	case err != nil:
+// without this every later send of id would send those bytes again. Each
+// copy, the plain object and its executable variant, goes only if its own
+// bytes are not id's: a right copy committed since the refused one was
+// sent stays. Which file a copy is (device and inode) decides nothing; a
+// removed file's inode number can be given to the next file made.
+// Refused reports whether it took the plain object out.
+func (c *Cache) Refused(id c4.ID) (bool, error) {
+	removed, err := c.dropIfNot(c.Path(id), id)
+	if err != nil {
 		return false, err
-	case seen == nil || os.SameFile(fi, seen):
-		if err := c.Remove(id); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return false, err
-		}
-		removed = true
 	}
-	xp := c.ExecPathOf(id)
-	xfi, err := os.Lstat(xp)
-	if err != nil {
-		return removed, nil
+	if removed {
+		c.mu.Lock()
+		delete(c.used, id)
+		c.mu.Unlock()
 	}
-	f, err := os.Open(xp)
-	if err != nil {
-		return removed, nil
-	}
-	got := c4.Identify(f)
-	f.Close()
-	if got == id {
-		return removed, nil
-	}
-	if now, err := os.Lstat(xp); err == nil && os.SameFile(now, xfi) && os.Remove(xp) == nil {
-		c.set.add(-xfi.Size())
+	if _, err := c.dropIfNot(c.ExecPathOf(id), id); err != nil {
+		return removed, err
 	}
 	return removed, nil
+}
+
+// dropIfNot removes the file at p if its bytes are not id's, and says
+// whether it did. The file stays open from the hash to the removal, so the
+// file removed is the one hashed: an open file's inode can't be freed and
+// given to another. A file that can't be read is an error and stays.
+func (c *Cache) dropIfNot(p string, id c4.ID) (bool, error) {
+	f, err := os.Open(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	got, err := view.Identify(f)
+	if err != nil {
+		return false, err
+	}
+	if got == id {
+		return false, nil
+	}
+	if now, err := os.Lstat(p); err != nil || !os.SameFile(now, fi) {
+		return false, nil // replaced since it was opened: not the file hashed
+	}
+	if err := os.Remove(p); err != nil {
+		return false, err
+	}
+	c.set.add(-fi.Size())
+	return true, nil
 }
 
 // Remove deletes one object (tests, scrub).

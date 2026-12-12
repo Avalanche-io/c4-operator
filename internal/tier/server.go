@@ -388,7 +388,7 @@ func (s *Server) writeThrough(ctx context.Context, st *storeurl.Sharded, cache *
 			// try would upload these bytes again: evict them, and that
 			// try commits what it sends, hashed on the way in.
 			f.Close()
-			removed, rerr := cache.Refused(id, info)
+			removed, rerr := cache.Refused(id)
 			switch {
 			case rerr != nil:
 				err = errors.Join(err, fmt.Errorf("evicting the cached copy: %w", rerr))

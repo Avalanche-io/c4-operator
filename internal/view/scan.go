@@ -23,17 +23,17 @@ func HashFile(p string) (c4.ID, int64, error) {
 	if err != nil {
 		return c4.ID{}, 0, err
 	}
-	id, err := identify(f)
+	id, err := Identify(f)
 	if err != nil {
 		return c4.ID{}, 0, err // the os error names the file
 	}
 	return id, st.Size(), nil
 }
 
-// identify is c4.Identify with the read's error: c4.Identify gives the
+// Identify is c4.Identify with the read's error: c4.Identify gives the
 // zero ID on a failed read, with no error of its own, and bytes that
 // could not all be read have no C4 ID.
-func identify(r io.Reader) (c4.ID, error) {
+func Identify(r io.Reader) (c4.ID, error) {
 	e := &readErr{r: r}
 	id := c4.Identify(e)
 	if e.err != nil {

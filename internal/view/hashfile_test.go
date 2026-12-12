@@ -47,11 +47,11 @@ func (f *failingReader) Read(p []byte) (int, error) {
 // A read that fails part way, after some bytes, is an error too, never
 // the C4 ID of the bytes before it or the zero ID.
 func TestAReadFailingPartWayHasNoID(t *testing.T) {
-	id, err := identify(&failingReader{r: strings.NewReader("first half")})
+	id, err := Identify(&failingReader{r: strings.NewReader("first half")})
 	if err == nil || !id.IsNil() {
 		t.Fatalf("a read failing after 10 bytes: %s, %v", id, err)
 	}
-	if id, err := identify(strings.NewReader("all of it")); err != nil || id != c4.Identify(strings.NewReader("all of it")) {
+	if id, err := Identify(strings.NewReader("all of it")); err != nil || id != c4.Identify(strings.NewReader("all of it")) {
 		t.Fatalf("a whole read: %s, %v", id, err)
 	}
 }
