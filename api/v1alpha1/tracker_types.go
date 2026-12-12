@@ -71,9 +71,6 @@ type TrackerSpec struct {
 	// tracker's published limit.
 	// +optional
 	Rate TrackerRate `json:"rate,omitempty"`
-	// Owner is the party whose tracker this is (ownership MODEL 3.1).
-	// +optional
-	Owner string `json:"owner,omitempty"`
 	// Intake says which tracker entities become C4 work.
 	// +optional
 	Intake []TrackerIntake `json:"intake,omitempty"`

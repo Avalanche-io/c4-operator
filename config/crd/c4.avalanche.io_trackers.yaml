@@ -529,10 +529,6 @@ spec:
                   Kind names the adapter: github, flow, kitsu, linear, mlflow (built);
                   ftrack, ayon, gitlab, jira (designed).
                 type: string
-              owner:
-                description: Owner is the party whose tracker this is (ownership MODEL
-                  3.1).
-                type: string
               people:
                 additionalProperties:
                   type: string
