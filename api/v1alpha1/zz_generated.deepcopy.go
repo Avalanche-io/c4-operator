@@ -1270,7 +1270,7 @@ func (in *ProjectPolicy) DeepCopyInto(out *ProjectPolicy) {
 	*out = *in
 	if in.Values != nil {
 		in, out := &in.Values, &out.Values
-		*out = make(map[string]string, len(*in))
+		*out = make(map[string]PolicyValue, len(*in))
 		for key, val := range *in {
 			(*out)[key] = val
 		}

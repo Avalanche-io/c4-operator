@@ -81,7 +81,7 @@ func TestWhoMayDecide(t *testing.T) {
 		s.StandIn = farm
 		project.Spec.Work = &c4v1.ProjectWork{}
 		if proj != "" {
-			project.Spec.Work.Policy = &c4v1.ProjectPolicy{Values: map[string]string{KeyStandIn: proj}}
+			project.Spec.Work.Policy = &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{KeyStandIn: c4v1.PolicyValue(proj)}}
 		}
 	}
 	post := func(as, path, body string, agent bool) (int, map[string]any) {

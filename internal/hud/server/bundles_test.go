@@ -166,7 +166,7 @@ func TestAUnitsBundleNeedsALead(t *testing.T) {
 	// agents.submit: anyone lets the unit start one.
 	for i := range s.m.projects {
 		if s.m.projects[i].Name == "show-a" {
-			s.m.projects[i].Spec.Work = &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{policy.AgentsSubmit: policy.SubmitAnyone}}}
+			s.m.projects[i].Spec.Work = &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{policy.AgentsSubmit: policy.SubmitAnyone}}}
 		}
 	}
 	var out api.BundleResponse

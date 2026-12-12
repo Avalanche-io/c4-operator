@@ -16,6 +16,7 @@ package policy
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -73,6 +74,14 @@ const (
 const (
 	SubmitLead   = "lead"
 	SubmitAnyone = "anyone"
+	// DecideStandIn is whether someone may decide a person's wait for
+	// them, allow or deny: a farm security key the HUD reads (its farm
+	// value is the HUD's, deny by default; a project chooses only under a
+	// farm at allow).
+	DecideStandIn = "decide.standIn"
+	// DecideStandInBy is who may stand in, comma separated (the HUD's
+	// default role:farm-admin).
+	DecideStandInBy = "decide.standInBy"
 )
 
 // SubmissionPendingFloor is the least submission.pendingFor: the HUD's
@@ -310,7 +319,7 @@ func projectValue(p *c4v1.Project, key string) string {
 		return ""
 	}
 	if pol := p.Spec.Work.Policy; pol != nil {
-		if s := strings.TrimSpace(pol.Values[key]); s != "" && valid(key, s) {
+		if s := strings.TrimSpace(string(pol.Values[key])); s != "" && valid(key, s) {
 			return s
 		}
 	}
@@ -351,27 +360,90 @@ func short(d time.Duration) string {
 	return s
 }
 
+// A Form is what a key's value must be: a duration or an integer of at
+// least Least, one of OneOf, or any text.
+type Form struct {
+	Kind  string // FormDuration, FormInteger, FormOneOf or FormText
+	Least string // a duration or integer, as written; "" for none
+	OneOf []string
+}
+
+// The kinds of Form.
+const (
+	FormDuration = "duration"
+	FormInteger  = "integer"
+	FormOneOf    = "one of"
+	FormText     = "text"
+)
+
+// Forms is every policy key and its value's form: the one statement of
+// both. valid reads it, and the Project CRD's rule on
+// spec.work.policy.values is written from it (a test compares the two).
+var Forms = map[string]Form{
+	PressAfter:         {Kind: FormDuration, Least: "0s"},
+	PressMargin:        {Kind: FormDuration, Least: "0s"},
+	RecheckMinInterval: {Kind: FormDuration, Least: "0s"},
+	// At least the time a submission may take to be made and rolled back,
+	// or the sweep takes one still being made.
+	SubmissionPendingFor: {Kind: FormDuration, Least: SubmissionPendingFloor.String()},
+	SubmissionSweepEvery: {Kind: FormDuration, Least: "1ns"},
+	SubmissionKeyFor:     {Kind: FormDuration, Least: "1ns"},
+	UsageLimitProbe:      {Kind: FormDuration, Least: "1ns"},
+	YieldBackgroundWait:  {Kind: FormDuration, Least: "1ns"},
+	RecheckMax:           {Kind: FormInteger, Least: "0"},
+	AsksMax:              {Kind: FormInteger, Least: "1"},
+	RecheckSeconds:       {Kind: FormInteger, Least: "1"},
+	AgentsSubmit:         {Kind: FormOneOf, OneOf: []string{SubmitLead, SubmitAnyone}},
+	// Who answers a unit's questions: unit names of the job, comma
+	// separated. Any text; the names are the job's.
+	Answers: {Kind: FormText},
+	// Read by the HUD, which keeps their farm values (no default here).
+	DecideStandIn:   {Kind: FormOneOf, OneOf: []string{"allow", "deny"}},
+	DecideStandInBy: {Kind: FormText},
+}
+
+// String says the form as a refusal or a note does: "a duration of at
+// least 3m0s", "an integer of at least 1", "one of lead, anyone", "text".
+func (f Form) String() string {
+	switch f.Kind {
+	case FormDuration, FormInteger:
+		a := "a " + f.Kind
+		if f.Kind == FormInteger {
+			a = "an integer"
+		}
+		if f.Least == "" {
+			return a
+		}
+		return a + " of at least " + f.Least
+	case FormOneOf:
+		return "one of " + strings.Join(f.OneOf, ", ")
+	}
+	return "text"
+}
+
+// valid says whether s is key's form. A key not in Forms is no policy key.
 func valid(key, s string) bool {
-	switch key {
-	case PressAfter, PressMargin, RecheckMinInterval:
+	f, ok := Forms[key]
+	if !ok {
+		return false
+	}
+	switch f.Kind {
+	case FormDuration:
 		d, err := time.ParseDuration(s)
-		return err == nil && d >= 0
-	case SubmissionPendingFor:
-		// At least the time a submission may take to be made and rolled
-		// back, or the sweep takes one still being made.
-		d, err := time.ParseDuration(s)
-		return err == nil && d >= SubmissionPendingFloor
-	case SubmissionSweepEvery, SubmissionKeyFor, UsageLimitProbe, YieldBackgroundWait:
-		d, err := time.ParseDuration(s)
-		return err == nil && d > 0
-	case RecheckMax:
+		if err != nil {
+			return false
+		}
+		least, _ := time.ParseDuration(f.Least)
+		return d >= least
+	case FormInteger:
 		n, err := strconv.Atoi(s)
-		return err == nil && n >= 0
-	case AsksMax, RecheckSeconds:
-		n, err := strconv.Atoi(s)
-		return err == nil && n > 0
-	case AgentsSubmit:
-		return s == SubmitLead || s == SubmitAnyone
+		if err != nil {
+			return false
+		}
+		least, _ := strconv.Atoi(f.Least)
+		return n >= least
+	case FormOneOf:
+		return slices.Contains(f.OneOf, s)
 	}
 	return true
 }

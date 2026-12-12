@@ -363,10 +363,75 @@ spec:
                     properties:
                       values:
                         additionalProperties:
+                          description: |-
+                            PolicyValue is one policy value as a Project states it. Its bound keeps
+                            the rules that check each key's form within the API server's budget.
+                          maxLength: 1024
                           type: string
-                        description: Values by key. A value the farm's limit does
-                          not allow is ignored.
+                        description: |-
+                          Values by key: each a policy key with a value of its form (policy.Forms
+                          is the statement of both; a test ties these rules to it). A value the
+                          farm's limit does not allow is held to the limit.
+                        maxProperties: 64
                         type: object
+                        x-kubernetes-validations:
+                        - messageExpression: self.filter(k, !(k in ['agents.submit',
+                            'answers', 'asks.max', 'decide.standIn', 'decide.standInBy',
+                            'escalation.pressAfter', 'escalation.pressMargin', 'escalation.recheck.max',
+                            'escalation.recheck.minInterval', 'escalation.recheck.seconds',
+                            'submission.keyFor', 'submission.pendingFor', 'submission.sweepEvery',
+                            'usage.limitProbe', 'yield.backgroundWait']))[0] + ' is
+                            not a policy key'
+                          rule: self.all(k, k in ['agents.submit', 'answers', 'asks.max',
+                            'decide.standIn', 'decide.standInBy', 'escalation.pressAfter',
+                            'escalation.pressMargin', 'escalation.recheck.max', 'escalation.recheck.minInterval',
+                            'escalation.recheck.seconds', 'submission.keyFor', 'submission.pendingFor',
+                            'submission.sweepEvery', 'usage.limitProbe', 'yield.backgroundWait'])
+                        - messageExpression: self.filter(k, k in ['escalation.pressAfter',
+                            'escalation.pressMargin', 'escalation.recheck.minInterval']
+                            && !(self[k].trim() == '0' || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$')
+                            && duration(self[k].trim()) >= duration('0s'))))[0] +
+                            ' must be a duration of at least 0s'
+                          rule: self.all(k, !(k in ['escalation.pressAfter', 'escalation.pressMargin',
+                            'escalation.recheck.minInterval']) || (self[k].trim()
+                            == '0' || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$')
+                            && duration(self[k].trim()) >= duration('0s'))))
+                        - messageExpression: self.filter(k, k in ['submission.sweepEvery',
+                            'submission.keyFor', 'usage.limitProbe', 'yield.backgroundWait']
+                            && !(self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$')
+                            && duration(self[k].trim()) >= duration('1ns')))[0] +
+                            ' must be a duration of at least 1ns'
+                          rule: self.all(k, !(k in ['submission.sweepEvery', 'submission.keyFor',
+                            'usage.limitProbe', 'yield.backgroundWait']) || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$')
+                            && duration(self[k].trim()) >= duration('1ns')))
+                        - messageExpression: self.filter(k, k in ['submission.pendingFor']
+                            && !(self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$')
+                            && duration(self[k].trim()) >= duration('3m0s')))[0] +
+                            ' must be a duration of at least 3m0s'
+                          rule: self.all(k, !(k in ['submission.pendingFor']) || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$')
+                            && duration(self[k].trim()) >= duration('3m0s')))
+                        - messageExpression: self.filter(k, k in ['escalation.recheck.max']
+                            && !(self[k].trim().matches('^[0-9]+$') && int(self[k].trim())
+                            >= 0))[0] + ' must be an integer of at least 0'
+                          rule: self.all(k, !(k in ['escalation.recheck.max']) ||
+                            (self[k].trim().matches('^[0-9]+$') && int(self[k].trim())
+                            >= 0))
+                        - messageExpression: self.filter(k, k in ['asks.max', 'escalation.recheck.seconds']
+                            && !(self[k].trim().matches('^[0-9]+$') && int(self[k].trim())
+                            >= 1))[0] + ' must be an integer of at least 1'
+                          rule: self.all(k, !(k in ['asks.max', 'escalation.recheck.seconds'])
+                            || (self[k].trim().matches('^[0-9]+$') && int(self[k].trim())
+                            >= 1))
+                        - messageExpression: self.filter(k, k in ['agents.submit']
+                            && !(self[k].trim() in ['lead', 'anyone']))[0] + ' must
+                            be one of lead, anyone'
+                          rule: self.all(k, !(k in ['agents.submit']) || (self[k].trim()
+                            in ['lead', 'anyone']))
+                        - messageExpression: self.filter(k, k in ['decide.standIn']
+                            && !(self[k].trim() in ['allow', 'deny']))[0] + ' must
+                            be one of allow, deny'
+                          rule: self.all(k, !(k in ['decide.standIn']) || (self[k].trim()
+                            in ['allow', 'deny']))
                     type: object
                   quotas:
                     description: |-

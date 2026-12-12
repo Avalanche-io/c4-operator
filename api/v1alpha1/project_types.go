@@ -285,11 +285,27 @@ type ProjectRecheck struct {
 	MinInterval *metav1.Duration `json:"minInterval,omitempty"`
 }
 
+// PolicyValue is one policy value as a Project states it. Its bound keeps
+// the rules that check each key's form within the API server's budget.
+// +kubebuilder:validation:MaxLength=1024
+type PolicyValue string
+
 // ProjectPolicy is a project's own values of the farm's policy keys.
 type ProjectPolicy struct {
-	// Values by key. A value the farm's limit does not allow is ignored.
+	// Values by key: each a policy key with a value of its form (policy.Forms
+	// is the statement of both; a test ties these rules to it). A value the
+	// farm's limit does not allow is held to the limit.
+	// +kubebuilder:validation:MaxProperties=64
+	// +kubebuilder:validation:XValidation:rule="self.all(k, k in ['agents.submit', 'answers', 'asks.max', 'decide.standIn', 'decide.standInBy', 'escalation.pressAfter', 'escalation.pressMargin', 'escalation.recheck.max', 'escalation.recheck.minInterval', 'escalation.recheck.seconds', 'submission.keyFor', 'submission.pendingFor', 'submission.sweepEvery', 'usage.limitProbe', 'yield.backgroundWait'])",messageExpression="self.filter(k, !(k in ['agents.submit', 'answers', 'asks.max', 'decide.standIn', 'decide.standInBy', 'escalation.pressAfter', 'escalation.pressMargin', 'escalation.recheck.max', 'escalation.recheck.minInterval', 'escalation.recheck.seconds', 'submission.keyFor', 'submission.pendingFor', 'submission.sweepEvery', 'usage.limitProbe', 'yield.backgroundWait']))[0] + ' is not a policy key'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['escalation.pressAfter', 'escalation.pressMargin', 'escalation.recheck.minInterval']) || (self[k].trim() == '0' || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$') && duration(self[k].trim()) >= duration('0s'))))",messageExpression="self.filter(k, k in ['escalation.pressAfter', 'escalation.pressMargin', 'escalation.recheck.minInterval'] && !(self[k].trim() == '0' || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$') && duration(self[k].trim()) >= duration('0s'))))[0] + ' must be a duration of at least 0s'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['submission.sweepEvery', 'submission.keyFor', 'usage.limitProbe', 'yield.backgroundWait']) || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$') && duration(self[k].trim()) >= duration('1ns')))",messageExpression="self.filter(k, k in ['submission.sweepEvery', 'submission.keyFor', 'usage.limitProbe', 'yield.backgroundWait'] && !(self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$') && duration(self[k].trim()) >= duration('1ns')))[0] + ' must be a duration of at least 1ns'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['submission.pendingFor']) || (self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$') && duration(self[k].trim()) >= duration('3m0s')))",messageExpression="self.filter(k, k in ['submission.pendingFor'] && !(self[k].trim().matches('^(([0-9]+([.][0-9]*)?|[.][0-9]+)(ns|us|ms|s|m|h))+$') && duration(self[k].trim()) >= duration('3m0s')))[0] + ' must be a duration of at least 3m0s'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['escalation.recheck.max']) || (self[k].trim().matches('^[0-9]+$') && int(self[k].trim()) >= 0))",messageExpression="self.filter(k, k in ['escalation.recheck.max'] && !(self[k].trim().matches('^[0-9]+$') && int(self[k].trim()) >= 0))[0] + ' must be an integer of at least 0'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['asks.max', 'escalation.recheck.seconds']) || (self[k].trim().matches('^[0-9]+$') && int(self[k].trim()) >= 1))",messageExpression="self.filter(k, k in ['asks.max', 'escalation.recheck.seconds'] && !(self[k].trim().matches('^[0-9]+$') && int(self[k].trim()) >= 1))[0] + ' must be an integer of at least 1'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['agents.submit']) || (self[k].trim() in ['lead', 'anyone']))",messageExpression="self.filter(k, k in ['agents.submit'] && !(self[k].trim() in ['lead', 'anyone']))[0] + ' must be one of lead, anyone'"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['decide.standIn']) || (self[k].trim() in ['allow', 'deny']))",messageExpression="self.filter(k, k in ['decide.standIn'] && !(self[k].trim() in ['allow', 'deny']))[0] + ' must be one of allow, deny'"
 	// +optional
-	Values map[string]string `json:"values,omitempty"`
+	Values map[string]PolicyValue `json:"values,omitempty"`
 }
 
 // DueTime is the project's convention for date-only due dates.

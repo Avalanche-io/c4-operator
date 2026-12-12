@@ -17,7 +17,7 @@ func TestValue(t *testing.T) {
 		return &c4v1.WorkJob{ObjectMeta: metav1.ObjectMeta{Namespace: "show", Name: "sh010"}, Spec: c4v1.WorkJobSpec{Params: params}}
 	}
 	proj := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
-		Policy: &c4v1.ProjectPolicy{Values: map[string]string{PressAfter: "1h", RecheckMax: "4"}}}}}
+		Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{PressAfter: "1h", RecheckMax: "4"}}}}}
 
 	cases := []struct {
 		name         string
@@ -44,13 +44,13 @@ func TestValue(t *testing.T) {
 	// before the API refused it does: it is still read where policy.values
 	// does not set the key (until the field is removed, 2027-01-12).
 	values := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
-		Policy:     &c4v1.ProjectPolicy{Values: map[string]string{AsksMax: "2", Answers: "lead", RecheckSeconds: "120", PressAfter: "soon"}},
+		Policy:     &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{AsksMax: "2", Answers: "lead", RecheckSeconds: "120", PressAfter: "soon"}},
 		Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}, PressMargin: &metav1.Duration{Duration: 20 * time.Minute}}}}}
 	both := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
-		Policy:     &c4v1.ProjectPolicy{Values: map[string]string{PressAfter: "30m"}},
+		Policy:     &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{PressAfter: "30m"}},
 		Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}}}}}
 	loose := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
-		Policy: &c4v1.ProjectPolicy{Values: map[string]string{AsksMax: "50", RecheckMax: "99", RecheckSeconds: "5000", PressMargin: "1m", PressAfter: "6h", YieldBackgroundWait: "2h"}}}}}
+		Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{AsksMax: "50", RecheckMax: "99", RecheckSeconds: "5000", PressMargin: "1m", PressAfter: "6h", YieldBackgroundWait: "2h"}}}}}
 	cases = append(cases, []struct {
 		name         string
 		job          *c4v1.WorkJob
@@ -106,7 +106,7 @@ func TestSetFarm(t *testing.T) {
 		}
 	}(Farm(AsksMax), Farm(RecheckMax))
 	proj := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
-		Policy: &c4v1.ProjectPolicy{Values: map[string]string{AsksMax: "50"}}}}}
+		Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{AsksMax: "50"}}}}}
 	if err := SetFarm(map[string]Setting{AsksMax: {Value: "4", Limit: "8"}, RecheckMax: {Value: "2"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestSetFarmRaces(t *testing.T) {
 // submission.pendingFor has a floor: a project value under it would let
 // the sweep take a submission still being made, so it is ignored.
 func TestSubmissionPendingForFloor(t *testing.T) {
-	p := &c4v1.Project{Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{SubmissionPendingFor: "1m"}}}}}
+	p := &c4v1.Project{Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{SubmissionPendingFor: "1m"}}}}}
 	if d, use := Duration(nil, p, -1, SubmissionPendingFor); d != 10*time.Minute || use.From.Scope != "farm" {
 		t.Fatalf("under the floor: %v %+v", d, use)
 	}
@@ -176,7 +176,7 @@ func TestAgentsSubmit(t *testing.T) {
 		t.Fatalf("default: %s %+v", v, from)
 	}
 	p := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"},
-		Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{AgentsSubmit: SubmitAnyone}}}}}
+		Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{AgentsSubmit: SubmitAnyone}}}}}
 	if v, from := Value(nil, p, -1, AgentsSubmit); v != SubmitAnyone || from.Scope != "project" {
 		t.Fatalf("anyone: %s %+v", v, from)
 	}
@@ -189,5 +189,25 @@ func TestAgentsSubmit(t *testing.T) {
 	}
 	if !tighter[AgentsSubmit](SubmitLead, SubmitAnyone) || tighter[AgentsSubmit](SubmitAnyone, SubmitLead) {
 		t.Fatal("lead is the tighter")
+	}
+}
+
+// Every key with a farm default has a form, and its default is that form;
+// every key with a form has a default here, except the HUD's two, whose
+// farm values the HUD keeps.
+func TestEveryKeyHasAFormAndADefault(t *testing.T) {
+	for k := range Forms {
+		if _, ok := defaults[k]; !ok && k != DecideStandIn && k != DecideStandInBy {
+			t.Errorf("%s has a form and no default", k)
+		}
+	}
+	for k, v := range defaults {
+		if _, ok := Forms[k]; !ok {
+			t.Errorf("%s has a default and no form", k)
+			continue
+		}
+		if !valid(k, v) {
+			t.Errorf("%s's default %q is not %s", k, v, Forms[k])
+		}
 	}
 }

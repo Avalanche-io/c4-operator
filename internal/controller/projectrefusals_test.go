@@ -150,7 +150,7 @@ func TestATypedEscalationIsRefusedOnWrite(t *testing.T) {
 		t.Fatalf("a typed escalation: %v, want a refusal naming spec.work.policy.values and the keys", err)
 	}
 	values := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: c4v1.ProjectSpec{Namespaces: []string{name}, Store: shards,
-		Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{"escalation.pressAfter": "1h"}}}}}
+		Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{"escalation.pressAfter": "1h"}}}}}
 	if err := k8s.Create(ctx, values); err != nil {
 		t.Fatalf("the same value in policy.values: %v", err)
 	}
@@ -165,16 +165,18 @@ func TestBadPolicyValuesAreRefusedWhereWritten(t *testing.T) {
 	ctx := context.Background()
 	shards := c4v1.ProjectStore{Shards: []c4v1.StoreShard{{Name: "s0", URL: "c4d://store:7000"}}}
 	for _, c := range []struct {
-		values map[string]string
+		values map[string]c4v1.PolicyValue
 		want   string // "" accepted; else the refusal names it
 	}{
-		{map[string]string{"escalation.pressAfter": "1h", "asks.max": "2", "agents.submit": "anyone", "answers": "lead, sup"}, ""},
-		{map[string]string{"escalation.pressAftr": "1h"}, "escalation.pressAftr"},
-		{map[string]string{"escalation.pressAfter": "banana"}, "escalation.pressAfter"},
-		{map[string]string{"escalation.pressAfter": "-5m"}, "escalation.pressAfter"},
-		{map[string]string{"asks.max": "0"}, "asks.max"},
-		{map[string]string{"agents.submit": "everyone"}, "agents.submit"},
-		{map[string]string{"submission.pendingFor": "1m"}, "submission.pendingFor"},
+		{map[string]c4v1.PolicyValue{"escalation.pressAfter": "1h", "asks.max": "2", "agents.submit": "anyone", "answers": "lead, sup"}, ""},
+		{map[string]c4v1.PolicyValue{"escalation.pressAftr": "1h"}, "escalation.pressAftr"},
+		{map[string]c4v1.PolicyValue{"escalation.pressAfter": "banana"}, "escalation.pressAfter"},
+		{map[string]c4v1.PolicyValue{"escalation.pressAfter": "-5m"}, "escalation.pressAfter"},
+		{map[string]c4v1.PolicyValue{"asks.max": "0"}, "asks.max"},
+		{map[string]c4v1.PolicyValue{"agents.submit": "everyone"}, "agents.submit"},
+		{map[string]c4v1.PolicyValue{"submission.pendingFor": "1m"}, "submission.pendingFor"},
+		{map[string]c4v1.PolicyValue{"decide.standIn": "allow", "decide.standInBy": "role:farm-admin, person:dana"}, ""},
+		{map[string]c4v1.PolicyValue{"decide.standIn": "maybe"}, "decide.standIn"},
 	} {
 		name := "pv-" + unique()
 		p := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: c4v1.ProjectSpec{Namespaces: []string{name}, Store: shards,

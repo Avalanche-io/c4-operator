@@ -213,7 +213,7 @@ func TestSubmissionLeadSubmitsAgentWork(t *testing.T) {
 
 	for i := range s.m.projects {
 		if s.m.projects[i].Name == "show-a" {
-			s.m.projects[i].Spec.Work = &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{policy.AgentsSubmit: policy.SubmitAnyone}}}
+			s.m.projects[i].Spec.Work = &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{policy.AgentsSubmit: policy.SubmitAnyone}}}
 		}
 	}
 	if code, out := as("unit", api.SubmissionRequest{Submission: agent, DryRun: true}); code != http.StatusOK || !out.OK {
@@ -267,7 +267,7 @@ func TestAUnitsAgentJobNeedsALead(t *testing.T) {
 	}
 	for i := range s.m.projects {
 		if s.m.projects[i].Name == "show-a" {
-			s.m.projects[i].Spec.Work = &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{policy.AgentsSubmit: policy.SubmitAnyone}}}
+			s.m.projects[i].Spec.Work = &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{policy.AgentsSubmit: policy.SubmitAnyone}}}
 		}
 	}
 	if code := call(t, s, http.MethodPost, "/api/v1/jobs?as=unit", api.SubmitRequest{Project: "show-a", Name: "child-agent", Spec: agentJob}, nil); code != http.StatusCreated {

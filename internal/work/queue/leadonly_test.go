@@ -63,7 +63,7 @@ func TestUnitJobExpandsIntoAgentUnits(t *testing.T) {
 			if tc.submit != "" {
 				pr := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-" + ns}, Spec: c4v1.ProjectSpec{Namespaces: []string{ns},
 					Store: c4v1.ProjectStore{Shards: []c4v1.StoreShard{{Name: "s0", URL: "file:///tmp/none"}}},
-					Work:  &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{policy.AgentsSubmit: tc.submit}}}}}
+					Work:  &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{policy.AgentsSubmit: c4v1.PolicyValue(tc.submit)}}}}}
 				if err := k8s.Create(ctx, pr); err != nil {
 					t.Fatal(err)
 				}
@@ -171,7 +171,7 @@ func TestUnitJobVerdictExpandsIntoAgentUnits(t *testing.T) {
 			if tc.submit != "" {
 				pr := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-" + ns}, Spec: c4v1.ProjectSpec{Namespaces: []string{ns},
 					Store: c4v1.ProjectStore{Shards: []c4v1.StoreShard{{Name: "s0", URL: "file:///tmp/none"}}},
-					Work:  &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{policy.AgentsSubmit: tc.submit}}}}}
+					Work:  &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{policy.AgentsSubmit: c4v1.PolicyValue(tc.submit)}}}}}
 				if err := k8s.Create(ctx, pr); err != nil {
 					t.Fatal(err)
 				}

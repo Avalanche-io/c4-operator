@@ -9,6 +9,7 @@ import (
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/hud/api"
+	"github.com/Avalanche-io/c4-operator/internal/work/policy"
 )
 
 // Who may give the controls that answer for a person (DESIGN.md section
@@ -203,8 +204,8 @@ func PartiesOf(groups []string) []string {
 // name its own) may decide, and the record names both: for the person, by
 // whoever stood in.
 const (
-	KeyStandIn   = "decide.standIn"
-	KeyStandInBy = "decide.standInBy"
+	KeyStandIn   = policy.DecideStandIn
+	KeyStandInBy = policy.DecideStandInBy
 )
 
 // standInDefaultBy is decide.standInBy's default.
@@ -216,7 +217,7 @@ func (s *Server) standIn(project string) (bool, []string, string) {
 	if s.StandIn != "allow" {
 		return false, nil, "farm"
 	}
-	var values map[string]string
+	var values map[string]c4v1.PolicyValue
 	if m := s.current(); m != nil {
 		for _, p := range m.projects {
 			if p.Name == project && p.Spec.Work != nil && p.Spec.Work.Policy != nil {
@@ -224,11 +225,11 @@ func (s *Server) standIn(project string) (bool, []string, string) {
 			}
 		}
 	}
-	if strings.TrimSpace(values[KeyStandIn]) != "allow" {
+	if strings.TrimSpace(string(values[KeyStandIn])) != "allow" {
 		return false, nil, "project " + project
 	}
 	by := standInDefaultBy
-	if v := strings.TrimSpace(values[KeyStandInBy]); v != "" {
+	if v := strings.TrimSpace(string(values[KeyStandInBy])); v != "" {
 		by = nil
 		for _, b := range strings.Split(v, ",") {
 			if b = strings.TrimSpace(b); b != "" {
