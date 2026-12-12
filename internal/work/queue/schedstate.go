@@ -28,8 +28,8 @@ import (
 //     dispatch-tier annotation, set at release.
 //
 // Left lost: surplus (a burst pool's idle clock restarts, which only
-// delays a release) and the Manual baseline's state (a policy the
-// operator does not run).
+// delays a release). The Manual baseline's state is not in the document:
+// Manual is the simulator's baseline, which the manager can't select.
 func (q *Queue) stateFromRecords(views []*view) sched.StateDoc {
 	var d sched.StateDoc
 	took := map[[2]string]time.Time{}

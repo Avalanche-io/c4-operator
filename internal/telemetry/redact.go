@@ -214,9 +214,6 @@ func noteSnapshot(n *Namer, s sched.Snapshot, doc sched.StateDoc, d sched.Decisi
 	for _, x := range doc.GuardHit {
 		n.Add(KindJob, x.Name)
 	}
-	for _, j := range doc.Manual.Bumped {
-		n.Add(KindJob, j)
-	}
 	for _, t := range doc.Took {
 		n.Add(KindJob, t.Victim)
 		n.Add(KindJob, t.For)
@@ -282,10 +279,6 @@ func redactState(n *Namer, doc sched.StateDoc, rel func(time.Time) RelTime) Stat
 	}
 	for _, x := range doc.Surplus {
 		st.Surplus = append(st.Surplus, PoolTime{Pool: n.Of(KindPool, x.Name), At: rel(x.At)})
-	}
-	st.ManualCheck = rel(doc.Manual.LastCheck)
-	for _, j := range doc.Manual.Bumped {
-		st.ManualBumped = append(st.ManualBumped, n.Of(KindJob, j))
 	}
 	for _, x := range doc.Guard {
 		st.Guard = append(st.Guard, UnitTime{Unit: unitOf(n, x.Name), At: rel(x.At)})

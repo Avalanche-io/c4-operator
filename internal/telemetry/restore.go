@@ -126,10 +126,6 @@ func stateDocOf(st State, at func(RelTime) time.Time) sched.StateDoc {
 	for _, x := range st.Surplus {
 		d.Surplus = append(d.Surplus, sched.NamedTimeDoc{Name: name(x.Pool), At: at(x.At)})
 	}
-	d.Manual.LastCheck = at(st.ManualCheck)
-	for _, j := range st.ManualBumped {
-		d.Manual.Bumped = append(d.Manual.Bumped, name(j))
-	}
 	for _, x := range st.Guard {
 		d.Guard = append(d.Guard, sched.NamedTimeDoc{Name: unitName(x.Unit), At: at(x.At)})
 	}

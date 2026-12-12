@@ -429,6 +429,9 @@ type pendingPreempt struct {
 	reason            PreemptReason
 }
 
+// manualState is the Manual baseline's wrangler. Manual is the
+// simulator's baseline (hack/sim compares the policies against it); the
+// manager can't select it, so this state is never written to a StateDoc.
 type manualState struct {
 	lastCheck time.Time
 	bumped    map[string]bool

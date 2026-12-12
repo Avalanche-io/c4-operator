@@ -163,14 +163,12 @@ type Link struct {
 
 // State is the policy's hysteresis.
 type State struct {
-	Pending      []Pending
-	PreemptLog   []PoolTimes
-	Surplus      []PoolTime
-	ManualCheck  RelTime
-	ManualBumped []Pseudonym
-	Guard        []UnitTime
-	GuardHit     []JobTime
-	Took         []Took
+	Pending    []Pending
+	PreemptLog []PoolTimes
+	Surplus    []PoolTime
+	Guard      []UnitTime
+	GuardHit   []JobTime
+	Took       []Took
 }
 
 // Pending is a preemption asked for and not yet carried out.

@@ -14,7 +14,6 @@ type StateDoc struct {
 	Pending    []PendingDoc
 	PreemptLog []PoolTimesDoc
 	Surplus    []NamedTimeDoc // by burst pool: idle since
-	Manual     ManualDoc
 	Guard      []NamedTimeDoc // units the starvation guard started
 	GuardHit   []NamedTimeDoc // jobs whose guard unit was preempted
 	Took       []TookDoc
@@ -40,12 +39,6 @@ type NamedTimeDoc struct {
 	At   time.Time
 }
 
-// ManualDoc is the Manual baseline's wrangler.
-type ManualDoc struct {
-	LastCheck time.Time
-	Bumped    []string
-}
-
 // TookDoc is the last preemption of Victim's units for For.
 type TookDoc struct {
 	Victim, For string
@@ -69,13 +62,6 @@ func (st *State) Doc() StateDoc {
 	d.Surplus = namedTimes(st.surplus)
 	d.Guard = namedTimes(st.guard)
 	d.GuardHit = namedTimes(st.guardHit)
-	d.Manual.LastCheck = st.manual.lastCheck
-	for j, b := range st.manual.bumped {
-		if b {
-			d.Manual.Bumped = append(d.Manual.Bumped, j)
-		}
-	}
-	sort.Strings(d.Manual.Bumped)
 	for k, at := range st.took {
 		d.Took = append(d.Took, TookDoc{Victim: k[0], For: k[1], At: at})
 	}
@@ -106,10 +92,6 @@ func StateFrom(d StateDoc) *State {
 	}
 	for _, g := range d.GuardHit {
 		st.guardHit[g.Name] = g.At
-	}
-	st.manual.lastCheck = d.Manual.LastCheck
-	for _, j := range d.Manual.Bumped {
-		st.manual.bumped[j] = true
 	}
 	for _, t := range d.Took {
 		st.took[[2]string{t.Victim, t.For}] = t.At

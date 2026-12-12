@@ -19,8 +19,6 @@ func TestStateDocRoundTrip(t *testing.T) {
 	st.surplus["burst"] = now.Add(-time.Hour)
 	st.guard["a/y#0"] = now
 	st.guardHit["a/y"] = now.Add(2 * time.Minute)
-	st.manual.lastCheck = now
-	st.manual.bumped["a/z"] = true
 	st.took[[2]string{"a/x", "a/y"}] = now.Add(3 * time.Minute)
 
 	d := st.Doc()

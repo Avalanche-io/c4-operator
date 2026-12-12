@@ -74,7 +74,7 @@ func fullRecord() Snapshot {
 			Sources: []PoolSources{{Pool: p, Sources: []Source{{Link: p}}}}}},
 		Links: []Link{{Name: p}},
 		State: State{Pending: []Pending{{Unit: u}}, PreemptLog: []PoolTimes{{Pool: p, Times: []RelTime{t}}}, Surplus: []PoolTime{{Pool: p}},
-			ManualBumped: []Pseudonym{p}, Guard: []UnitTime{{Unit: u}}, GuardHit: []JobTime{{Job: p}}, Took: []Took{{Victim: p}}},
+			Guard: []UnitTime{{Unit: u}}, GuardHit: []JobTime{{Job: p}}, Took: []Took{{Victim: p}}},
 		Decisions: Decisions{Dispatch: []Dispatch{{Unit: u}}, Preempt: []Preempt{{Unit: u}}, Capacity: []PoolSlots{{Pool: p}},
 			Bursts: []BurstDecision{{Slots: []PoolSlots{{Pool: p}}, Order: []Pseudonym{p}}}, Jobs: []JobState{{Job: p}}},
 		Divergences: []DivergenceCount{{}},
