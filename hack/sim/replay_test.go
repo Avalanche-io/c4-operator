@@ -18,8 +18,9 @@ var updateBundle = flag.Bool("update-bundle", false, "write testdata/gpu-tight.t
 const testBundle = "testdata/gpu-tight.tgz"
 
 // writeTestBundle writes a bundle of an overloaded GPU farm's busiest
-// moments in a simulated week: the ticks that preempted, burst or changed
-// a capacity request, and a few that only dispatched.
+// moments in a simulated week: the ticks that preempted, that burst
+// (suggested a burst or asked for more than zero slots), and a few that
+// only dispatched.
 func writeTestBundle(t *testing.T) {
 	key, err := telemetry.NewKey(make32(11), 1)
 	if err != nil {
@@ -39,7 +40,7 @@ func writeTestBundle(t *testing.T) {
 		case len(d.Preempt) > 0 && preempts < 4:
 			preempts++
 			keep = true
-		case (len(d.Bursts) > 0 || len(d.Capacity) > 0) && bursts < 4:
+		case realBurst(d) && bursts < 4:
 			bursts++
 			keep = true
 		case len(d.Dispatch) > 0 && plain < 2:
@@ -114,4 +115,19 @@ func TestCommittedBundleReplays(t *testing.T) {
 		t.Fatalf("the forward run finished no job:\n%s", out.String())
 	}
 	t.Logf("%s", out.String())
+}
+
+// realBurst says whether a decision bursts: a burst suggestion, or a
+// capacity request for more than zero slots. Every burst pool has a
+// capacity entry on every tick, and a zero one asks for nothing.
+func realBurst(d sched.Decisions) bool {
+	if len(d.Bursts) > 0 {
+		return true
+	}
+	for _, c := range d.Capacity {
+		if c.Slots > 0 {
+			return true
+		}
+	}
+	return false
 }
