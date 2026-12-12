@@ -32,3 +32,26 @@ func TestAFileEndsWithTheModeAsked(t *testing.T) {
 		t.Fatalf("left in the folder: %v", ents)
 	}
 }
+
+// Replace leaves the file whole with the mode asked, wider than the umask
+// allows os.WriteFile; a rename that fails leaves the target as it was and
+// no temp beside it.
+func TestReplaceSetsTheModeAndLeavesNoTemp(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "progress")
+	if err := Replace(p, []byte("0.5\n"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(p)
+	if b, _ := os.ReadFile(p); err != nil || fi.Mode().Perm() != 0o666 || string(b) != "0.5\n" {
+		t.Fatalf("%v %q %v", fi.Mode().Perm(), b, err)
+	}
+	held := filepath.Join(dir, "held")
+	os.MkdirAll(filepath.Join(held, "x"), 0o755)
+	if err := Replace(held, []byte("y"), 0o644); err == nil {
+		t.Fatal("a rename over a folder succeeded")
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 2 {
+		t.Fatalf("left in the folder: %v", ents)
+	}
+}

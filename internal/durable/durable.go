@@ -40,3 +40,33 @@ func WriteFile(path string, data []byte, mode os.FileMode, syncDir func(dir stri
 	}
 	return syncDir(filepath.Dir(path))
 }
+
+// Replace puts data at path whole, without syncing: written to a temp file
+// of its own beside path, given mode, then renamed over it. A reader sees
+// the old file or the new one, never part of one, and the new one has its
+// mode from the moment it has the name. The mode is set as given, not
+// narrowed by the umask. It is for files a writer rewrites often and a
+// reader polls (a unit's progress, a pod's control files), which a power
+// cut may lose at no cost; a record that must survive one is WriteFile's.
+// On an error the file at path is as it was, and no temp is left.
+func Replace(path string, data []byte, mode os.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Chmod(mode)
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
+}
