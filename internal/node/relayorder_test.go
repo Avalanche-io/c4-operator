@@ -18,6 +18,11 @@ import (
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 )
 
+// duringActsPatch, when set, runs inside the relay's patch of the acts
+// annotation, after the acts were read: what a unit does while its acts
+// are on their way.
+var duringActsPatch func()
+
 // relayDaemon is a daemon with a capture volume for pod u3 and its upper's
 // .c4/, on a client whose patches of the acts annotation fail while
 // *failActs is true.
@@ -29,8 +34,12 @@ func relayDaemon(t *testing.T) (d *Daemon, c client.Client, dot string, failActs
 	fail := false
 	c = fake.NewClientBuilder().WithScheme(s).WithObjects(pod).WithInterceptorFuncs(interceptor.Funcs{
 		Patch: func(ctx context.Context, cl client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
-			if b, _ := patch.Data(obj); fail && strings.Contains(string(b), c4v1.AnnotationUnitActs) {
+			b, _ := patch.Data(obj)
+			if fail && strings.Contains(string(b), c4v1.AnnotationUnitActs) {
 				return errors.New("the API server timed out")
+			}
+			if duringActsPatch != nil && strings.Contains(string(b), c4v1.AnnotationUnitActs) {
+				duringActsPatch()
 			}
 			return cl.Patch(ctx, obj, patch, opts...)
 		}}).Build()
@@ -91,5 +100,47 @@ func TestANoteReadIsCoveredByTheActsReadAfterIt(t *testing.T) {
 	}
 	if !strings.Contains(asks, "one?") || !strings.Contains(acts, "ask-2") {
 		t.Fatalf("the pass relayed acts %q, asks %q", acts, asks)
+	}
+}
+
+// A safe point that opens a wait is a control too: c4-unit signs the wait
+// before it writes the safe point, so it reaches the pod only in a pass
+// whose acts relay held, and the next pass carries both. Before, it went
+// on regardless, and the queue booked its wait relayed, unsigned.
+func TestASafepointWaitsForItsActs(t *testing.T) {
+	d, c, dot, failActs := relayDaemon(t)
+	os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"wait-1"}]`), 0o644)
+	os.WriteFile(filepath.Join(dot, "safepoint"), []byte("seq 1\nat 2026-12-12T10:00:00Z\nwait {\"server\":\"person:owner\",\"ask\":\"merge it?\"}\n"), 0o644)
+	relays := map[string]*spRelay{}
+	*failActs = true
+	d.safepointsOnce(context.Background(), relays)
+	if got := annotation(t, c, c4v1.AnnotationSafepoint); got != "" {
+		t.Fatalf("a safe point was relayed in a pass whose acts were not: %q", got)
+	}
+	*failActs = false
+	d.safepointsOnce(context.Background(), relays)
+	if a, sp := annotation(t, c, c4v1.AnnotationUnitActs), annotation(t, c, c4v1.AnnotationSafepoint); !strings.Contains(a, "wait-1") || !strings.Contains(sp, "merge it?") {
+		t.Fatalf("the next pass: acts %q, safepoint %q", a, sp)
+	}
+}
+
+// The safe point is read with the notes, before the acts, so a wait the
+// unit signs and opens while its acts are on their way is not relayed
+// against the list read before it. Read the other way round (after the
+// acts relay, as before), the second wait reached the pod without its act.
+func TestASafepointReadIsCoveredByTheActsReadAfterIt(t *testing.T) {
+	d, c, dot, _ := relayDaemon(t)
+	os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"wait-1"}]`), 0o644)
+	os.WriteFile(filepath.Join(dot, "safepoint"), []byte("seq 1\nat 2026-12-12T10:00:00Z\nwait {\"server\":\"person:owner\",\"ask\":\"one?\"}\n"), 0o644)
+	duringActsPatch = func() { // the unit signs its second wait, then writes the safe point that opens it
+		os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"wait-1"},{"mediaType":"wait-2"}]`), 0o644)
+		os.WriteFile(filepath.Join(dot, "safepoint"), []byte("seq 2\nat 2026-12-12T10:01:00Z\nwait {\"server\":\"person:owner\",\"ask\":\"two?\"}\n"), 0o644)
+		duringActsPatch = nil
+	}
+	t.Cleanup(func() { duringActsPatch = nil })
+	d.safepointsOnce(context.Background(), map[string]*spRelay{})
+	acts, sp := annotation(t, c, c4v1.AnnotationUnitActs), annotation(t, c, c4v1.AnnotationSafepoint)
+	if strings.Contains(sp, "two?") && !strings.Contains(acts, "wait-2") {
+		t.Fatalf("the second wait was relayed without its act: acts %q, safepoint %q", acts, sp)
 	}
 }
