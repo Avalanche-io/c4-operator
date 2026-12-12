@@ -829,7 +829,9 @@ func (s *Server) spreadToolTo(ctx context.Context, p *c4v1.Project, ver c4v1.Too
 // that the API server refused the grant of a farm tool there, with the
 // API's own message: a stored Project that a rule added since breaks is
 // refused at its next change to its spec, and the HUD's grant is such a
-// change. The memory is the process's; a new HUD says it again. The Event
+// change. It is marked said only once its Event is made, so one that
+// fails is tried again on the next pass. The memory is the process's; a
+// new HUD says it again. The Event
 // is in default, as an Event about a cluster-scoped object must be.
 func (s *Server) sayGrantRefused(ctx context.Context, p *c4v1.Project, ver c4v1.ToolVersion, refused error) {
 	if s.Kube == nil {
@@ -837,15 +839,11 @@ func (s *Server) sayGrantRefused(ctx context.Context, p *c4v1.Project, ver c4v1.
 	}
 	key := p.Name + " " + ver.View
 	s.toolMu.Lock()
-	if g, ok := s.grantRefusedSaid[key]; ok && g == p.Generation {
-		s.toolMu.Unlock()
+	g, ok := s.grantRefusedSaid[key]
+	s.toolMu.Unlock()
+	if ok && g == p.Generation {
 		return
 	}
-	if s.grantRefusedSaid == nil {
-		s.grantRefusedSaid = map[string]int64{}
-	}
-	s.grantRefusedSaid[key] = p.Generation
-	s.toolMu.Unlock()
 	now := metav1.Now()
 	ev := &corev1.Event{
 		ObjectMeta:     metav1.ObjectMeta{GenerateName: p.Name + ".tool-grant-", Namespace: metav1.NamespaceDefault},
@@ -856,8 +854,16 @@ func (s *Server) sayGrantRefused(ctx context.Context, p *c4v1.Project, ver c4v1.
 		Source: corev1.EventSource{Component: "c4-hud"}, FirstTimestamp: now, LastTimestamp: now, Count: 1,
 	}
 	if _, err := s.Kube.CoreV1().Events(metav1.NamespaceDefault).Create(ctx, ev, metav1.CreateOptions{}); err != nil {
+		// not marked said: the next pass tries again
 		s.Log.Error(err, "tool grant refused: event", "project", p.Name)
+		return
 	}
+	s.toolMu.Lock()
+	if s.grantRefusedSaid == nil {
+		s.grantRefusedSaid = map[string]int64{}
+	}
+	s.grantRefusedSaid[key] = p.Generation
+	s.toolMu.Unlock()
 }
 
 func granted(gs []c4v1.Grant, tree string) bool {
