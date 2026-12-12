@@ -393,5 +393,8 @@ func writeDurable(p string, data []byte) error {
 	if err := w.Close(); err != nil {
 		return err
 	}
-	return store.SyncDir(filepath.Dir(p))
+	return syncDir(filepath.Dir(p))
 }
+
+// syncDir is store.SyncDir; a test puts a failing one in its place.
+var syncDir = store.SyncDir
