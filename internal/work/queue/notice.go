@@ -18,10 +18,11 @@ import (
 // sayOnce records a Warning event on a cluster-scoped object, once for
 // each of its generations: something stored that the API now refuses on
 // write, or that the manager can't act on, is said where it is met, so its
-// owner hears of it whether or not anyone edits it. The memory is the
+// owner hears of it whether or not anyone edits it. Each reason is its
+// own notice: one object may be told two things. The memory is the
 // process's; a new leader says it once more.
 func (q *Queue) sayOnce(ctx context.Context, kind string, obj client.Object, reason, msg string, now time.Time) {
-	key := kind + "/" + obj.GetName()
+	key := kind + "/" + obj.GetName() + "/" + reason
 	if g, ok := q.told[key]; ok && g == obj.GetGeneration() {
 		return
 	}
@@ -55,6 +56,10 @@ const escalationGoes = "2027-01-12"
 func (q *Queue) noteProjects(ctx context.Context, projects []c4v1.Project, now time.Time) {
 	for i := range projects {
 		p := &projects[i]
+		if p.Spec.SharingGroup != "" && p.Spec.Isolation != c4v1.IsolationShared {
+			q.sayOnce(ctx, "Project", p, "SharingGroupNotUsed", fmt.Sprintf("spec.sharingGroup is %q, and spec.isolation is not Shared, "+
+				"so the group is not used: this project keeps a partition of its own, sharing caches and layers with no other project", p.Spec.SharingGroup), now)
+		}
 		if p.Spec.Work == nil || p.Spec.Work.Escalation == nil {
 			continue
 		}

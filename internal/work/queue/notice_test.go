@@ -160,6 +160,21 @@ func TestASharingGroupWithoutSharedIsTold(t *testing.T) {
 	if len(l.Items) != 1 {
 		t.Fatalf("%d events, want 1 (for alone only): %+v", len(l.Items), l.Items)
 	}
+	// One Project told two things hears both: each reason is its own notice.
+	two := c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "two", UID: "p4", Generation: 1}, Spec: c4v1.ProjectSpec{SharingGroup: "studio",
+		Work: &c4v1.ProjectWork{Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}}}}}
+	q.noteProjects(ctx, []c4v1.Project{two}, now)
+	var l2 corev1.EventList
+	kc.List(ctx, &l2)
+	reasons := map[string]bool{}
+	for _, e := range l2.Items {
+		if e.InvolvedObject.Name == "two" {
+			reasons[e.Reason] = true
+		}
+	}
+	if !reasons["SharingGroupNotUsed"] || !reasons["TypedEscalation"] {
+		t.Fatalf("a Project told two things heard %v", reasons)
+	}
 	e := l.Items[0]
 	if e.InvolvedObject.Name != "alone" || e.Type != corev1.EventTypeWarning || e.Reason != "SharingGroupNotUsed" ||
 		!strings.Contains(e.Message, `"studio"`) || !strings.Contains(e.Message, "partition of its own") {
