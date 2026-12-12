@@ -45,7 +45,7 @@ func TestHeldWrites(t *testing.T) {
 				"comment": held("running#2026-10-20T12:00:00Z"), "check": held("running#"), "status": {Value: "running#", At: at}},
 				Conditions: []metav1.Condition{{Type: condUnconfirmed, Status: metav1.ConditionTrue, Reason: "Held", LastTransitionTime: at}}}},
 		&c4v1.TrackerLink{ObjectMeta: metav1.ObjectMeta{Namespace: "show-b", Name: "gh-milestone-2"},
-			Spec:   c4v1.TrackerLinkSpec{Tracker: "gh", Ref: c4v1.TrackerRef{Type: "Milestone", ID: "2"}, Target: c4v1.TrackerTarget{Milestone: "m2"}},
+			Spec:   c4v1.TrackerLinkSpec{Tracker: "gh", Ref: c4v1.TrackerRef{Type: "Milestone", ID: "2"}, Target: c4v1.TrackerTarget{}},
 			Status: c4v1.TrackerLinkStatus{Written: map[string]c4v1.TrackerWritten{"comment": held("")}}},
 	).Build()
 	kube := kfake.NewSimpleClientset()

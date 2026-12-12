@@ -73,8 +73,6 @@ spec:
               target:
                 description: 'Target is the C4 object: exactly one of its fields.'
                 properties:
-                  milestone:
-                    type: string
                   workJob:
                     type: string
                 type: object

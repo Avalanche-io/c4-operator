@@ -356,8 +356,6 @@ type TrackerRef struct {
 type TrackerTarget struct {
 	// +optional
 	WorkJob string `json:"workJob,omitempty"`
-	// +optional
-	Milestone string `json:"milestone,omitempty"`
 }
 
 // TrackerLinkStatus is what c4-sync last read and wrote.
