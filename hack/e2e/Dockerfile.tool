@@ -1,6 +1,8 @@
 # The e2e tool image: c4e2e (test trees, mount checks, workloads) on Alpine.
 # Built by hack/e2e/up.sh from a host-compiled binary.
-FROM alpine:latest
+# Pinned by digest (a multi-arch index: alpine 3.25), as make test-linux's
+# image is, so the build never takes whatever "latest" is that day.
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ARG TARGETARCH
 COPY bin/linux_${TARGETARCH}/c4e2e /usr/local/bin/c4e2e
 USER 65532:65532
