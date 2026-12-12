@@ -99,9 +99,15 @@ func TestARecordlessVolumeWithOutputIsNotAbandoned(t *testing.T) {
 	cases := map[string]func(t *testing.T, u string){
 		"a file":       func(t *testing.T, u string) { os.WriteFile(filepath.Join(u, "a.txt"), []byte("a"), 0o644) },
 		"empty folder": func(t *testing.T, u string) { os.Mkdir(filepath.Join(u, "made"), 0o755) },
+		// A whiteout is a character device 0/0, which takes privilege to
+		// make; where the test has none it makes a FIFO, another special
+		// file. The rule is any entry at all, whatever its kind.
 		"a whiteout": func(t *testing.T, u string) {
 			if err := syscall.Mknod(filepath.Join(u, "gone.txt"), syscall.S_IFCHR, 0); err != nil {
-				t.Skipf("can't make a whiteout here (%v); it is an entry like any other", err)
+				t.Logf("no whiteout here (%v): a FIFO stands in", err)
+				if err := syscall.Mkfifo(filepath.Join(u, "gone.txt"), 0o644); err != nil {
+					t.Fatal(err)
+				}
 			}
 		},
 	}

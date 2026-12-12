@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -44,6 +45,20 @@ type strandEvent struct {
 func (d *Daemon) uppersOf(id string) []string {
 	m, _ := filepath.Glob(filepath.Join(d.Cfg.Root, "p", "*", "vols", safeName(id), "upper"))
 	return m
+}
+
+// uppersHolding is uppersOf, those holding anything: any entry at all (a
+// file, a folder the pod made, a whiteout of something it deleted), or a
+// directory that can't be read, which can't be told empty.
+func (d *Daemon) uppersHolding(id string) []string {
+	var out []string
+	for _, u := range d.uppersOf(id) {
+		ents, err := os.ReadDir(u)
+		if err != nil || len(ents) > 0 {
+			out = append(out, u)
+		}
+	}
+	return out
 }
 
 // podUIDOf is the pod's UID in kubelet's target path

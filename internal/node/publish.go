@@ -391,6 +391,12 @@ func (d *Daemon) buildStack(ctx context.Context, pc *projectCtx, target c4.ID, b
 func (d *Daemon) Unpublish(ctx context.Context, volumeID, target string) error {
 	vol, err := d.loadVolume(volumeID)
 	if errors.Is(err, os.ErrNotExist) {
+		// No record, but an upper that holds anything is a pod's output:
+		// kept and said, never unmounted over and answered done. An empty
+		// one has nothing to lose.
+		if held := d.uppersHolding(volumeID); len(held) > 0 {
+			return d.stranded(ctx, volumeID, target, "the node has no record of it, and its upper holds what the pod wrote", held)
+		}
 		if err := overlay.Unmount(target); err != nil {
 			return err
 		}
