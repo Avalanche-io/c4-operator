@@ -1328,7 +1328,7 @@ func TestRefoldKeepsTheRuns(t *testing.T) {
 }
 
 // The one changeset the fold refuses: a directory written by its C4 ID
-// alone where a different directory already is, whose meaning is not ruled.
+// alone where a different directory already is (c4 #89's second rule).
 // Capture never writes it. It is refused by name whether it is the job's
 // first fold or a later one, and leaves the output as it was.
 func TestFoldRefusesADirectoryByIDAloneOverAnother(t *testing.T) {

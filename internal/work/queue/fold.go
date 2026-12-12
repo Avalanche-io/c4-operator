@@ -604,8 +604,8 @@ func idString(id c4.ID) string {
 // with it. Both are reported as conflicts, never refused.
 //
 // One thing is refused: a changeset that writes a directory by its C4 ID
-// alone where a different directory already is, whose meaning is not ruled
-// (view.ApplyPatchFrom). Capture never writes one. Such a fold fails every
+// alone where a different directory already is (view.ApplyPatchFrom; c4
+// #89's second rule, decided under the maintainer's standing instruction). Capture never writes one. Such a fold fails every
 // tick and leaves the unit finishing, and the job's status says why
 // (foldChangeset).
 //

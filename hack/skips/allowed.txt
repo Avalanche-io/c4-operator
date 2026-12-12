@@ -43,8 +43,8 @@ linux  internal/farmcli             TestLeftoversFromALosingSpelling            
 linux  internal/farmcli             TestProbeStaysInTheFolder                          # a folder that folds case
 linux  internal/farmcli             TestWinnersAreWhatIsWritten                        # a folder that folds case
 
-# Waits on a ruling; runs once the ruling comes, with the fix it brings.
-*      internal/view                TestTheReadersAgreeOnADirectoryWrittenByIDOverAFile # unruled: draft c4 #89
+# Waits on a question never yet put to the maintainer; runs once he answers, with the fix it brings.
+*      internal/view                TestTheReadersAgreeOnADirectoryWrittenByIDOverAFile # unruled, never asked: a directory by ID over a file
 
 *      internal/gitimport           TestAChangesetStoredBeforeTheGuardThatDoesNotRead # the pinned c4m library reads back every changeset it writes; one it does not cannot be made without writing c4m by hand
 

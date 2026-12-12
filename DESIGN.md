@@ -2421,9 +2421,10 @@ kept in memory and not stored; a conflict with a fold made before a restart
 is not seen, nor is a directory another unit made and left empty.
 
 One changeset is refused: one that writes a directory by its C4 ID alone
-where a different directory already is. Whether that replaces what is there
-is not yet ruled, capture never writes it, and the fold will not choose
-silently. Such a fold fails on every tick, and the unit stays finishing.
+where a different directory already is. Replacing would drop what is there
+and keeping would drop what the changeset wrote; c4 #89 decided it refused
+(2026-11-13, under the maintainer's standing instruction, reversible and
+held for his confirmation). Capture never writes it. Such a fold fails on every tick, and the unit stays finishing.
 
 The index carries a version. One written before folds named their runs has
 none, and is converted when it is loaded: each of its folds has the task

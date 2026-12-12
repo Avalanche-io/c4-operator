@@ -266,14 +266,14 @@ func ApplyPatch(ctx context.Context, base c4.ID, patch *c4m.Manifest, src Record
 // files. This is the form for a view loaded from records along the changed
 // paths, and it follows the library's rule that a name is one thing
 // whatever its kind. Three questions about a patch carried to another view
-// are not yet ruled on (2026-11-09), and this is to follow the ruling. Two
-// are read here the way proposed for the library: a removal leaves a thing
-// of the other kind that has taken the path since; and an empty directory
-// written where the target holds a directory says only that the directory
-// exists, and leaves it as it is (a unit that ran mkdir does not remove
-// what another unit wrote there). The third is refused until it is ruled:
-// a directory written by its C4 ID alone where a different directory
-// already is, in the patch's base or in the target. Capture never writes
+// were decided on 2026-11-13 under the maintainer's standing instruction
+// (c4 #89; reversible, and held for his confirmation), and this follows
+// them: a removal leaves a thing of the other kind that has taken the path
+// since; an empty directory written where the target holds a directory
+// says only that the directory exists, and leaves it as it is (a unit that
+// ran mkdir does not remove what another unit wrote there); and a
+// directory written by its C4 ID alone where a different directory already
+// is, in the patch's base or in the target, is refused. Capture never writes
 // one.
 func ApplyPatchFrom(ctx context.Context, target, base c4.ID, patch *c4m.Manifest, src RecordSource) (*Applied, error) {
 	tt := &atree{ctx: ctx, src: src, root: &anode{base: target}}
@@ -384,16 +384,15 @@ func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 			continue
 		}
 		// A directory written by its C4 ID alone where a different directory
-		// already is, in the patch's own base or in the target. Whether it
-		// replaces what is there or leaves it is not ruled, and either would
-		// be done silently here: replacing takes what another unit wrote,
-		// leaving drops what this one wrote. Capture never writes such an
+		// already is, in the patch's own base or in the target: refused (c4
+		// #89's second rule), since replacing takes what another unit wrote
+		// and leaving drops what this one wrote, either silently. Capture never writes such an
 		// entry (a changed directory is followed by its changes). Carried
 		// to a view it is refused, whatever the view holds, so one patch
 		// has one answer.
 		byID := !hasChildren && !pe.C4ID.IsNil() && pe.C4ID != emptyID
 		unruled := func() error {
-			return fmt.Errorf("%s%s is written by its C4 ID alone where a different directory already is: whether that replaces it is not decided, so the patch must list the directory's children", path, name)
+			return fmt.Errorf("%s%s is written by its C4 ID alone where a different directory already is: replacing it would drop what is there and keeping it would drop what this patch wrote, so the patch must list the directory's children", path, name)
 		}
 		if carried && byID && had && existing.IsDir() {
 			return unruled()
