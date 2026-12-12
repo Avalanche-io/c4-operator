@@ -85,7 +85,7 @@ var (
 	NodeLayerFiles  = counter("c4_node_layer_entries_total", "Entries placed into layers (hardlinks, whiteouts, directories).", "kind")
 	NodeLayers      = gauge("c4_node_layers", "Layers present on the node.", "kind")
 	NodeMounts      = gauge("c4_node_mounts", "Volumes mounted on the node.", "project")
-	NodeCapture     = counter("c4_node_capture_total", "Captures at unpublish, by result (changeset, empty, error).", "project", "result")
+	NodeCapture     = counter("c4_node_capture_total", "Captures at unpublish, by result (changeset, empty, error, unrecorded: made, with no pod to record it on).", "project", "result")
 	NodeCaptureObj  = counter("c4_node_capture_objects_total", "Files captured, by kind (added, modified, deleted, reused).", "project", "kind")
 	NodeCaptureB    = counter("c4_node_capture_bytes_total", "Bytes of new objects uploaded by capture.", "project")
 	NodeCaptureSec  = histogram("c4_node_capture_seconds", "Capture duration.",

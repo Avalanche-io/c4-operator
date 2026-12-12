@@ -12,6 +12,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -547,10 +548,7 @@ func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
 		return fmt.Errorf("capture %s/%s: %w", vol.Namespace, vol.Pod, err)
 	}
 	metrics.NodeCaptureSec.WithLabelValues(p.Name).Observe(time.Since(start).Seconds())
-	if res.Changeset.IsNil() {
-		metrics.NodeCapture.WithLabelValues(p.Name, "empty").Inc()
-	} else {
-		metrics.NodeCapture.WithLabelValues(p.Name, "changeset").Inc()
+	if !res.Changeset.IsNil() {
 		metrics.NodeCaptureObj.WithLabelValues(p.Name, "added").Add(float64(res.Added))
 		metrics.NodeCaptureObj.WithLabelValues(p.Name, "modified").Add(float64(res.Modified))
 		metrics.NodeCaptureObj.WithLabelValues(p.Name, "deleted").Add(float64(res.Deleted))
@@ -578,7 +576,20 @@ func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
 			record = id.String()
 		}
 	}
-	return d.annotate(ctx, vol, res, record, docs)
+	// Counted once it is recorded on its pod: a capture with no pod to
+	// take it is done, and counted as unrecorded.
+	switch err := d.annotate(ctx, vol, res, record, docs); {
+	case errors.Is(err, errPodGone):
+		metrics.NodeCapture.WithLabelValues(p.Name, "unrecorded").Inc()
+		return nil
+	case err != nil:
+		return err
+	case res.Changeset.IsNil():
+		metrics.NodeCapture.WithLabelValues(p.Name, "empty").Inc()
+	default:
+		metrics.NodeCapture.WithLabelValues(p.Name, "changeset").Inc()
+	}
+	return nil
 }
 
 // annotate records a capture on its pod. Which annotations the node
@@ -587,14 +598,11 @@ func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
 func (d *Daemon) annotate(ctx context.Context, vol *Volume, res *capture.Result, record string, docs map[string]string) error {
 	var pod corev1.Pod
 	err := d.Kube.Get(ctx, types.NamespacedName{Namespace: vol.Namespace, Name: vol.Pod}, &pod)
-	if apierrors.IsNotFound(err) {
-		return nil
+	if apierrors.IsNotFound(err) || err == nil && string(pod.UID) != vol.PodUID {
+		return d.unrecorded(ctx, vol, res, record)
 	}
 	if err != nil {
 		return err
-	}
-	if string(pod.UID) != vol.PodUID {
-		return nil
 	}
 	tree, changeset, changes := res.AnnotationValues()
 	moved, _ := json.Marshal(Egress{Bytes: res.Bytes, Of: res.Bytes})
@@ -615,9 +623,51 @@ func (d *Daemon) annotate(ctx context.Context, vol *Volume, res *capture.Result,
 	data, _ := json.Marshal(patch)
 	err = d.Kube.Patch(ctx, &pod, client.RawPatch(types.MergePatchType, data))
 	if apierrors.IsNotFound(err) {
-		return nil
+		return d.unrecorded(ctx, vol, res, record)
 	}
 	return err
+}
+
+// errPodGone is annotate's answer when the pod a capture that changed
+// something was for is gone: the capture is made and its objects stored,
+// and it is recorded on nothing. The capture is done (kubelet is not asked to try it again);
+// it is counted as unrecorded, not as a capture.
+var errPodGone = errors.New("the pod the capture was for is gone")
+
+// unrecorded says that a capture found no pod to record on: a Warning on
+// the node's Node, naming the pod and the output's C4 ID (and its
+// changeset and task record), so what was captured can still be found
+// where a stranded upper is said. A capture that changed nothing (a pod
+// deleted before anything in it started, its volume mounted) holds
+// nothing to find: it is logged and counted as empty, with no Warning.
+func (d *Daemon) unrecorded(ctx context.Context, vol *Volume, res *capture.Result, record string) error {
+	if res.Changeset.IsNil() {
+		d.Log.Info("capture of nothing, pod gone", "pod", vol.Namespace+"/"+vol.Pod, "uid", vol.PodUID)
+		return nil
+	}
+	_, changeset, _ := res.AnnotationValues()
+	msg := fmt.Sprintf("captured pod %s/%s (uid %s) as output %s", vol.Namespace, vol.Pod, vol.PodUID, res.Output)
+	msg += ", changeset " + changeset
+	if record != "" {
+		msg += ", task record " + record
+	}
+	msg += fmt.Sprintf(", but the pod was gone, so the capture is recorded on nothing; its objects are in project %s's store", vol.Project)
+	d.Log.Info("capture unrecorded", "pod", vol.Namespace+"/"+vol.Pod, "uid", vol.PodUID, "output", res.Output.String())
+	if d.Kube == nil || d.Cfg.NodeName == "" {
+		return errPodGone
+	}
+	t := metav1.NewTime(time.Now())
+	ev := &corev1.Event{
+		ObjectMeta:     metav1.ObjectMeta{Namespace: metav1.NamespaceDefault, GenerateName: d.Cfg.NodeName + ".unrecorded-"},
+		InvolvedObject: corev1.ObjectReference{APIVersion: "v1", Kind: "Node", Name: d.Cfg.NodeName},
+		Related:        &corev1.ObjectReference{APIVersion: "v1", Kind: "Pod", Namespace: vol.Namespace, Name: vol.Pod, UID: types.UID(vol.PodUID)},
+		Type:           corev1.EventTypeWarning, Reason: c4v1.ReasonCaptureUnrecorded, Message: msg,
+		Source: corev1.EventSource{Component: "c4-node", Host: d.Cfg.NodeName}, FirstTimestamp: t, LastTimestamp: t, Count: 1,
+	}
+	if err := d.Kube.Create(ctx, ev); err != nil {
+		d.Log.Error(err, "the unrecorded-capture event", "pod", vol.Namespace+"/"+vol.Pod)
+	}
+	return errPodGone
 }
 
 // captureSink is capture.Sink.

@@ -31,7 +31,7 @@ func TestACaptureWhosePodIsGoneIsSaid(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(s).WithObjects(other).Build()
 	d := &Daemon{Kube: c, Cfg: Config{NodeName: "n1"}}
 	out := c4.Identify(strings.NewReader("the output view"))
-	res := &capture.Result{Output: out}
+	res := &capture.Result{Output: out, Changeset: c4.Identify(strings.NewReader("its changeset")), Added: 1}
 	for _, vol := range []*Volume{
 		{ID: "vol-a", Project: "show-a", Namespace: "show-a", Pod: "gone0", PodUID: "u-gone"},
 		{ID: "vol-b", Project: "show-a", Namespace: "show-a", Pod: "replaced", PodUID: "u-old"},
@@ -55,5 +55,18 @@ func TestACaptureWhosePodIsGoneIsSaid(t *testing.T) {
 	var p corev1.Pod
 	if err := c.Get(ctx, client.ObjectKeyFromObject(other), &p); err != nil || p.Annotations[c4v1.AnnotationOutputTree] != "" {
 		t.Fatalf("the pod that took the name was written to: %v %v", p.Annotations, err)
+	}
+	// A capture that changed nothing, its pod gone (deleted before anything
+	// in it started, its volume mounted), holds nothing: no Warning.
+	empty := &Volume{ID: "vol-c", Project: "show-a", Namespace: "show-a", Pod: "never-ran", PodUID: "u-never"}
+	if err := d.annotate(ctx, empty, &capture.Result{Output: out}, "", nil); err != nil {
+		t.Fatalf("an empty capture for a gone pod: %v", err)
+	}
+	var evs corev1.EventList
+	c.List(ctx, &evs, client.InNamespace(metav1.NamespaceDefault))
+	for _, e := range evs.Items {
+		if e.Related != nil && e.Related.UID == "u-never" {
+			t.Fatalf("an empty capture was said: %s", e.Message)
+		}
 	}
 }
