@@ -91,12 +91,16 @@ func TestAStoredProjectANewRuleBreaksIsRefusedAToolGrant(t *testing.T) {
 	for _, tc := range []struct {
 		rule, dir, says string
 		p               *c4v1.Project
+		// grantPasses: the rule sits on spec.work, not the whole spec, so
+		// a change elsewhere in the spec (the HUD's grant) never meets it;
+		// a change to spec.work still does.
+		grantPasses bool
 	}{
 		{"a Shared project names a sharingGroup", "crd-before-shared-group", "Shared isolation needs a", &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"},
-			Spec: c4v1.ProjectSpec{Namespaces: []string{"show"}, Store: store, Isolation: c4v1.IsolationShared, Scope: c4v1.ScopeGrants}}},
+			Spec: c4v1.ProjectSpec{Namespaces: []string{"show"}, Store: store, Isolation: c4v1.IsolationShared, Scope: c4v1.ScopeGrants}}, false},
 		{"spec.work.escalation is refused", "crd-before-typed-escalation", "spec.work.escalation is", &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"},
 			Spec: c4v1.ProjectSpec{Namespaces: []string{"show"}, Store: store, Scope: c4v1.ScopeGrants,
-				Work: &c4v1.ProjectWork{Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}}}}}},
+				Work: &c4v1.ProjectWork{Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}}}}}, true},
 	} {
 		t.Run(tc.dir, func(t *testing.T) {
 			ctx := context.Background()
@@ -117,6 +121,22 @@ func TestAStoredProjectANewRuleBreaksIsRefusedAToolGrant(t *testing.T) {
 			cur.Spec.Grants = append(cur.Spec.Grants, c4v1.Grant{Tree: c4.Identify(strings.NewReader("a farm tool")).String()})
 			err := c.Patch(ctx, &cur, grant)
 			t.Logf("the grant append: %v", err)
+			if tc.grantPasses {
+				if err != nil {
+					t.Fatalf("a tool grant to a stored Project whose %q sits on spec.work: %v, want it written", tc.rule, err)
+				}
+				if err := c.Get(ctx, client.ObjectKey{Name: "show"}, &cur); err != nil {
+					t.Fatal(err)
+				}
+				work := client.MergeFrom(cur.DeepCopy())
+				cur.Spec.Work.Policy = &c4v1.ProjectPolicy{Values: map[string]c4v1.PolicyValue{"asks.max": "2"}}
+				err := c.Patch(ctx, &cur, work)
+				t.Logf("a change to spec.work: %v", err)
+				if !apierrors.IsInvalid(err) || !strings.Contains(err.Error(), tc.says) {
+					t.Fatalf("a change to spec.work of a stored Project that breaks %q: %v, want Invalid naming it", tc.rule, err)
+				}
+				return
+			}
 			if !apierrors.IsInvalid(err) || !strings.Contains(err.Error(), tc.says) || strings.Contains(err.Error(), "grants[") {
 				t.Fatalf("a tool grant to a stored Project that breaks %q: %v, want Invalid naming that rule alone", tc.rule, err)
 			}
