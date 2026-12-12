@@ -96,7 +96,12 @@ func TestCommittedBundleReplays(t *testing.T) {
 	var preempts, bursts int
 	for _, s := range c.Snapshots {
 		preempts += len(s.Decisions.Preempt)
-		bursts += len(s.Decisions.Bursts) + len(s.Decisions.Capacity)
+		bursts += len(s.Decisions.Bursts)
+		for _, cr := range s.Decisions.Capacity {
+			if cr.Slots > 0 { // every burst pool has an entry every tick; zero asks for nothing
+				bursts++
+			}
+		}
 	}
 	if preempts == 0 || bursts == 0 {
 		t.Fatalf("the committed bundle holds %d preemptions and %d bursts; it should hold both", preempts, bursts)
