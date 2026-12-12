@@ -70,54 +70,115 @@ What changed for a farm operator, one line per pull request, grouped by what the
 
 #### Read first: what can stop working at upgrade
 
-Apply the CRDs and the admission policies (`install.yaml`). Then check these:
+**Apply the CRDs and the admission policies.** `install.yaml` carries the operator's CRDs and policies. The Tracker and TrackerLink CRDs ship in `c4-sync.yaml`, so #59's three tracker fields are pruned only when that file is applied. Then check these:
 
-- **#45: a namespace listed by two Projects belongs to neither.** It stops placing jobs, and both Projects' people lose dev rights in it, until one Project drops it from `spec.namespaces`. Units already running there finish. To check beforehand: `kubectl get projects -o json | jq -r '[.items[] | .metadata.name as $p | .spec.namespaces[] | {ns: ., p: $p}] | group_by(.ns)[] | select(length > 1) | "\(.[0].ns): \(map(.p) | join(", "))"'`. No output means nothing changes.
-- **#41: ⚑ jobs on a host pool with a writable input become not schedulable.** Give them a pool whose nodes run the node daemon, or mark the input `readOnly`. Units of such jobs that finished there before the upgrade wait for a capture report that c4-agent never writes. Marking the input `readOnly` lets them count as done, as before; their writes were never kept.
-- **#43: a store URL with user info, in a Project or a flag, now fails to open.** Before, the user info was dropped. Move the credentials to the store's Secret. With no endpoint, a region AWS doesn't know (`US-EAST-1`) now fails at the first request, not when the store opens.
+- **#45: a namespace listed by two Projects belongs to neither.**
+  - It stops placing jobs, and both Projects' people lose dev rights in it, until one Project drops it from `spec.namespaces`. Units already running there finish.
+  - To check beforehand: `kubectl get projects -o json | jq -r '[.items[] | .metadata.name as $p | .spec.namespaces[] | {ns: ., p: $p}] | unique | group_by(.ns)[] | select(length > 1) | "\(.[0].ns): \(map(.p) | join(", "))"'`. No output means nothing changes; a Project listing a namespace twice doesn't count.
+- **#41: ⚑ jobs on a host pool with a writable input become not schedulable.** Give them a pool whose nodes run the node daemon, or mark the input `readOnly`. Units of such jobs that completed there before the upgrade wait for a capture report that c4-agent doesn't write for a completed unit. Marking the input `readOnly` lets them count as done, as before; their writes were never kept.
+- **#43: an `s3://` store URL with user info, in a Project or a flag, now fails to open.** Before, the user info was dropped. Move the credentials to the store's Secret. With no endpoint, a region AWS doesn't know (`US-EAST-1`) is no longer refused when the store opens.
+- **#52 with #74: re-apply the admission policies** (part of `install.yaml`).
+  - Without them, a signing unit's asks and answers are not relayed at all: since #74 a unit's notes go only in a pass whose acts relay held, and the old policies refuse the acts.
+  - A host runner's pass then ends before steer, the notes and the safe point.
+  - The node logs every such pass ("acts not relayed; the unit's notes wait for the next pass").
+  - With them, a node daemon or host runner may write `c4.avalanche.io/unit-acts`.
 - **#53: `c4-operator import-git --listen` with no webhook secret stops at start.** An unset secret used to mean "no check": anyone who could reach the listener could make it fetch into the project's store.
 - **#56: the listener's reads (`GET /refs`, `/commits/SHA`, `/chains/REF`) now need the secret too,** for example `Authorization: Bearer <secret>`. Without it they get 401.
-- **#57: seven flags nothing passed are removed.** They are node and regional `--insecure-no-auth`, manager `--work`, `tree-id --expect` and `--hold`, `c4-operator mcp --agent`, and import-git `--store` (use `--shard`). A command still passing one stops with `flag provided but not defined`. `--insecure-no-auth` started the node's peer server and the regional store with no authorizer.
-- **#52: re-apply the admission policies** (part of `install.yaml`). A node daemon or host runner may now write `c4.avalanche.io/unit-acts`. Without the new policies those writes are refused silently, on every pass, and a unit's signed controls are never seen as signed.
+- **#57: seven flags are removed.**
+  - The flags: node and regional `--insecure-no-auth`, manager `--work`, `tree-id --expect` and `--hold`, `c4-operator mcp --agent`, and import-git `--store`.
+  - `--store` was import-git's first name for the shard; use `--shard`.
+  - A command still passing one stops with `flag provided but not defined`.
+  - `--insecure-no-auth` started the node's peer server and the regional store with no authorizer.
+- **#82: ⚑ a stored Project that a newer rule refuses** (a Shared Project with no `sharingGroup`, #50; a typed `spec.work.escalation`, #65) **is refused at its next change to its spec, the HUD's grant of a farm tool included.**
+  - Before #82, one such Project also stopped the tool reaching every Project after it by name.
+  - Since #82, the others are granted, and the refused one is said on it (`ToolGrantRefused`).
+  - Find such Projects with the jq lines under #50 and #65 below, and fix them.
 
 #### API changes, and how stored objects meet them
 
-**Measured:** the API server ratchets CRD validation (envtest 1.37 and 1.32, 2026-12-12). An object stored under the old CRD meets a new rule only when a write changes the value the rule sits on. Metadata-only writes (a label) and status writes never do. So none of these rules breaks a stored object until someone edits the part the rule is on.
+**The API server ratchets CRD validation:** an object stored under an older CRD meets a new rule only when a write changes the value the rule sits on, and a metadata-only write (a label) never does.
+- **In this repository's tests:**
+  - `TestAStoredBadPolicyValueMeetsTheRuleOnlyWhenPolicyChanges` measures #67's rule;
+  - `TestAStoredProjectANewRuleBreaksIsRefusedAToolGrant` (#82) measures #50's and #65's: a label writes, and a change to `spec.grants` is refused.
+  - Both run on envtest 1.37.
+- **By hand, 2026-12-12, on envtest 1.37 and 1.32:** #50's, #58's and #59's rules, each object stored under the old CRD and then updated, as recorded in those pull requests.
+- **What follows from the ratcheting and was not measured here:** the refusals described below for #58 and #59, the pruning of removed fields, and strict field validation refusing a removed field where other clients get a warning.
 
-- **#50: a Shared Project with no `sharingGroup` is refused when written.** ⚑ A stored one behaves as Strict, as before, and is refused at its next change to `spec`; the rule sits on the whole spec. Also: `kubectl get projects` has no Ready column, ⚑ a stored Project's `status.conditions` and `observedGeneration` are pruned, and the manager's ClusterRole no longer has `projects/status`. To list such Projects: `kubectl get projects -o json | jq -r '.items[] | select(.spec.isolation == "Shared" and ((.spec.sharingGroup // "") == "")) | .metadata.name'`.
+- **#50: a Shared Project with no `sharingGroup` is refused when written.**
+  - ⚑ A stored one behaves as Strict, as before, and is refused at its next change to `spec`; the rule sits on the whole spec. That includes the HUD's tool grant (#82).
+  - To list them: `kubectl get projects -o json | jq -r '.items[] | select(.spec.isolation == "Shared" and ((.spec.sharingGroup // "") == "")) | .metadata.name'`.
+  - Also: `kubectl get projects` has no Ready column, ⚑ a stored Project's `status.conditions` and `observedGeneration` are pruned, and the manager's ClusterRole no longer has `projects/status`.
 - **#58: a Materialization with `spec.source.configMapKeyRef.optional: true` is refused when written.** ⚑ A stored one keeps working, and is refused only when its `spec.source` changes.
-- **#59: `karpenter` leaves the Pool burst providers.** ⚑ A stored Pool naming it is refused only when its `provider` changes. Meanwhile it never provisions, and #66 says so on the Pool. ⚑ Five fields nothing read or set are removed, and the API server prunes them from stored objects: Materialization `retainOnNode`, Party `document`, Tracker `owner`, TrackerDeadline `field`, TrackerTarget `milestone`. A client asking for strict field validation is refused when it writes one; others get a warning.
-- **#65: a Project's typed `spec.work.escalation` is refused on write, and goes on or after 2027-01-12.** ⚑ A stored one keeps working: its values are read where `spec.work.policy.values` doesn't set the key (with both set, `policy.values` wins), and it's refused at its next change to the spec. The queue raises a Warning `TypedEscalation` on such a Project, once per generation, naming the four keys to move its values to.
-- **#67: a Project's `spec.work.policy.values` are refused when written** with an unknown key, a value not in its key's form, a value over 1,024 characters, or more than 64 keys. ⚑ A stored bad entry passes every write that leaves `spec.work.policy` alone, and is refused when it changes (measured for the forms; the size bounds follow from the same ratcheting and were not measured separately).
+- **#59: `karpenter` leaves the Pool burst providers.**
+  - ⚑ A stored Pool naming it is refused only when its `provider` changes. Meanwhile it never provisions, and #66 says so on the Pool.
+  - ⚑ Five fields nothing read or set are removed, and the API server prunes them from stored objects: Materialization `retainOnNode`, Party `document`, Tracker `owner`, TrackerDeadline `field`, TrackerTarget `milestone`. The three tracker fields need `c4-sync.yaml` applied.
+  - A client asking for strict field validation is refused when it writes one; others get a warning.
+- **#65: a Project's typed `spec.work.escalation` is refused on write, and goes on or after 2027-01-12.**
+  - ⚑ A stored one keeps working: its values are read where `spec.work.policy.values` doesn't set the key, and with both set, `policy.values` wins.
+  - It's refused at its next change to the spec, the HUD's tool grant included (measured, #82).
+  - The queue raises a Warning `TypedEscalation` on such a Project, naming the four keys to move its values to.
+  - To list them: `kubectl get projects -o json | jq -r '.items[] | select(.spec.work.escalation != null) | .metadata.name'`.
+- **#67: a Project's `spec.work.policy.values` are refused when written** with an unknown key, a value not in its key's form, a value over 1,024 characters, or more than 64 keys. ⚑ A stored bad entry passes every write that leaves `spec.work.policy` alone, and is refused when it changes. That was measured for the forms; the size bounds follow from the same ratcheting.
+
+**The queue's and the HUD's Warnings** in these notes (`TypedEscalation`, `NoActuator`, `ToolGrantRefused`, `SharingGroupNotUsed`, `IncludeDoubleStar`) are each said once per generation of their object. The memory is the process's, so a restart or a new leader says them again.
 
 #### Changes in how running work behaves
 
 - **#46: ⚑ `status.allowed` records the last allow-node request carried out,** so a restart never repeats one. A job written before the field carries out its allow-node requests once more on its first load after the upgrade, as every restart did before, and never again (measured).
 - **#47: a new leader rebuilds the scheduling policy's state** from decisions and pods before its first decision. A failover no longer starts the policy from nothing.
-- **#44: the policy's trade between jobs takes a unit at most twice** (`MaxPreemptionsPerUnit`). Before, the cap never bound, and a unit could be preempted without end.
-- **#49: publishing a farm tool grants it to every Project whose workloads read only granted trees.** That includes a Project with scope Store and a grant listed, whose Materialization of a newly offered tool was refused NotGranted before.
+- **#44: the policy's trade between jobs takes a unit at most twice** (`MaxPreemptionsPerUnit`). Before, the cap never bound, and a unit could be preempted without end. After a failover the count is rebuilt from a job's newest 16 decisions, so an older taking is forgotten.
+- **#49: ⚑ publishing a farm tool grants it to every Project whose workloads read only granted trees.**
+  - That includes a Project with scope Store and a grant listed, whose Materialization of a newly offered tool was refused NotGranted before.
+  - On its first pass after the upgrade, the HUD also grants tools already offered to the stored Projects this now covers.
+- **#82: one Project that fails no longer stops a farm tool reaching the rest.** That covers a store it can't reach, or a grant the API refuses. Each is tried again on the next pass, and a refused grant raises a Warning `ToolGrantRefused` on that Project with the API's message.
 - **#42: a failed capture shows where people look:** NeedsPerson, reason `Capture`, with the node's error, on the job. Before, it was only in a pod annotation.
-- **#69: ⚑ a volume whose node record won't read, or is missing while its upper holds output, is kept, never unmounted over and called done.** The node raises a Warning `CaptureStranded` on its Node with the pod named, and the queue raises NeedsCapture on the job. Nothing is captured, moved or deleted.
-- **#72: ⚑ a unit's usage file is never written over when it can't be read.** The unit stores a note beside it, and the job's spend says "incomplete" (`status.spend.incomplete`; the tracker carries it beside the number).
+- **#69: ⚑ a volume whose node record won't read, or is missing while its upper holds output, is kept, never unmounted over and called done.**
+  - The node raises a Warning `CaptureStranded` on its Node, relating the pod by UID.
+  - The job shows NeedsPerson, reason `Capture`.
+  - Nothing is captured, moved or deleted.
+- **#72: ⚑ `c4-unit usage` never writes over a usage file it can't read.**
+  - It stores a note beside it, and the job's spend says "incomplete" (`status.spend.incomplete`).
+  - The tracker syncer logs it once; the HUD snapshot carries it. No tracker adapter shows it yet.
+  - c4-agent writes its own session's file whole each turn, as before.
 - **#70: ⚑ a unit whose list of signed acts can't be read is refused when it signs,** "nothing was changed". The list is never signed over.
-- **#74: a unit's notes (asks, answers) reach its pod only after its signed acts,** so a control the unit signed can no longer be booked "relayed, unsigned". This applies on the node and on a host runner.
-- **#52: a unit's signed acts reach its pod** (with the policy above), so its controls are seen as signed.
-- **#77: ⚑ a stopped unit that ran is recorded only after its node's capture report, however it ended,** as a succeeded unit always was. A model unit stopped as it ran has its tokens counted, where they were taken for none. Cost: a stopped unit is recorded, and so run again, only after its node's capture report, which for a unit with a large output is its upload time.
+- **#74: a unit's asks and answers reach its pod only after its signed acts,** so a signed ask or answer can no longer be booked "relayed, unsigned". This applies on the node and on a host runner.
+- **#Q1: the same holds for a safe point that opens a wait:** it is read before the acts and relayed only in a pass whose acts relay held, so a signed wait can no longer be booked "relayed, unsigned".
+- **#52: a unit's signed acts reach its pod** (with the policies above), so its controls are seen as signed.
+- **#77: ⚑ a stopped unit that ran is recorded only after its node's capture report, however it ended,** as a succeeded unit always was.
+  - "Ran" means its job has a writable input and one of its containers started.
+  - The wait lasts while its node exists; a pod whose node is gone is recorded as before.
+  - A model unit stopped as it ran has its tokens counted, where they were taken for none.
+  - Cost: a stopped unit is recorded, and so run again, only after its node's capture report, which for a unit with a large output is its upload time.
 - **#79: one pod-annotation write, carrying the pod's UID.** A host runner can no longer write to a pod that took its pod's name.
 
 #### Durability and safety, with no action needed
 
-- **#68, #70, #71, #76: records are written durably,** synced with their directory, and each writer takes a temp name of its own. The records are the node's volume record, a unit's acts list, a unit's key, a checkout's git index, layer records, a session view's copy, c4-agent's usage files, c4-edges' output and the power slots file. A volume record that can't be saved fails the publish before any mount (#68). #71: a unit is given only a key that reads.
-- **#76: modes are as they were, but now set exactly.** A file stated 0644 is 0644 under a stricter umask, where it was narrower before. A c4-unit preview, made with `os.Create`, is now 0644.
+- **#68, #70, #71, #72, #76: records are written durably,** synced with their directory, and each writer takes a temp name of its own.
+  - The records: the node's volume record, a unit's acts list, a host unit's key and `unit.json`, the keystore's key and its link, a checkout's git index, c4-unit's `usage.json` and its `usage-incomplete` note, layer records, a session view's copy, c4-agent's usage files, c4-edges' output and the power slots file.
+  - A volume record that can't be saved fails the publish before any mount (#68).
+  - #71: a unit is given only a key that reads.
+- **Modes, #70 and #76:**
+  - The acts list went from 0644 to 0600 in #70. It's read by the unit's own account and by the node daemon, which runs as root.
+  - Every other file keeps its mode, now set exactly: a file stated 0644 is 0644 under a stricter umask, where it was narrower before.
+  - A c4-unit preview, made with `os.Create`, is now 0644.
 - **#54: a file that can't be read has no C4 ID.** The agent's workspace seal and the tree scan now fail naming it, where before it got the zero ID or was silently left out. Capture already refused it.
 - **#55: the object cache removes a refused copy only if its bytes are not its ID's.** Before, a right copy committed after a wrong one could be evicted by a late refusal; that was an intermittent Linux test failure, now explained.
-- **#66: a burst Pool whose provider this manager runs no actuator for gets a Warning `NoActuator`,** once per generation.
-- **#78: a capture whose pod is gone raises a Warning `CaptureUnrecorded` on the Node,** naming the pod and the output's C4 ID, and counts in `c4_node_capture_total{result="unrecorded"}`, not as a capture.
-- **#80: two notices.** A Project naming `sharingGroup` without `isolation: Shared` gets a Warning `SharingGroupNotUsed`: the group is not used. A Materialization whose include holds `**` gets a Warning `IncludeDoubleStar`: here `**` matches one path component, like `*`. Neither is refused.
+- **#66: a burst Pool whose provider this manager runs no actuator for gets a Warning `NoActuator`.**
+- **#78: a capture that changed something and found its pod gone raises a Warning `CaptureUnrecorded` on the Node,** naming the pod and the output's C4 ID, and counts in `c4_node_capture_total{result="unrecorded"}`, not as a capture. A capture of nothing with its pod gone is logged and counted `empty`.
+- **#80: two notices, neither a refusal.** A Project naming `sharingGroup` without `isolation: Shared` gets a Warning `SharingGroupNotUsed`: the group is not used. A Materialization whose include holds `**` gets a Warning `IncludeDoubleStar`: here `**` matches one path component, like `*`.
 - **#80: a patch writing a sequence is refused,** naming it, where before the range became a file named like it. Nothing the operator writes carries one.
+- **#CE: ⚑ every control the HUD recorded on a cluster-scoped object left no Event, since v0.1.0.**
+  - The objects: a Node disabled or enrolled, a Party's changes, a deployment binding, a capacity request.
+  - The API server refused the Event, which the HUD had put in its own namespace, so the book's view of a Node or a capacity request never showed the control.
+  - The signed farm book was unaffected.
+  - These Events now go in `default`.
+
+#### Small changes an operator may notice
+- **#60:** the simulator's Manual baseline state leaves the stored state document and the exported telemetry bundle (`ManualCheck`, `ManualBumped`). Those fields never held anything on a farm.
+- **#64:** one error message is shorter: "this store does not re-file a wrong object" no longer adds ": it repairs its own".
 
 #### No change for an operator
-CI, tests, the simulator and internal moves: #48 (pin-move tests on their own API server), #51 (CI images pinned by digest), #60 (the simulator's Manual baseline state leaves the stored state document and the exported telemetry bundle; the policy stays), #61, #62, #63 (the e2e agent-interface phase prints its answer table on a mismatch), #64 (duplicate helpers removed, three PROGRESS rows corrected), #73 (the e2e fixture decides which training run yields).
+CI, tests, the simulator and internal moves: #48 (pin-move tests on their own API server), #51 (CI images pinned by digest), #61, #62, #63 (the e2e agent-interface phase prints its answer table on a mismatch), #73 (the e2e fixture decides which training run yields), and #81 (comments, docs and test fixtures name roles and example addresses).
 
 Nothing in these notes depends on a question held for the maintainer.
 
