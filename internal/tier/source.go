@@ -144,7 +144,7 @@ func (s *HTTPSource) Get(ctx context.Context, project string, id c4.ID, offset i
 	case http.StatusOK:
 		return resp.Body, resp.ContentLength, 0, nil
 	case http.StatusPartialContent:
-		start, total, err := parseContentRange(resp.Header.Get("Content-Range"))
+		start, total, err := storeurl.ParseContentRange(resp.Header.Get("Content-Range"))
 		if err != nil {
 			resp.Body.Close()
 			return nil, 0, 0, err
@@ -162,14 +162,6 @@ func (s *HTTPSource) Get(ctx context.Context, project string, id c4.ID, offset i
 		return nil, 0, 0, fmt.Errorf("%w: %s", ErrDenied, string(body))
 	}
 	return nil, 0, 0, &StatusError{Source: s.SourceName, Code: resp.StatusCode, Msg: string(body)}
-}
-
-func parseContentRange(v string) (start, total int64, err error) {
-	var end int64
-	if _, err := fmt.Sscanf(v, "bytes %d-%d/%d", &start, &end, &total); err != nil {
-		return 0, 0, fmt.Errorf("bad Content-Range %q", v)
-	}
-	return start, total, nil
 }
 
 // ShardSource reads a project's store shard. It is authoritative.

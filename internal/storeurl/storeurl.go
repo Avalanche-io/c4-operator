@@ -353,7 +353,7 @@ func (s *s3Shard) Get(ctx context.Context, id c4.ID, offset int64) (io.ReadClose
 	case http.StatusOK:
 		return resp.Body, resp.ContentLength, 0, nil
 	case http.StatusPartialContent:
-		start, total, err := parseContentRange(resp.Header.Get("Content-Range"))
+		start, total, err := ParseContentRange(resp.Header.Get("Content-Range"))
 		if err != nil {
 			resp.Body.Close()
 			return nil, 0, 0, err
@@ -389,8 +389,8 @@ func s3Error(resp *http.Response, op string, id c4.ID) error {
 	return fmt.Errorf("s3 %s %s: status %d%s", op, id, resp.StatusCode, s3Message(body))
 }
 
-func parseContentRange(v string) (start, total int64, err error) {
-	// bytes START-END/TOTAL
+// ParseContentRange reads a Content-Range header, "bytes START-END/TOTAL".
+func ParseContentRange(v string) (start, total int64, err error) {
 	var end int64
 	if _, err := fmt.Sscanf(v, "bytes %d-%d/%d", &start, &end, &total); err != nil {
 		return 0, 0, fmt.Errorf("bad Content-Range %q", v)
@@ -432,7 +432,7 @@ func (s *c4dShard) Get(ctx context.Context, id c4.ID, offset int64) (io.ReadClos
 	case http.StatusOK:
 		return resp.Body, resp.ContentLength, 0, nil
 	case http.StatusPartialContent:
-		start, total, err := parseContentRange(resp.Header.Get("Content-Range"))
+		start, total, err := ParseContentRange(resp.Header.Get("Content-Range"))
 		if err != nil {
 			resp.Body.Close()
 			return nil, 0, 0, err
