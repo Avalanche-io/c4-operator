@@ -14,7 +14,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"time"
 
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -88,22 +87,14 @@ func env(key, def string) string {
 
 func runTreeID(args []string) error {
 	fs := flag.NewFlagSet("tree-id", flag.ExitOnError)
-	expect := fs.String("expect", "", "fail unless the tree has this ID")
-	hold := fs.Duration("hold", 0, "keep running this long after printing (for demos)")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
-		return errors.New("usage: c4-operator tree-id [--expect ID] [--hold DURATION] DIR")
+		return errors.New("usage: c4-operator tree-id DIR")
 	}
 	id, err := view.ScanID(fs.Arg(0))
 	if err != nil {
 		return err
 	}
 	fmt.Println(id)
-	if *expect != "" && id.String() != *expect {
-		return fmt.Errorf("tree is %s, expected %s", id, *expect)
-	}
-	if *hold > 0 {
-		time.Sleep(*hold)
-	}
 	return nil
 }
