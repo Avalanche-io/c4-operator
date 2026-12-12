@@ -10,6 +10,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -58,5 +59,50 @@ func TestAStoredTypedEscalationIsToldOncePerGeneration(t *testing.T) {
 	q.noteProjects(ctx, []c4v1.Project{typed, plain}, now.Add(2*time.Minute))
 	if n := len(events()); n != 2 {
 		t.Fatalf("after a new generation: %d events, want 2", n)
+	}
+}
+
+// A burst Pool whose provider this manager runs no actuator for is told so
+// on the Pool, once per generation: its capacity requests are never
+// provisioned, and a stored karpenter Pool (written before the API
+// refused the value) passes every write that leaves its provider alone. A
+// Pool whose provider runs, or with no burst, is told nothing; a queue
+// that doesn't know its actuators says nothing.
+func TestABurstPoolWithNoActuatorIsTold(t *testing.T) {
+	ctx := context.Background()
+	scheme := runtime.NewScheme()
+	clientgoscheme.AddToScheme(scheme)
+	c4v1.AddToScheme(scheme)
+	kc := fake.NewClientBuilder().WithScheme(scheme).Build()
+	q := &Queue{Client: kc, Log: zap.New(zap.WriteTo(&bytes.Buffer{})), Actuators: map[string]bool{"provisioning-request": true}}
+	now := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	burst := func(name, provider string) c4v1.Pool {
+		return c4v1.Pool{ObjectMeta: metav1.ObjectMeta{Name: name, UID: types.UID(name), Generation: 1},
+			Spec: c4v1.PoolSpec{Burst: &c4v1.PoolBurst{Provider: provider}}}
+	}
+	pools := []c4v1.Pool{burst("kp", "karpenter"), burst("ks", "kind-sim"), burst("pr", "provisioning-request"),
+		{ObjectMeta: metav1.ObjectMeta{Name: "plain", Generation: 1}}}
+	q.notePools(ctx, pools, now)
+	q.notePools(ctx, pools, now.Add(time.Minute))
+	var l corev1.EventList
+	if err := kc.List(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	told := map[string]string{}
+	for _, e := range l.Items {
+		if e.InvolvedObject.Kind != "Pool" || e.Reason != "NoActuator" || e.Type != corev1.EventTypeWarning {
+			t.Fatalf("an event: %+v", e)
+		}
+		told[e.InvolvedObject.Name] = e.Message
+	}
+	if len(l.Items) != 2 || !strings.Contains(told["kp"], `"karpenter"`) || !strings.Contains(told["kp"], "it runs: provisioning-request") || told["ks"] == "" {
+		t.Fatalf("told %d: %v, want kp and ks once each", len(l.Items), told)
+	}
+	quiet := &Queue{Client: fake.NewClientBuilder().WithScheme(scheme).Build(), Log: q.Log}
+	quiet.notePools(ctx, pools, now)
+	var none corev1.EventList
+	quiet.Client.List(ctx, &none)
+	if len(none.Items) != 0 {
+		t.Fatalf("a queue that doesn't know its actuators said %d things", len(none.Items))
 	}
 }

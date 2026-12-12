@@ -3,6 +3,8 @@ package queue
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -58,5 +60,33 @@ func (q *Queue) noteProjects(ctx context.Context, projects []c4v1.Project, now t
 		q.sayOnce(ctx, "Project", p, "TypedEscalation", fmt.Sprintf("spec.work.escalation is refused on write and is removed on or after %s; "+
 			"until then its values are read where spec.work.policy.values does not set the key. Move them to spec.work.policy.values: "+
 			"escalation.pressAfter, escalation.pressMargin, escalation.recheck.max, escalation.recheck.minInterval", escalationGoes), now)
+	}
+}
+
+// notePools says on each burst Pool whose provider this manager runs no
+// actuator for that its capacity requests are never provisioned: nothing
+// else would, since a stored value the API now refuses (karpenter) passes
+// every write that leaves it alone.
+func (q *Queue) notePools(ctx context.Context, pools []c4v1.Pool, now time.Time) {
+	if q.Actuators == nil {
+		return
+	}
+	var runs []string
+	for p := range q.Actuators {
+		runs = append(runs, p)
+	}
+	sort.Strings(runs)
+	for i := range pools {
+		p := &pools[i]
+		b := p.Spec.Burst
+		if b == nil || q.Actuators[b.Provider] {
+			continue
+		}
+		have := "none"
+		if len(runs) > 0 {
+			have = strings.Join(runs, ", ")
+		}
+		q.sayOnce(ctx, "Pool", p, "NoActuator", fmt.Sprintf("burst provider %q has no actuator in this manager (it runs: %s), "+
+			"so this pool's capacity requests are never provisioned; name a provider it runs, or remove spec.burst", b.Provider, have), now)
 	}
 }

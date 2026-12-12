@@ -283,7 +283,7 @@ func runManager(args []string) error {
 		// elapsed time alone).
 		Progress: &queue.ProgressCache{}, Safepoints: &queue.SafepointCache{}, PriorityClass: *unitPriority,
 		HolderTransfer: *holderTransfer == "allow", EgressProxy: *egressProxy, HUDService: *hudService, SignerService: *signerService,
-		LeadIdleClose: *leadIdle}
+		LeadIdleClose: *leadIdle, Actuators: actuators(*provider)}
 	if book != nil {
 		q.FarmBook = book.sealer
 	}
@@ -727,4 +727,15 @@ func loadPolicy(path string) error {
 		return fmt.Errorf("--policy-file %s: %w", path, err)
 	}
 	return nil
+}
+
+// actuators is the set of burst providers --capacity-provider runs.
+func actuators(flag string) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range strings.Split(flag, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out[p] = true
+		}
+	}
+	return out
 }

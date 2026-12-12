@@ -95,6 +95,11 @@ type Queue struct {
 	ctlChecked map[string]checkedRecord
 	// PolicyName names the policy in decision records.
 	PolicyName string
+	// Actuators are the burst providers this manager runs an actuator for
+	// (--capacity-provider). A burst Pool naming another is never
+	// provisioned, and the queue says so on the Pool (notePools). Nil
+	// says nothing is known (a queue built without the manager).
+	Actuators map[string]bool
 	// Recorder, when set, is told each tick's decision: the snapshot, the
 	// policy's state before it, the configuration and what it decided
 	// (the farm's telemetry ring, DESIGN.md section 6.9).
@@ -731,6 +736,7 @@ func (q *Queue) Tick(ctx context.Context) error {
 		q.nodeNames[n.Name] = true
 	}
 	poolInfo := q.pools(ctx, pools.Items, nodes.Items, pods.Items, crs.Items)
+	q.notePools(ctx, pools.Items, now)
 	sites, owners, hosts := map[string]string{}, map[string][]string{}, map[string]bool{}
 	for name, p := range poolInfo {
 		sites[name] = p.site
