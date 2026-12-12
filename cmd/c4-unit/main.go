@@ -97,6 +97,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 	"github.com/Avalanche-io/c4-operator/internal/needs"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
@@ -899,8 +900,16 @@ func addUsage(path, model string, input, output, cacheRead, cacheWrite int64, co
 		Models     []use  `json:"models"`
 		CostSource string `json:"costSource,omitempty"`
 	}
+	// Only a file that isn't there holds no usage. One that is there and
+	// won't read is never written over: its totals are the unit's spend so
+	// far, and replacing them would lose it without a word.
 	if b, err := os.ReadFile(path); err == nil {
-		json.Unmarshal(b, &u)
+		err = json.Unmarshal(b, &u)
+		if err != nil {
+			return usageUnreadable(path, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return usageUnreadable(path, err)
 	}
 	i := -1
 	for k := range u.Models {
@@ -928,5 +937,10 @@ func addUsage(path, model string, input, output, cacheRead, cacheWrite int64, co
 		u.CostSource = source
 	}
 	b, _ := json.Marshal(u)
-	return writeAtomic(path, append(b, '\n'))
+	return durable.WriteFile(path, append(b, '\n'), nil)
+}
+
+// usageUnreadable is addUsage's refusal of a usage file it can't read.
+func usageUnreadable(path string, err error) error {
+	return fmt.Errorf("the unit's usage file (%s) could not be read (%v); nothing was changed", path, err)
 }
