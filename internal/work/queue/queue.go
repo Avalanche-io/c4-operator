@@ -1143,20 +1143,16 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 			// safe point it is told to stop (safepoint_decide.go).
 			v.pods[idx] = p
 			v.running[idx] = runInfo{pool: p.Labels[c4v1.LabelPool], slots: slots, started: startOf(p), node: p.Spec.NodeName}
+		case p.Status.Phase == corev1.PodFailed && !m.foldedPod[p.UID] && q.awaitingReport(ctx, v, idx, p, capture, ran(p)):
+			// It ran, so its node captures what it wrote and reports it,
+			// with its usage: however it ended, it is recorded after that,
+			// as a succeeded unit is.
 		case p.Status.Phase == corev1.PodSucceeded:
 			if capture && p.Annotations[c4v1.AnnotationOutputTree] == "" {
 				// A unit that must be captured is done only on its node's
 				// capture report (the output tree): succeeded means "the
-				// output is added and recorded". It waits for the report
-				// for as long as its node is there; a failed capture shows
-				// as an error in its egress note.
-				if n := p.Spec.NodeName; n == "" || q.nodeNames[n] {
-					v.finishing[idx] = true
-					if e := EgressOf(p); e != nil && e.Error != "" {
-						v.captureErr[idx] = e.Error
-					} else if msg := q.strandedMsg(ctx, p.UID); msg != "" {
-						v.captureErr[idx] = msg
-					}
+				// output is added and recorded".
+				if q.awaitingReport(ctx, v, idx, p, capture, true) {
 					continue
 				}
 				// Its node is gone with the output: the farm lost the work,
@@ -1289,7 +1285,10 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		case p.Status.Phase == corev1.PodFailed && interruptedBy(p) != "":
 			// The farm stopped it: no retry spent, no mark on the node.
 			// What it ran still cost.
-			q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6)
+			if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6) {
+				v.finishing[idx] = true
+				continue // its usage document can't be read yet: tried again next tick
+			}
 			if !m.failed[idx] && !m.succeeded[idx] && !m.foldedPod[p.UID] {
 				m.interrupted(idx, p, interruptedBy(p), now)
 				m.foldedPod[p.UID] = true
@@ -1298,7 +1297,10 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		case p.Status.Phase == corev1.PodFailed && isUsageLimit(v, idx, p):
 			// It hit a model's usage limit: the model's capacity, not the
 			// unit's failure (usagelimit.go).
-			q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6)
+			if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6) {
+				v.finishing[idx] = true
+				continue // its usage document can't be read yet: tried again next tick
+			}
 			if !m.failed[idx] && !m.succeeded[idx] && !m.foldedPod[p.UID] {
 				q.noteUsageLimit(ctx, v, idx, p, d, now)
 				m.foldedPod[p.UID] = true
@@ -1307,13 +1309,19 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		case p.Status.Phase == corev1.PodFailed && isNeeds(p) && q.needsHolds(ctx, v, p, now):
 			// It stopped for information its brief lacked: no retry, no
 			// mark on the node (needs.go).
-			q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6)
+			if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6) {
+				v.finishing[idx] = true
+				continue // its usage document can't be read yet: tried again next tick
+			}
 			if !m.failed[idx] && !m.succeeded[idx] && attemptOf(p) >= m.attempts[idx] {
 				q.noteNeeds(ctx, v, idx, p, d, now)
 			}
 			v.done = append(v.done, p)
 		case p.Status.Phase == corev1.PodFailed:
-			q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6)
+			if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6) {
+				v.finishing[idx] = true
+				continue // its usage document can't be read yet: tried again next tick
+			}
 			// Counted once, though the pod may be seen again before it is
 			// cleaned up.
 			if !m.failed[idx] && !m.succeeded[idx] && attemptOf(p) >= m.attempts[idx] && !m.foldedPod[p.UID] {
@@ -2421,6 +2429,47 @@ func parseUnitID(id string) (string, int, bool) {
 	}
 	i, err := strconv.Atoi(n)
 	return key, i, err == nil
+}
+
+// awaitingReport says whether pod p is still owed its node's capture
+// report, and if so marks its unit finishing. A pod owes one when its job
+// must be captured and it ran (a container of it started, so its volume
+// was published, and a published volume is unpublished, captured and
+// reported), until the report comes, for as long as its node is there.
+// A failed capture shows as an error in its egress note. Whatever ended
+// the pod, it is recorded after the report: a stopped model unit's tokens
+// come with it.
+func (q *Queue) awaitingReport(ctx context.Context, v *view, idx int, p *corev1.Pod, capture, ran bool) bool {
+	if !capture || !ran || p.Annotations[c4v1.AnnotationOutputTree] != "" {
+		return false
+	}
+	if n := p.Spec.NodeName; n != "" && !q.nodeNames[n] {
+		return false // its node is gone with the output
+	}
+	v.finishing[idx] = true
+	if e := EgressOf(p); e != nil && e.Error != "" {
+		v.captureErr[idx] = e.Error
+	} else if msg := q.strandedMsg(ctx, p.UID); msg != "" {
+		v.captureErr[idx] = msg
+	}
+	return true
+}
+
+// ran reports whether a container of pod p ever started. The kubelet
+// mounts a pod's volumes before it starts any container, so a pod that
+// ran had its volumes published. One the kubelet refused at admission, or
+// deleted before it started anything, wrote nothing and spent nothing.
+func ran(p *corev1.Pod) bool {
+	for _, cs := range [][]corev1.ContainerStatus{p.Status.InitContainerStatuses, p.Status.ContainerStatuses} {
+		for _, c := range cs {
+			for _, st := range []corev1.ContainerState{c.State, c.LastTerminationState} {
+				if st.Running != nil || st.Terminated != nil && !st.Terminated.StartedAt.IsZero() {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func needsCapture(j *c4v1.WorkJob) bool {

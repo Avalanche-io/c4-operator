@@ -92,6 +92,9 @@ func TestAFailedPodThatNeverRanIsRecordedAtOnce(t *testing.T) {
 	if err := k8s.Status().Update(ctx, p); err != nil {
 		t.Fatal(err)
 	}
+	if ran(p) {
+		t.Fatal("a pod with no container status ran")
+	}
 	tick(t, q)
 	tick(t, q)
 	var held corev1.Pod
