@@ -171,7 +171,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
   - The objects: a Node disabled or enrolled, a Party's changes, a deployment binding, a capacity request.
   - The API server refused the Event, which the HUD had put in its own namespace, so the book's view of a Node or a capacity request never showed the control.
   - The signed farm book was unaffected.
-  - These Events now go in `default`.
+  - These Events now go in `default`. Party and deployment-binding control Events are made now, but nothing in the HUD reads them yet.
 
 #### Small changes an operator may notice
 - **#60:** the simulator's Manual baseline state leaves the stored state document and the exported telemetry bundle (`ManualCheck`, `ManualBumped`). Those fields never held anything on a farm.
