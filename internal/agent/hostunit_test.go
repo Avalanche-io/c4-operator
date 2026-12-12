@@ -14,12 +14,16 @@ import (
 
 	"github.com/Avalanche-io/c4"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/node"
@@ -594,5 +598,49 @@ func TestTheHostRunnerReadsNotesBeforeActs(t *testing.T) {
 	}
 	if !strings.Contains(asks, "one?") || !strings.Contains(acts, "ask-2") {
 		t.Fatalf("the relay: acts %q, asks %q", acts, asks)
+	}
+}
+
+// The host runner's annotations name the pod they mean: a pod that took
+// the name since (another UID) is never written to, and the runner is told
+// its pod is gone, as it always was for a pod deleted outright. The fake
+// client checks a patch's metadata.uid the way the API server does
+// (measured in internal/work/queue, TestAnnotatePodNamesThePodItMeans).
+// Before, the runner patched by name alone and wrote to the newcomer.
+func TestTheHostRunnerWritesOnlyToItsOwnPod(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	p := hostPod()
+	p.UID = "old"
+	r, _ := hostRunner(t, e, p)
+	newcomer := hostPod()
+	newcomer.UID = "new"
+	s := runtime.NewScheme()
+	clientgoscheme.AddToScheme(s)
+	c := fake.NewClientBuilder().WithScheme(s).WithObjects(newcomer).WithInterceptorFuncs(interceptor.Funcs{
+		Patch: func(ctx context.Context, cl client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+			var body struct {
+				Metadata struct {
+					UID string `json:"uid"`
+				} `json:"metadata"`
+			}
+			if b, err := patch.Data(obj); err == nil && json.Unmarshal(b, &body) == nil && body.Metadata.UID != "" {
+				var cur corev1.Pod
+				if err := cl.Get(ctx, client.ObjectKeyFromObject(obj), &cur); err == nil && string(cur.UID) != body.Metadata.UID {
+					return apierrors.NewInvalid(schema.GroupKind{Kind: "Pod"}, obj.GetName(),
+						field.ErrorList{field.Invalid(field.NewPath("metadata", "uid"), body.Metadata.UID, "field is immutable")})
+				}
+			}
+			return cl.Patch(ctx, obj, patch, opts...)
+		}}).Build()
+	r.Client = c
+	err := r.annotate(ctx, p, map[string]string{c4v1.AnnotationOutputTree: "c4output"})
+	var got corev1.Pod
+	c.Get(ctx, client.ObjectKeyFromObject(newcomer), &got)
+	if got.Annotations[c4v1.AnnotationOutputTree] != "" {
+		t.Fatalf("the pod that took the name was written to: %v", got.Annotations)
+	}
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("the runner was not told its pod is gone: %v", err)
 	}
 }
