@@ -464,6 +464,47 @@ func TestSpendByKind(t *testing.T) {
 		}
 	}
 	check("after the run")
+	if sp := get(t, ns, "kinds").Status.Spend; sp.Incomplete != "" {
+		t.Fatalf("a job whose usage was all read says it is incomplete: %s", sp.Incomplete)
+	}
+	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
+	tick(t, q)
+	check("after a restart")
+}
+
+// A model unit whose c4-unit could not read its usage file says so in
+// .c4/usage-incomplete, stored at capture: its tokens, and the job's, are
+// at least what is counted, and the job's spend says so, naming the unit
+// and the note, through a restart. Before, the tokens counted were taken
+// for all of them.
+func TestSpendSaysWhenUsageIsIncomplete(t *testing.T) {
+	ns, q, now, st := graphFarm(t)
+	ctx := context.Background()
+	if err := k8s.Create(ctx, job(ns, "short", "graph", "cpu-"+ns, nil, now.Add(8*time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, q)
+	doc := putDoc(t, st, `{"version": 1, "units": [{"name": "impl", "reasoning": {"does": "model"}}]}`)
+	finish(t, podOfUnit(t, ns, "short", 0), corev1.PodSucceeded, *now, 30*time.Minute, map[string]string{c4v1.AnnotationOutputExpand: doc})
+	tick(t, q)
+	usage := putDoc(t, st, `{"models": [{"model": "claude-opus-5-5", "inputTokens": 1000, "outputTokens": 100, "costUSD": 0.10}]}`)
+	note := putDoc(t, st, "since 2026-12-12T05:00:00Z: the unit's usage file could not be read (unexpected end of JSON input), so the model calls from then on are not counted\n")
+	finish(t, podOfUnit(t, ns, "short", 1), corev1.PodSucceeded, *now, 30*time.Minute,
+		map[string]string{c4v1.AnnotationOutputUsage: usage, c4v1.AnnotationOutputUsageIncomplete: note})
+	tick(t, q)
+	check := func(when string) {
+		t.Helper()
+		got := get(t, ns, "short")
+		sp := got.Status.Spend
+		if sp == nil || !strings.Contains(sp.Incomplete, "at least") || !strings.Contains(sp.Incomplete, "1 model unit") ||
+			!strings.Contains(sp.Incomplete, "unexpected end of JSON input") || sp.TokenCost != "0.1000" {
+			t.Fatalf("%s: spend %+v", when, sp)
+		}
+		if u := got.Status.ModelUsage["1"]; !strings.HasPrefix(u.UsageIncomplete, "since 2026-12-12T05:00:00Z") {
+			t.Fatalf("%s: the unit's usage %+v", when, u)
+		}
+	}
+	check("after the run")
 	q = &Queue{Client: q.Client, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
 	tick(t, q)
 	check("after a restart")

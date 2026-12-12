@@ -278,7 +278,8 @@ func (s *Server) jobSummary(m *model, r *jobRec) api.Job {
 			InputTokens: sp.InputTokens, OutputTokens: sp.OutputTokens, CacheReadTokens: sp.CacheReadTokens, CacheWriteTokens: sp.CacheWriteTokens,
 			WeightedTokens: sp.WeightedTokens, UnpricedWeightedTokens: sp.UnpricedWeightedTokens, EstimatedTokenCost: f(sp.EstimatedTokenCost),
 			ModelShareBasis: sp.ModelShareBasis,
-			TokenCost:       f(sp.TokenCost), ModelSlotCost: f(sp.ModelSlotCost), ProceduralSlotCost: f(sp.ProceduralSlotCost), ModelShare: f(sp.ModelShare)}
+			TokenCost:       f(sp.TokenCost), ModelSlotCost: f(sp.ModelSlotCost), ProceduralSlotCost: f(sp.ProceduralSlotCost), ModelShare: f(sp.ModelShare),
+			Incomplete: sp.Incomplete}
 		if sp.ModelWorkShare != "" {
 			ms := f(sp.ModelWorkShare)
 			aj.ModelShare = &ms

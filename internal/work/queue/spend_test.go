@@ -217,3 +217,21 @@ func TestModelUsageFoldSurvivesReload(t *testing.T) {
 		t.Fatalf("a second restart changed the spend: %+v, was %+v", sp2, sp)
 	}
 }
+
+// Folding units whose usage was incomplete keeps how many there were and
+// the latest's note, so the job still says its spend is at least what is
+// shown once they leave ModelUsage.
+func TestAFoldKeepsIncompleteUsage(t *testing.T) {
+	older := &unitSpend{}
+	older.fold(&unitSpend{usageIncomplete: "since a: unreadable"})
+	older.fold(&unitSpend{})
+	older.fold(&unitSpend{usageIncomplete: "since b: unreadable"})
+	if older.incompleteUnits != 2 || older.usageIncomplete != "since b: unreadable" {
+		t.Fatalf("the fold: %d units, %q", older.incompleteUnits, older.usageIncomplete)
+	}
+	again := &unitSpend{}
+	again.fold(older) // a fold folded again counts its units, not one
+	if again.incompleteUnits != 2 {
+		t.Fatalf("a fold folded again: %d", again.incompleteUnits)
+	}
+}

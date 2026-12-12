@@ -461,6 +461,9 @@ type Spend struct {
 	ModelSlotCost          float64 `json:"modelSlotCost"`
 	ProceduralSlotCost     float64 `json:"proceduralSlotCost"`
 	ModelShare             float64 `json:"modelShare"`
+	// Incomplete, when set, says the token spend is at least what is
+	// shown: a model unit's usage could not be read from some time on.
+	Incomplete string `json:"incomplete,omitempty"`
 }
 
 // Measure is a job's own measure of done: value of the target, from the

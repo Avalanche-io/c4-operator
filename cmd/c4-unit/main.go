@@ -941,6 +941,21 @@ func addUsage(path, model string, input, output, cacheRead, cacheWrite int64, co
 }
 
 // usageUnreadable is addUsage's refusal of a usage file it can't read.
+// The calls it was asked to add from then on are not in the file, so it
+// says so beside it, in .c4/usage-incomplete (since when, and why), which
+// the farm reads at capture: the unit's token spend is then at least what
+// the file holds, never taken for all of it. The first refusal's time is
+// kept.
 func usageUnreadable(path string, err error) error {
-	return fmt.Errorf("the unit's usage file (%s) could not be read (%v); nothing was changed", path, err)
+	refused := fmt.Errorf("the unit's usage file (%s) could not be read (%v); nothing was changed", path, err)
+	marker := filepath.Join(filepath.Dir(path), "usage-incomplete")
+	if _, serr := os.Stat(marker); !errors.Is(serr, os.ErrNotExist) {
+		return refused
+	}
+	note := fmt.Sprintf("since %s: the unit's usage file could not be read (%v), so the model calls from then on are not counted\n",
+		time.Now().UTC().Format(time.RFC3339), err)
+	if werr := durable.WriteFile(marker, []byte(note), 0o644, nil); werr != nil { // beside usage.json, its mode
+		return fmt.Errorf("%w; and saying so in %s failed: %v", refused, marker, werr)
+	}
+	return refused
 }

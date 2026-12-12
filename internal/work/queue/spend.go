@@ -7,6 +7,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -77,6 +78,11 @@ type unitSpend struct {
 	costSource string
 	reasoning  *c4v1.WorkReasoning // the latest attempt's, as observed
 	usageErr   string              // why an attempt's usage document was refused
+	// usageIncomplete is the unit's .c4/usage-incomplete: c4-unit could
+	// not read its usage file from then on, so its tokens are at least
+	// these. incompleteUnits counts such units folded into it (m.older).
+	usageIncomplete string
+	incompleteUnits int
 }
 
 func (s *unitSpend) add(u modelUse) {
@@ -109,6 +115,9 @@ func (s *unitSpend) add(u modelUse) {
 	}
 }
 
+// maxIncompleteNote bounds a unit's usage-incomplete note as status keeps it.
+const maxIncompleteNote = 500
+
 // noteSpend adds pod p's attempt, which ran for hours, to unit idx's
 // spend, once per pod. It reports false when the pod's usage could not be
 // read yet.
@@ -129,6 +138,17 @@ func (q *Queue) noteSpend(ctx context.Context, v *view, idx int, p *corev1.Pod, 
 			// Its tokens are not counted: status says so, not just a log.
 			q.Log.Error(err, "usage document refused", "job", v.key, "pod", p.Name)
 			doc, usageErr = usageDoc{}, err.Error()
+		}
+	}
+	incomplete := ""
+	if id := p.Annotations[c4v1.AnnotationOutputUsageIncomplete]; id != "" {
+		b, err := q.expansionDoc(ctx, v.project, m, id)
+		if err != nil {
+			q.Log.Error(err, "usage-incomplete note", "job", v.key, "pod", p.Name)
+			return false
+		}
+		if incomplete = strings.TrimSpace(string(b)); len(incomplete) > maxIncompleteNote {
+			incomplete = incomplete[:maxIncompleteNote] + "..."
 		}
 	}
 	if m.spend == nil {
@@ -168,6 +188,9 @@ func (q *Queue) noteSpend(ctx context.Context, v *view, idx int, p *corev1.Pod, 
 	if usageErr != "" {
 		s.usageErr = usageErr
 	}
+	if incomplete != "" && s.usageIncomplete == "" {
+		s.usageIncomplete = incomplete // the first attempt's: since when it is incomplete
+	}
 	if m.spentPod == nil {
 		m.spentPod = map[types.UID]bool{}
 	}
@@ -204,7 +227,8 @@ type unitUse struct {
 }
 
 func (s *unitSpend) use() unitUse {
-	x := unitUse{u: c4v1.WorkUnitUsage{SlotCost: money(s.slotCost), SlotHours: hours(s.slotHours), CostSource: s.costSource, Reasoning: s.reasoning, UsageError: s.usageErr}}
+	x := unitUse{u: c4v1.WorkUnitUsage{SlotCost: money(s.slotCost), SlotHours: hours(s.slotHours), CostSource: s.costSource, Reasoning: s.reasoning, UsageError: s.usageErr,
+		UsageIncomplete: s.usageIncomplete}}
 	u := &x.u
 	var names []string
 	for name := range s.models {
@@ -268,6 +292,13 @@ func (s *unitSpend) fold(o *unitSpend) {
 	}
 	if o.usageErr != "" {
 		s.usageErr = o.usageErr
+	}
+	s.incompleteUnits += o.incompleteUnits
+	if o.usageIncomplete != "" {
+		if o.incompleteUnits == 0 {
+			s.incompleteUnits++ // a unit, not a fold of them
+		}
+		s.usageIncomplete = o.usageIncomplete
 	}
 }
 
@@ -376,7 +407,7 @@ func spendStatus(v *view) (*c4v1.WorkSpend, map[string]c4v1.WorkUnitUsage, *c4v1
 		x := m.older.use()
 		add(m.older, x)
 		x.u.CostSource, x.u.Reasoning = "", nil
-		older = &c4v1.WorkUsageFold{Below: int32(m.olderBelow), Units: int32(folded), WorkUnitUsage: x.u}
+		older = &c4v1.WorkUsageFold{Below: int32(m.olderBelow), Units: int32(folded), IncompleteUnits: int32(m.older.incompleteUnits), WorkUnitUsage: x.u}
 	}
 	// The model share counts reported costs, and for tokens no price came
 	// with, their estimate at the model's published rates; a model it
@@ -405,7 +436,38 @@ func spendStatus(v *view) (*c4v1.WorkSpend, map[string]c4v1.WorkUnitUsage, *c4v1
 	if len(usage) == 0 {
 		usage = nil
 	}
+	out.Incomplete = incompleteSpend(v, usage, older)
 	return out, usage, older
+}
+
+// incompleteSpend says, when any model unit's usage was incomplete, that
+// the token spend is at least what is shown: how many, and the first by
+// index with its note. "" when none was.
+func incompleteSpend(v *view, usage map[string]c4v1.WorkUnitUsage, older *c4v1.WorkUsageFold) string {
+	n, first, note := 0, -1, ""
+	for k, u := range usage {
+		if u.UsageIncomplete == "" {
+			continue
+		}
+		n++
+		if i, err := strconv.Atoi(k); err == nil && (first < 0 || i < first) {
+			first, note = i, u.UsageIncomplete
+		}
+	}
+	if older != nil && older.IncompleteUnits > 0 {
+		n += int(older.IncompleteUnits)
+		if first < 0 {
+			note = older.UsageIncomplete
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	who := "a folded unit"
+	if first >= 0 {
+		who = "unit " + unitLabel(v, first)
+	}
+	return fmt.Sprintf("the token spend is at least what is shown: the usage of %d model unit(s) could not be read from some time on (first, %s: %s)", n, who, note)
 }
 
 func money(x float64) string { return fmt.Sprintf("%.4f", x) }
@@ -441,7 +503,8 @@ func (m *jobMem) loadSpend(st *c4v1.WorkJobStatus) {
 		m.procBase, m.procHours = f(s.ProceduralSlotCost), f(s.ProceduralSlotHours)
 	}
 	spendOf := func(u c4v1.WorkUnitUsage) *unitSpend {
-		s := &unitSpend{slotCost: f(u.SlotCost), slotHours: f(u.SlotHours), costSource: u.CostSource, reasoning: u.Reasoning, usageErr: u.UsageError, models: map[string]*tokenUse{}}
+		s := &unitSpend{slotCost: f(u.SlotCost), slotHours: f(u.SlotHours), costSource: u.CostSource, reasoning: u.Reasoning, usageErr: u.UsageError,
+			usageIncomplete: u.UsageIncomplete, models: map[string]*tokenUse{}}
 		for _, mt := range u.Models {
 			s.models[mt.Model] = &tokenUse{Counts: tokens.Counts{Input: mt.InputTokens, Output: mt.OutputTokens, CacheRead: mt.CacheReadTokens,
 				CacheWrite: mt.CacheWriteTokens}, unpriced: mt.UnpricedTokens, unpricedW: float64(mt.UnpricedWeightedTokens),
@@ -461,6 +524,7 @@ func (m *jobMem) loadSpend(st *c4v1.WorkJobStatus) {
 	}
 	if o := st.ModelUsageOlder; o != nil {
 		m.older, m.olderBelow = spendOf(o.WorkUnitUsage), int(o.Below)
+		m.older.incompleteUnits = int(o.IncompleteUnits)
 	}
 }
 

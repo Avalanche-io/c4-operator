@@ -81,6 +81,11 @@ const (
 	// its model usage (.c4/usage.json: tokens and their cost), stored at
 	// capture.
 	AnnotationOutputUsage = "c4.avalanche.io/output-usage"
+	// AnnotationOutputUsageIncomplete on a finished model unit's pod is the
+	// C4 ID of its .c4/usage-incomplete, stored at capture: c4-unit could
+	// not read the unit's usage file, so the calls it was asked to add from
+	// then on are not in it. Plain text: since when, and why.
+	AnnotationOutputUsageIncomplete = "c4.avalanche.io/output-usage-incomplete"
 	// FinalizerUnit is on every unit pod, so a pod deleted while it runs
 	// (a drain, an eviction, a preemption) stays readable until the queue
 	// has recorded how it ended.
@@ -1134,6 +1139,11 @@ type WorkAppendRequest struct {
 // model tokens at the prices its model units reported. Dollar amounts are
 // decimal strings.
 type WorkSpend struct {
+	// Incomplete, when set, says the token spend is at least what is shown:
+	// a model unit's usage could not be read from some time on (its
+	// UsageIncomplete), naming the first such unit and how many.
+	// +optional
+	Incomplete string `json:"incomplete,omitempty"`
 	// ModelUnits and ProceduralUnits count the units of each kind that
 	// have run.
 	// +optional
@@ -1217,6 +1227,10 @@ type WorkUsageFold struct {
 	Below int32 `json:"below"`
 	// +optional
 	Units int32 `json:"units,omitempty"`
+	// IncompleteUnits counts the folded units whose usage was incomplete
+	// (UsageIncomplete), which is the latest such unit's.
+	// +optional
+	IncompleteUnits int32 `json:"incompleteUnits,omitempty"`
 	// The sums, as a unit's. Reasoning and CostSource are a unit's own
 	// and are not kept; UsageError is the latest folded unit's.
 	WorkUnitUsage `json:",inline"`
@@ -1266,6 +1280,11 @@ type WorkUnitUsage struct {
 	// unknown field, say): its tokens are not counted.
 	// +optional
 	UsageError string `json:"usageError,omitempty"`
+	// UsageIncomplete says, from the unit's .c4/usage-incomplete, that
+	// c4-unit could not read its usage file from some time on, so the
+	// calls after that are not counted: its tokens are at least these.
+	// +optional
+	UsageIncomplete string `json:"usageIncomplete,omitempty"`
 }
 
 // WorkReasoning is what an attempt reasoned with: the model (and every

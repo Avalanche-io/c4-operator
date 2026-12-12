@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -227,6 +228,9 @@ func TestUsageAdds(t *testing.T) {
 	if c, _ := run([]string{"usage", "--input", "5"}, nil, e); c != 2 {
 		t.Fatal("usage without a model accepted")
 	}
+	if _, err := os.Stat(filepath.Join(out, ".c4", "usage-incomplete")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("usage-incomplete with nothing refused: %v", err)
+	}
 }
 
 // A unit asks for a wait at a safe point: the wait goes into
@@ -428,6 +432,21 @@ func TestUsageRefusesAFileItCannotRead(t *testing.T) {
 				if now, _ := os.ReadFile(p); !bytes.Equal(now, g) {
 					t.Fatalf("the unreadable file was changed: %q", now)
 				}
+			}
+			// It says so beside the file, for the farm, and keeps the first
+			// refusal's time.
+			marker := filepath.Join(out, ".c4", "usage-incomplete")
+			first, err := os.ReadFile(marker)
+			if err != nil || !strings.HasPrefix(string(first), "since ") || !strings.Contains(string(first), "could not be read") {
+				t.Fatalf("usage-incomplete: %q, %v", first, err)
+			}
+			if name == "unreadable" {
+				os.Chmod(p, 0o000)
+			}
+			run([]string{"usage", "--model", "opus", "--input", "5"}, nil, vars(map[string]string{"C4_OUTPUT": out}))
+			os.Chmod(p, 0o644)
+			if again, _ := os.ReadFile(marker); !bytes.Equal(again, first) {
+				t.Fatalf("a second refusal changed usage-incomplete: %q, was %q", again, first)
 			}
 		})
 	}

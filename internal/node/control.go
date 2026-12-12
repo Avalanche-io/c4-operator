@@ -27,6 +27,7 @@ var controlDocs = []struct {
 	{"verdict.json", c4v1.AnnotationOutputVerdict, nil},
 	{"measure.json", c4v1.AnnotationOutputMeasure, nil},
 	{"usage.json", c4v1.AnnotationOutputUsage, nil},
+	{"usage-incomplete", c4v1.AnnotationOutputUsageIncomplete, nil},
 	{"done", c4v1.AnnotationOutputSummary, Summary},
 }
 
