@@ -1,6 +1,8 @@
 package view
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,5 +31,43 @@ func TestHashFileReturnsAFailedRead(t *testing.T) {
 	got, size, err := HashFile(p)
 	if err != nil || size != 5 || got != c4.Identify(strings.NewReader("bytes")) {
 		t.Fatalf("an ordinary file: %s %d %v", got, size, err)
+	}
+}
+
+type failingReader struct{ r io.Reader }
+
+func (f *failingReader) Read(p []byte) (int, error) {
+	n, err := f.r.Read(p)
+	if err == io.EOF {
+		return n, errors.New("input/output error")
+	}
+	return n, err
+}
+
+// A read that fails part way, after some bytes, is an error too, never
+// the C4 ID of the bytes before it or the zero ID.
+func TestAReadFailingPartWayHasNoID(t *testing.T) {
+	id, err := identify(&failingReader{r: strings.NewReader("first half")})
+	if err == nil || !id.IsNil() {
+		t.Fatalf("a read failing after 10 bytes: %s, %v", id, err)
+	}
+	if id, err := identify(strings.NewReader("all of it")); err != nil || id != c4.Identify(strings.NewReader("all of it")) {
+		t.Fatalf("a whole read: %s, %v", id, err)
+	}
+}
+
+// ScanDir of a tree holding a file that can't be read fails, naming it,
+// rather than giving a view with a hole or a zero ID in it.
+func TestScanDirRefusesWhatCannotBeRead(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads a file whatever its mode")
+	}
+	root := t.TempDir()
+	p := filepath.Join(root, "frame.exr")
+	if err := os.WriteFile(p, []byte("bytes"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := ScanDir(root); err == nil || !strings.Contains(err.Error(), "frame.exr") {
+		t.Fatalf("a tree with an unreadable file: %v, %v", v, err)
 	}
 }

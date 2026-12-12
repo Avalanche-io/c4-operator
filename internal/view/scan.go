@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,7 +23,37 @@ func HashFile(p string) (c4.ID, int64, error) {
 	if err != nil {
 		return c4.ID{}, 0, err
 	}
-	return c4.Identify(f), st.Size(), nil
+	id, err := identify(f)
+	if err != nil {
+		return c4.ID{}, 0, err // the os error names the file
+	}
+	return id, st.Size(), nil
+}
+
+// identify is c4.Identify with the read's error: c4.Identify gives the
+// zero ID on a failed read, with no error of its own, and bytes that
+// could not all be read have no C4 ID.
+func identify(r io.Reader) (c4.ID, error) {
+	e := &readErr{r: r}
+	id := c4.Identify(e)
+	if e.err != nil {
+		return c4.ID{}, e.err
+	}
+	return id, nil
+}
+
+// readErr is a reader that keeps the first error other than io.EOF.
+type readErr struct {
+	r   io.Reader
+	err error
+}
+
+func (e *readErr) Read(p []byte) (int, error) {
+	n, err := e.r.Read(p)
+	if err != nil && err != io.EOF && e.err == nil {
+		e.err = err
+	}
+	return n, err
 }
 
 // ScanDir reads a directory into a View under the view projection,

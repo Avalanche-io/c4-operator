@@ -3,7 +3,9 @@ package agent
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,8 +105,11 @@ func sealGit(ctx context.Context, dir string, w *Workspace) error {
 	var list strings.Builder
 	for _, p := range paths {
 		id, _, err := view.HashFile(filepath.Join(root, p))
-		if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
 			continue // removed since it was listed
+		}
+		if err != nil {
+			return err // a file that can't be read has no C4 ID to list
 		}
 		fmt.Fprintf(&list, "%s %s\n", id, p)
 	}

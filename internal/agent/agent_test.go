@@ -552,3 +552,30 @@ func TestCLIStartEndsFlags(t *testing.T) {
 		t.Fatalf("args %q", got)
 	}
 }
+
+// An untracked file that can't be read leaves the checkpoint without a
+// Dirty ID, with the reason in Err: a Dirty ID that silently leaves a file
+// out names a state the workspace was never in. A file removed between the
+// listing and the hash is still left out (it is gone, not unreadable).
+func TestSealWorkspaceRefusesAnUnreadableFile(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	if os.Getuid() == 0 {
+		t.Skip("root reads a file whatever its mode")
+	}
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"commit", "-q", "--allow-empty", "-m", "a"}} {
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=t@example.com", "-c", "user.name=t"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "secret.txt"), []byte("s\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	w := SealWorkspace(context.Background(), dir, "")
+	if w.Dirty != "" || !strings.Contains(w.Err, "secret.txt") {
+		t.Fatalf("an unreadable untracked file: %+v", w)
+	}
+}

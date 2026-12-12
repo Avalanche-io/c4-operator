@@ -438,8 +438,8 @@ func TestCaptureNeverLeavesTheUpperThroughAFolder(t *testing.T) {
 }
 
 // With Consume the files are hashed where they are. A name that can't be
-// read by then (here it has become a folder) hashes to no ID at all, and
-// that must fail the capture, never reach the cache as an object.
+// read by then (here it has become a folder) has no C4 ID: the capture
+// fails, naming the file, and nothing reaches the cache as an object.
 func TestConsumedCaptureRefusesWhatCannotBeRead(t *testing.T) {
 	f := newLiveFixture(t)
 	upper := filepath.Join(f.root, "upper")
@@ -455,7 +455,7 @@ func TestConsumedCaptureRefusesWhatCannotBeRead(t *testing.T) {
 		return out, err
 	}
 	_, err := Run(context.Background(), in)
-	if err == nil || !strings.Contains(err.Error(), "could not be read") {
+	if err == nil || !strings.Contains(err.Error(), filepath.Join("bin", "tool.sh")) {
 		t.Fatalf("a consumed capture of a name that can't be read: %v", err)
 	}
 	if _, err := os.Lstat(f.cache.Path(c4.ID{})); err == nil {

@@ -256,12 +256,8 @@ func hashAll(files []overlay.Entry, workers int) ([]c4.ID, error) {
 		go func() {
 			defer wg.Done()
 			for i := range next {
+				// A read that fails part way is HashFile's error: no ID.
 				id, _, err := view.HashFile(files[i].Full)
-				if err == nil && id.IsNil() {
-					// A read that failed part way hashes to no ID at all;
-					// it must never be stored or named as one.
-					err = fmt.Errorf("hash %s: the file could not be read", files[i].Path)
-				}
 				if err != nil {
 					mu.Lock()
 					if first == nil {
