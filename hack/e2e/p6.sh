@@ -38,7 +38,9 @@ for l in open(sys.argv[1]):
   exit $s
 }
 
-python3 -I - "$OUT/p6-calls.jsonl" "$ROOT/docs/agents/eval.xml" >"$OUT/p6-eval.md" <<'PY'
+# The table goes to the log too when an answer doesn't match: it is only
+# recorded after a pass, and the run's log is all a failed run shows.
+python3 -I - "$OUT/p6-calls.jsonl" "$ROOT/docs/agents/eval.xml" >"$OUT/p6-eval.md" <<'PY' || { s=$?; echo "p6: not every answer matched:" >&2; cat "$OUT/p6-eval.md" >&2; exit $s; }
 import json, sys, xml.etree.ElementTree as ET
 lines = [json.loads(l) for l in open(sys.argv[1])]
 tools = lines[0]["tools"]
