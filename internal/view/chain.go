@@ -310,6 +310,11 @@ func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 		if err := CheckName(e.Name); err != nil {
 			return err
 		}
+		if e.IsSequence {
+			// A view holds no sequence (its records refuse one), so a range
+			// is not taken for a file named like it.
+			return fmt.Errorf("%s%s is a sequence: a view holds files, so its members must be listed", strings.Join(stack, ""), e.Name)
+		}
 		dirs := splitDir(strings.Join(stack, ""))
 		pe := Project(e)
 		name := pe.Name
