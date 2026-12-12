@@ -54,9 +54,10 @@ Push-driven modes (these need --out, which holds the last commit per ref):
   --post-receive         run as a git post-receive hook: read "<old> <new>
                          <ref>" lines and import each ref's new commits
   --listen ADDR          serve push webhooks (POST /import with ref and
-                         after, signed or sent with the secret in
-                         $C4_WEBHOOK_SECRET, which it requires), GET /refs
-                         and GET /commits/SHA
+                         after), GET /refs, GET /commits/SHA and
+                         GET /chains/REF; every request is signed or sent
+                         with the secret in $C4_WEBHOOK_SECRET, which it
+                         requires
 
 S3 shards take credentials from the standard AWS chain: the
 environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and, for
