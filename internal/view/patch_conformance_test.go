@@ -347,7 +347,8 @@ func TestThePatchReadersAgree(t *testing.T) {
 // view records it, true size and all, so nothing but the shape is in
 // question. Run unskipped on 2026-11-11 they do not agree, and the
 // resolver's view holds x/ empty, neither the file nor what the line names
-// (finding 27's 977 of 4,915 generated cases are this shape), so the
+// (977 of 4,915 generated cases in a cross-check of the two readers are
+// this shape), so the
 // ruling comes with a fix to one reader or both.
 func TestTheReadersAgreeOnADirectoryWrittenByIDOverAFile(t *testing.T) {
 	t.Skip("unruled, and never put to the maintainer: a directory written by its C4 ID alone over a file of that name; the two readers disagree (the resolver gives an empty folder). Draft #89's three rules don't cover this shape.")

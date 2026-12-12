@@ -13,7 +13,7 @@ import (
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 )
 
-// Interruptions (INTEGRATE 3.1). A unit stopped by the farm, not by its
+// Interruptions (DESIGN.md 10.13 and 10.14). A unit stopped by the farm, not by its
 // own fault, is interrupted: its attempt does not count against its
 // retries or against its node, and it runs again. An attempt is
 // interrupted when its pod carries the DisruptionTarget condition

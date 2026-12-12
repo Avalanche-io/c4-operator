@@ -207,7 +207,7 @@ func TestSafepointMovesToCheaperPool(t *testing.T) {
 	}
 }
 
-// SIGTERM is a yield (INTEGRATE 3.1). A unit's grace comes from its job's
+// SIGTERM is a yield (DESIGN.md 10.13). A unit's grace comes from its job's
 // learned cadence of safe points; a pod being deleted (a drain, an
 // eviction) is told to stop at its next safe point, and its exit is a
 // yield the next attempt resumes from.

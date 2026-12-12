@@ -606,7 +606,7 @@ func TestPartyWaitsTakeMembers(t *testing.T) {
 	}
 	// kim is only in the provider's c4:party:kestrel group: once the farm
 	// keeps Kestrel, that group alone decides nothing (membership is
-	// issuance, ORGANIZATION 9.1)
+	// issuance)
 	if may("kim") == nil {
 		t.Error("the provider's c4:party: group decides for a kept Party, with no signed rule")
 	}

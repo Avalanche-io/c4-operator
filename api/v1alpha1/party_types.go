@@ -6,7 +6,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// A Party is one of the farm's parties (accountability ORGANIZATION 1): a
+// A Party is one of the farm's parties (internal/hud/API.md, Parties): a
 // person or an organisation, by the bare name records use (for: {party:
 // kestrel}). Nothing else is a party: an agent, a unit, a tracker and a
 // deployment never are.
@@ -57,7 +57,7 @@ type PartySpec struct {
 	// +kubebuilder:validation:MaxLength=200
 	DisplayName string `json:"displayName"`
 	// LegalName, for an organisation, is the name a contract or an
-	// invoice carries, which the farm CA names (ORGANIZATION 4, O5).
+	// invoice carries, which the farm CA names.
 	// +kubebuilder:validation:MaxLength=200
 	// +optional
 	LegalName string `json:"legalName,omitempty"`

@@ -1,7 +1,6 @@
 package server
 
-// Parties (accountability ORGANIZATION 1 and 2; internal/hud/API.md,
-// Parties): the farm's party list. A Party is a person or an organisation,
+// Parties (internal/hud/API.md, Parties): the farm's party list. A Party is a person or an organisation,
 // by the bare name records use, kept as a cluster-scoped Party that only
 // the HUD writes (config/policy/parties.yaml) and nobody deletes. Who may
 // act for an organisation is not in the object: each membership, of a
@@ -56,7 +55,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
 )
 
-// The purposes a member may hold (ORGANIZATION 2).
+// The purposes a member may hold.
 const (
 	// PurposeMember: act for the organisation where a wait or a rule
 	// names it (a party: wait).
@@ -79,8 +78,8 @@ const (
 // Purposes are the purposes, in the order the HUD shows them.
 var Purposes = []string{PurposeMember, PurposeAdmin, PurposeApproveSpend, PurposeViewSpend, PurposeViewPeople, PurposeApproveEgress}
 
-// ORGANIZATION section 9's recommendations, built as recommended, each
-// one switch.
+// The options for how Parties work, each one switch, each built as the
+// default it was recommended to have.
 var (
 	// MembersByGroup (9.1): a member may hold purposes by a group of the
 	// studio's own sign-in, through a group rule an admin signed. Membership
@@ -262,7 +261,7 @@ func inEffect(p *c4v1.Party, purposes []string) []string {
 }
 
 // partyGroups are the studio's groups that stand for party: c4:party:<name>
-// and c4-party-<name>, which hold member and nothing more (ORGANIZATION 2).
+// and c4-party-<name>, which hold member and nothing more.
 func partyGroups(party string) []string {
 	return []string{"c4:party:" + party, "c4-party-" + party}
 }
@@ -382,7 +381,7 @@ func (s *Server) standingOf(ctx context.Context, v *api.Viewer) *standing {
 // holds in effect. An organisation's are its memberships in force naming
 // v's person Party and those of v's groups by a signed group rule, never
 // the provider's c4:party: group alone (membership is issuance, 9.1); a
-// person's own Party gives them every purpose (ORGANIZATION 5).
+// person's own Party gives them every purpose.
 func (s *Server) standingAt(ctx context.Context, v *api.Viewer, ps []c4v1.Party, view *farmbook.View, verr error) *standing {
 	st := &standing{parties: ps, held: map[string]map[string]string{}, named: map[string][]string{}, err: verr}
 	if len(ps) == 0 || v == nil || v.Unit != nil || v.User == "" {
@@ -681,7 +680,7 @@ func (s *Server) partyWriteRefusal(r *http.Request, v *api.Viewer) (int, string)
 }
 
 // managedFarm says whether the farm is run for another party: its binding
-// names a runFor (ORGANIZATION 6). There a farm admin who makes an
+// names a runFor. There a farm admin who makes an
 // organisation never names themselves its first admin; on a farm its
 // owner runs they may, since a small studio's farm admin is often its one
 // admin, and they still count only once they accept, booked.

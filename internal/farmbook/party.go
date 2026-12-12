@@ -10,7 +10,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
 
-// A Party's memberships (accountability ORGANIZATION 2) are in force by
+// A Party's memberships (internal/hud/API.md, Parties) are in force by
 // the one rule (InForceAt, ForceMembership); what each grants is the
 // purposes its opening record names. The HUD and the people's issuer both
 // read them here.

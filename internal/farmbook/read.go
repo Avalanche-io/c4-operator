@@ -475,8 +475,8 @@ const (
 	//     other purposes by set-purposes, closed by end-member. Making a
 	//     Party opens no one's: an organisation's first make-party names
 	//     its first admin, whose membership opens only with their own
-	//     accept-admin, the party's first, of that person (ORGANIZATION 2,
-	//     PEOPLE-KEYS-2 10.4 item 27 R4). A name is never reused, so a
+	//     accept-admin, the party's first, of that person. A name is
+	//     never reused, so a
 	//     second make-party names no one. The purposes are the opening
 	//     record's change.
 	ForceMembership = "membership"

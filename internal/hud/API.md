@@ -2429,8 +2429,8 @@ It is in force from its booked position (the one rule, `InForceAt`).
 - **`end`** is when it stops by itself; none makes a standing binding,
   which the farm page marks "standing" (`standing: true`) until the farm
   has an annual review.
-- **Who:** a farm admin. Until Parties (ORGANIZATION O1) that is the farm
-  binding's owner; otherwise `403`, as for a unit, an agent, a tracker's
+- **Who:** a farm admin: the farm binding's owner (the owner Party's
+  admins don't bind yet); otherwise `403`, as for a unit, an agent, a tracker's
   sync or a development viewer without the installer's secret. The
   components are the farm owner's on a farm its owner runs (`400` for
   another owner); a managed farm's are the provider's with the farm
@@ -2501,7 +2501,7 @@ served, never part of the record:
   record.
 ## Parties
 
-The farm's party list (accountability ORGANIZATION 1 and 2): every party a
+The farm's party list: every party a
 record's `for:` or an owner names is a person or an organisation, nothing
 else. An agent, a unit, a tracker and a deployment are never parties, and
 never members. A party is a cluster-scoped `Party`, named by the bare name
@@ -2587,7 +2587,7 @@ actOn }`.
   refused where the wait is written and decided by no one.
 - `kind` is `person` or `organisation`, and never changes.
 - `legalName` (an organisation's) is what a contract carries, and what the
-  farm CA will name (ORGANIZATION 4).
+  farm CA will name.
 - `signIns` (a person's) are the sign-in subjects that are them, each
   `{ issuer?, subject }`: with `issuer`, a provider's subject ID, which the
   people's issuer certifies their devices on; without, a name the HUD
@@ -2618,8 +2618,8 @@ actOn }`.
 
 **The purposes:** `member` (act for the organisation where a wait or a
 rule names it), `admin` (change its members and policy, own its projects),
-`approve-spend`, `view-spend`, `view-people` and `approve-egress`
-(ORGANIZATION 2). `view-people` is its own purpose, which `view-spend`
+`approve-spend`, `view-spend`, `view-people` and `approve-egress`.
+`view-people` is its own purpose, which `view-spend`
 does not imply, and is in effect only while the organisation's policy
 turns per-person views on (`perPersonViews`); until then a member's
 `inEffect` leaves it out. A person's own party gives that person every
@@ -2628,8 +2628,8 @@ purpose.
 **Membership by the studio's groups.** An admin says the members of an
 IdP group (`lighting-sups`) hold some purposes: `{ group: "lighting-sups",
 purposes: [member, approve-spend] }`. The group is matched against the
-groups the viewer signed in with. Membership is issuance (ORGANIZATION
-9.1): the signed rule issues it, and the group is only the evidence that
+groups the viewer signed in with. Membership is issuance: the signed
+rule issues it, and the group is only the evidence that
 a sign-in falls under it. So in a Party the farm keeps, the provider's
 `c4:party:<name>` group alone holds nothing; a rule an admin signs for it
 holds what the rule says, as for any group.

@@ -89,7 +89,7 @@ type Issuer struct {
 	// --single-person-farm; nil or "" on a studio farm.
 	Owner func(ctx context.Context) string
 	// Admin reports whether a person may remove anyone's devices and set
-	// the sign-in provider: the farm owner's admins. Before ORGANIZATION's
+	// the sign-in provider: the farm owner's admins. On a farm with no
 	// Parties, the farm binding's owner.
 	Admin func(ctx context.Context, person string) bool
 	// InstallerToken is a one-person farm's installer token

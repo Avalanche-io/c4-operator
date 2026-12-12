@@ -28,7 +28,7 @@ spec:
     schema:
       openAPIV3Schema:
         description: |-
-          A Party is one of the farm's parties (accountability ORGANIZATION 1): a
+          A Party is one of the farm's parties (internal/hud/API.md, Parties): a
           person or an organisation, by the bare name records use (for: {party:
           kestrel}). Nothing else is a party: an agent, a unit, a tracker and a
           deployment never are.
@@ -92,7 +92,7 @@ spec:
               legalName:
                 description: |-
                   LegalName, for an organisation, is the name a contract or an
-                  invoice carries, which the farm CA names (ORGANIZATION 4, O5).
+                  invoice carries, which the farm CA names.
                 maxLength: 200
                 type: string
               made:

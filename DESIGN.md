@@ -1973,10 +1973,11 @@ importer, a manager component.
   (`provenance.NarrowsOnly`): a node never signs control records. The HUD
   refuses a wider one at the act, and the queue again at the seal.
 - **Who makes it.** A farm admin, by a signed `bind` act on the touch list
-  (`POST /api/v1/bindings`). Until Parties (ORGANIZATION O1) the farm admin
-  is the farm binding's owner, behind one function (`bindingAdmin`) that O1
-  replaces. Components are the farm owner's on a farm its owner runs; a
-  managed farm's, countersigned, are O6's.
+  (`POST /api/v1/bindings`). The farm admin who may bind is the farm
+  binding's owner, decided by one function (`bindingAdmin`); the owner
+  Party's admins do not bind yet. Components are the farm owner's on a farm
+  its owner runs. On a managed farm they would be the provider's,
+  countersigned by the farm owner; that is not built.
 - **Precedence and time.** The most specific binding in force wins, matched
   byte for byte, else the farm binding. It is in force by the farm book
   (`InForceAt`, `ForceBinding`), from its bind's position to its

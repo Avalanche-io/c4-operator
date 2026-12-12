@@ -351,7 +351,7 @@ func drainWhy(p *corev1.Pod) string {
 	return "the pod is being deleted"
 }
 
-// Grace (INTEGRATE 3.1: SIGTERM is a yield). Every voluntary disruption
+// Grace (DESIGN.md 10.13: SIGTERM is a yield). Every voluntary disruption
 // sends SIGTERM and waits the pod's grace period, so a unit's grace is the
 // time it needs to reach a safe point and save: the job's learned cadence
 // between safe points, with half again and the decision wait added; else

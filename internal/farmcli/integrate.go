@@ -312,7 +312,7 @@ type Detected struct {
 	Found              bool
 	// Question is what the person is asked before it is added, naming
 	// what it changes and where; DefaultYes makes Enter yes (Claude Code,
-	// as PLAN 1a.1 records), else Enter is no (an application's own
+	// where the person asked for it), else Enter is no (an application's own
 	// setup). Either way only a person at a terminal answers it.
 	Question   string
 	DefaultYes bool

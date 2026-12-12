@@ -13,7 +13,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/work/process"
 )
 
-// Reuse: C4-native memoization (INTEGRATE 3.4, where Argo's memoization
+// Reuse: C4-native memoization (DESIGN.md 10.6, Reuse; where Argo's memoization
 // is skipped: its key is a string the user builds). A procedural unit
 // ready to run whose computation ran before in its project, the same
 // process (images by digest, command, arguments, environment, platform)

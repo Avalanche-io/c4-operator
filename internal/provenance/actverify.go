@@ -84,7 +84,7 @@ var actNeeds = map[string]ActNeed{
 	// and silent (DESIGN 6: revoke).
 	"revoke":        personOnly,
 	"people-revoke": personOnly,
-	"end-member":    personOnly, // a membership ended (ORGANIZATION 2)
+	"end-member":    personOnly, // a membership ended
 	// A Party's display or legal name, or its per-person views policy: the
 	// party list is people's to keep (DESIGN 6: no agent is a party).
 	"change-party": personOnly,

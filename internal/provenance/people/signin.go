@@ -42,7 +42,7 @@ type SignIn struct {
 	Subject string `json:"subject"`
 }
 
-// SignIns are ORGANIZATION's Party signIns: the provider subject IDs that
+// SignIns are a Party's signIns: the provider subject IDs that
 // are each person. Nothing else names a person, the email least of all,
 // which a provider may let people change. The issuer books their content
 // in the index whenever it changes (KindSignIns), so a change is visible,

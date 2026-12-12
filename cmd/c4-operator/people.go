@@ -111,8 +111,8 @@ func newPeopleIssuer(ctx context.Context, s *signing, kube kubernetes.Interface,
 		Index:    index,
 		Provider: people.Provider{Issuer: o.provider, ClientID: o.clientID}, StepUp: people.StepUp{ACR: o.stepUpACR}, WebAuthn: rp,
 		SignIns: &partySignIns{reader: reader, secret: &secretSignIns{kube: kube, ns: signingNS}}, Owner: owner, InstallerToken: o.installer, SoftwareTouchKeys: o.softwareTouchKeys,
-		// The farm owner's admins: the farm binding's owner before
-		// ORGANIZATION's Parties, then the farm owner's Party's admins.
+		// The farm owner's admins: the farm binding's owner on a farm with
+		// no Parties, else the farm owner's Party's admins.
 		Admin: farmAdmins(reader, book)}
 	// The index holds a booked entry to the issuer's own rules, an admin's
 	// revoke included: a Party admin's revoke is sealed by the same rule.
@@ -234,7 +234,7 @@ func (h *secretHead) Write(ctx context.Context, from, to people.HeadState) error
 	return err
 }
 
-// farmParties lists the farm's Parties (ORGANIZATION 1): none on a farm
+// farmParties lists the farm's Parties: none on a farm
 // without the kind installed.
 func farmParties(ctx context.Context, reader client.Reader) ([]c4v1.Party, error) {
 	var l c4v1.PartyList
@@ -340,7 +340,7 @@ func farmAdmins(reader client.Reader, book *farmBook) func(ctx context.Context, 
 
 // secretSignIns reads the people's sign-ins from the Secret c4-sign-ins:
 // each key a person, each line of its value "<issuer URL> <subject ID>".
-// It stands in for ORGANIZATION's Party signIns on a farm with no Parties
+// It stands in for a Party's signIns on a farm with no Parties
 // yet (partySignIns); a cluster administrator writes it, as they install
 // the farm.
 type secretSignIns struct {

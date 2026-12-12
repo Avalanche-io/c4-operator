@@ -39,18 +39,18 @@ import (
 //     certificates already issued live out their hour or day, and a
 //     record booked after the end is labelled revoked (DESIGN.md 9.2).
 //   - The manager's components (component/hud, queue, controller) are the
-//     farm owner's on a farm its owner runs. A managed farm's, the
-//     provider's with the farm owner's countersignature, are ORGANIZATION
-//     O6's.
+//     farm owner's on a farm its owner runs. On a managed farm they would
+//     be the provider's, with the farm owner's countersignature; that is
+//     not built.
 
 // oneDeployment is a binding's to that names one deployment, not the
 // whole farm.
 var oneDeployment = regexp.MustCompile(c4v1.BindingToPattern)
 
 // bindingAdmin is the one rule for who may bind a deployment, rotate a
-// binding or end another owner's: until Parties (ORGANIZATION O1), the
-// farm binding's owner, the farm's one admin. O1 replaces it with a member
-// of the owner party holding admin (farmAdmins); nothing else decides it.
+// binding or end another owner's: the farm binding's owner, the farm's one
+// admin. The owner Party's admins (farmAdmins, in cmd/c4-operator) do not
+// bind yet; nothing else decides it.
 func bindingAdmin(farm *c4v1.DeploymentBinding, person string) error {
 	if farm == nil {
 		return fmt.Errorf("this farm has no owner bound yet: the installer binds it first (POST /api/v1/farm/binding)")
