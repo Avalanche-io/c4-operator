@@ -15,6 +15,8 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -55,6 +57,49 @@ type MaterializationReconciler struct {
 	// views remembers the unfiltered view a description resolves to, for
 	// grant lookup (grantIDs).
 	views viewMemo
+	// told is the generation of each Materialization last told its include
+	// holds "**" (noteDoubleStar), by namespace/name.
+	toldMu sync.Mutex
+	told   map[string]int64
+}
+
+// noteDoubleStar tells a Materialization whose include holds "**", once
+// for each of its generations, that here "**" matches one path component,
+// the same as "*": include patterns are matched per component
+// (path.Match), with no recursive form. It is said before anything else
+// of the reconcile, so a stored Materialization hears it too.
+func (r *MaterializationReconciler) noteDoubleStar(ctx context.Context, mat *c4v1.Materialization) {
+	var with []string
+	for _, p := range mat.Spec.Include {
+		if strings.Contains(p, "**") {
+			with = append(with, strconv.Quote(p))
+		}
+	}
+	if len(with) == 0 {
+		return
+	}
+	key := mat.Namespace + "/" + mat.Name
+	r.toldMu.Lock()
+	if g, ok := r.told[key]; ok && g == mat.Generation {
+		r.toldMu.Unlock()
+		return
+	}
+	if r.told == nil {
+		r.told = map[string]int64{}
+	}
+	r.told[key] = mat.Generation
+	r.toldMu.Unlock()
+	t := metav1.NewTime(time.Now())
+	ev := &corev1.Event{
+		ObjectMeta:     metav1.ObjectMeta{Namespace: mat.Namespace, GenerateName: mat.Name + ".notice-"},
+		InvolvedObject: corev1.ObjectReference{APIVersion: c4v1.GroupVersion.String(), Kind: "Materialization", Namespace: mat.Namespace, Name: mat.Name, UID: mat.UID},
+		Type:           corev1.EventTypeWarning, Reason: "IncludeDoubleStar",
+		Message: fmt.Sprintf("include %s: here \"**\" matches one path component, the same as \"*\"; patterns are matched per component, with no recursive form", strings.Join(with, ", ")),
+		Source:  corev1.EventSource{Component: "c4-controller"}, FirstTimestamp: t, LastTimestamp: t, Count: 1,
+	}
+	if err := r.Create(ctx, ev); err != nil {
+		log.FromContext(ctx).Error(err, "notice: event", "materialization", key)
+	}
 }
 
 // Reconcile resolves one Materialization.
@@ -66,6 +111,7 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	}
 	orig := mat.DeepCopy()
 	st := &mat.Status
+	r.noteDoubleStar(ctx, &mat)
 
 	p, err := r.Projects.ForNamespace(ctx, mat.Namespace)
 	if err != nil {
