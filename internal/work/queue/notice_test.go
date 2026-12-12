@@ -133,3 +133,36 @@ func TestTheEscalationDateIsTheCRDs(t *testing.T) {
 		t.Fatalf("the CRD's refusal %q, the queue's date %s", msg, escalationGoes)
 	}
 }
+
+// A Project that names a sharing group without isolation Shared keeps a
+// partition of its own: the group is not used, and nothing said so (the
+// CRD refuses Shared without a group, not a group without Shared). It is
+// told once per generation, in the words of what is true; a Project with
+// both, or with neither, is told nothing. Not refused: whether naming a
+// group alone should be the consent to share is the maintainer's to say.
+func TestASharingGroupWithoutSharedIsTold(t *testing.T) {
+	ctx := context.Background()
+	scheme := runtime.NewScheme()
+	clientgoscheme.AddToScheme(scheme)
+	c4v1.AddToScheme(scheme)
+	kc := fake.NewClientBuilder().WithScheme(scheme).Build()
+	q := &Queue{Client: kc, Log: zap.New(zap.WriteTo(&bytes.Buffer{}))}
+	now := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	alone := c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "alone", UID: "p1", Generation: 1}, Spec: c4v1.ProjectSpec{SharingGroup: "studio"}}
+	both := c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "both", UID: "p2", Generation: 1}, Spec: c4v1.ProjectSpec{Isolation: c4v1.IsolationShared, SharingGroup: "studio"}}
+	neither := c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "neither", UID: "p3", Generation: 1}}
+	q.noteProjects(ctx, []c4v1.Project{alone, both, neither}, now)
+	q.noteProjects(ctx, []c4v1.Project{alone, both, neither}, now.Add(time.Minute))
+	var l corev1.EventList
+	if err := kc.List(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 1 {
+		t.Fatalf("%d events, want 1 (for alone only): %+v", len(l.Items), l.Items)
+	}
+	e := l.Items[0]
+	if e.InvolvedObject.Name != "alone" || e.Type != corev1.EventTypeWarning || e.Reason != "SharingGroupNotUsed" ||
+		!strings.Contains(e.Message, `"studio"`) || !strings.Contains(e.Message, "partition of its own") {
+		t.Fatalf("the event: %+v", e)
+	}
+}
