@@ -251,6 +251,9 @@ func Value(job *c4v1.WorkJob, project *c4v1.Project, unit int, key string) (stri
 	mu.RLock()
 	defer mu.RUnlock()
 	v, from := defaults[key], From{Scope: "farm"}
+	if raw := setAside(project, key); raw != "" {
+		from.Note = fmt.Sprintf("project %s's value %q for %s is not %s; the farm's is used", project.Name, raw, key, Forms[key])
+	}
 	if p := projectValue(project, key); p != "" && valid(key, p) {
 		if ok, limit := withinLimit(key, p); ok {
 			v, from = p, From{Scope: "project", Ref: project.Name}
@@ -346,6 +349,20 @@ func projectValue(p *c4v1.Project, key string) string {
 		}
 	}
 	return ""
+}
+
+// setAside is project's own value for key when it is not key's form and
+// nothing else of the project's stands in for it, so the farm's is used:
+// a value stored before the API refused such values.
+func setAside(p *c4v1.Project, key string) string {
+	if p == nil || p.Spec.Work == nil || p.Spec.Work.Policy == nil {
+		return ""
+	}
+	raw := strings.TrimSpace(string(p.Spec.Work.Policy.Values[key]))
+	if raw == "" || valid(key, raw) || projectValue(p, key) != "" {
+		return ""
+	}
+	return raw
 }
 
 // short is d as a policy value reads: 1h, 1h30m, 90s as 1m30s.
