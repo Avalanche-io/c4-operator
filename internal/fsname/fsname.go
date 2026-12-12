@@ -1,12 +1,12 @@
 // Package fsname says whether a filesystem can hold a c4m name as it is.
 //
-// A c4m name is any bytes but "/" and NUL (Joshua, 2026-11-10: "C4m files
+// A c4m name is any bytes but "/" and NUL (the maintainer, 2026-11-10: "C4m files
 // only considers forward slash a path seperator. Everything else is a
 // literal or encodable character"). Where a platform cannot hold a name,
 // the writer refuses that entry, says which and why, and writes the rest:
 // it never renames it, maps it, or joins it into a path, as git does
-// (Joshua: "I think we should probably follow the git rules"). But git's
-// set is the most a writer may refuse, not the rule (Joshua: "if git is
+// (the maintainer: "I think we should probably follow the git rules"). But git's
+// set is the most a writer may refuse, not the rule (the maintainer: "if git is
 // over cautious in places where c4 can round trip successfuly then we
 // should use ours"), so each refusal here is cited: to git's code where
 // nothing has been measured to beat it, or to a measurement.

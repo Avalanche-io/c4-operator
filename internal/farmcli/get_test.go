@@ -95,7 +95,7 @@ func fakeViewDirs(t *testing.T, files map[string]string, links []api.ViewLink, d
 	return &Client{Base: srv.URL, HTTP: hc}
 }
 
-// A name holding a backslash or a colon is a literal c4m name (Joshua,
+// A name holding a backslash or a colon is a literal c4m name (the maintainer,
 // 2026-11-10). On Linux and macOS a get writes it with exactly that name.
 // Under Windows' rules (git's) it is left out with its path and the
 // reason, and everything else is written: nothing renamed, nothing mapped.

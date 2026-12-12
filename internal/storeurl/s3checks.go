@@ -7,7 +7,7 @@ import (
 )
 
 // storeurl's own two S3 checks. They go when storeurl is replaced by core's
-// S3 store (Joshua, 2026-11-03: move the S3 code into core and the operator
+// S3 store (the maintainer, 2026-11-03: move the S3 code into core and the operator
 // drops its copy), which waits on core's credential chain on the release
 // line.
 

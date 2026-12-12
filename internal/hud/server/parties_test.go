@@ -644,7 +644,7 @@ func TestPartyWaitsTakeMembers(t *testing.T) {
 	}
 }
 
-// Membership is issuance (ORGANIZATION 9.1, Joshua 11-03): in a Party the
+// Membership is issuance (the maintainer, 11-03): in a Party the
 // farm keeps, the provider's c4:party:<name> group alone holds nothing and
 // decides none of the Party's waits, and the listing shows no row for it;
 // the same group, under a group rule a Party admin signed, holds what the

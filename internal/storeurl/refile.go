@@ -19,7 +19,7 @@ import (
 	"github.com/Avalanche-io/c4"
 )
 
-// The re-file (Joshua, 2026-11-11, on a read whose bytes are not the ID
+// The re-file (the maintainer, 2026-11-11, on a read whose bytes are not the ID
 // asked for): "Not present, and rename the 'corrupted' data to its actual
 // id (if this data is never referred to by anything then it should
 // eventually get garbage collected)". The bytes go under their own ID, and

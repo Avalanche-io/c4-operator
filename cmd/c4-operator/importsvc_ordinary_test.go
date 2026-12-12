@@ -834,7 +834,7 @@ func TestAnIngestThatDoesNotReadBackStoresNothing(t *testing.T) {
 }
 
 // A file named with a backslash, a colon or another byte only Windows
-// refuses is a literal c4m name (Joshua, 2026-11-10: only "/" separates).
+// refuses is a literal c4m name (the maintainer, 2026-11-10: only "/" separates).
 // A repository holding them imports, its chain verifies, the chain made
 // again from the mapping is the same chain, and the view holds the names
 // exactly.

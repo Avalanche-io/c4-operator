@@ -157,7 +157,7 @@ func TestGrantCheckRefusesBytesThatAreNotTheirID(t *testing.T) {
 	putMat(t, ns, "swapped", byID(csID))
 	// It fails as a resolve that read bad bytes does, not as a grant that
 	// did not match. The read that found them re-filed them under their
-	// own ID (Joshua, 2026-11-11), so a retry finds the base's root simply
+	// own ID (the maintainer, 2026-11-11), so a retry finds the base's root simply
 	// missing: either way the resolve is incomplete.
 	m := waitMat(t, ns, "swapped", c4v1.PhaseFailed, "ResolveFailed")
 	if !strings.Contains(readyMessage(m), "description is incomplete") {

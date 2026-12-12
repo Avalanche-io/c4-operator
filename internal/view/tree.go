@@ -338,7 +338,7 @@ func parseRecordRaw(data []byte) ([]*c4m.Entry, error) {
 }
 
 // CheckName guards the c4m name rules only: a name is one path segment,
-// so it holds no "/" (the only separator c4m has, Joshua, 2026-11-10) and
+// so it holds no "/" (the only separator c4m has, the maintainer, 2026-11-10) and
 // no NUL, and is not empty, "." or "..". Every other byte is a literal, a
 // backslash and a colon included. What a filesystem cannot hold as it is
 // (a backslash or a colon on Windows) is the writer's to refuse when it

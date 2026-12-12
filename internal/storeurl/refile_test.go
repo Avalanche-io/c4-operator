@@ -64,7 +64,7 @@ func read(t *testing.T, s *Sharded, id c4.ID) ([]byte, bool) {
 	return b, true
 }
 
-// A wrong object is re-filed (Joshua, 2026-11-11): its bytes are under
+// A wrong object is re-filed (the maintainer, 2026-11-11): its bytes are under
 // their own ID, and gone from under the one they were stored under, which
 // is then free for a correct Put. Done again, it does nothing more.
 func TestAWrongObjectIsRefiledUnderItsOwnID(t *testing.T) {
@@ -540,7 +540,7 @@ func healed(t *testing.T, s *Sharded, dir string, objs []string, ids []c4.ID) {
 }
 
 // Wrong objects under each other's IDs come apart (2026-11-11,
-// within Joshua's ruling: the bytes in A's slot are not A, so nothing of
+// within the maintainer's ruling: the bytes in A's slot are not A, so nothing of
 // A's is there to keep): re-filing A's bytes, found under B, sets aside
 // what A's slot holds, writes A, and re-files what it set aside by the
 // same rule. A swap and a 3-cycle each heal from one read.

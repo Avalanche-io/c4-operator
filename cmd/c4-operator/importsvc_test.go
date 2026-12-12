@@ -529,7 +529,7 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 	}
 
 	// A wrong object under a changeset's C4 ID (cut short). The read that
-	// finds it re-files it under its own ID (Joshua, 2026-11-11), which
+	// finds it re-files it under its own ID (the maintainer, 2026-11-11), which
 	// frees the changeset's, so the same import makes the changeset again
 	// as it was, with no line of the mapping cut and no one removing
 	// anything; the cut-short bytes are under their own ID, for GC. Before,

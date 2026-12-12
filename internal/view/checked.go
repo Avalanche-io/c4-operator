@@ -16,7 +16,7 @@ import (
 
 // ErrNotItsID is a read whose bytes are not the C4 ID asked for: a store
 // that serves them has lost or swapped the object. Such an object is not
-// present (Joshua, 2026-11-11): a ReadObject that finds one returns an error
+// present (the maintainer, 2026-11-11): a ReadObject that finds one returns an error
 // that is also ErrIncomplete, storeurl.ErrNotFound and fs.ErrNotExist, so
 // every caller degrades as it does for a missing object, and the wrong
 // bytes are never passed on. An ID is checked, never trusted, and a store's

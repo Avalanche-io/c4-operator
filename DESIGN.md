@@ -110,14 +110,14 @@ Project says not to, and are trusted from the local cache from then on.**
   cache to have checked it, and a store is checked at PUT only when it is a
   c4d (`s3` and tree shards keep whatever they are given under the ID the
   writer states). Bytes that are not the ID asked for are not present
-  (Joshua, 2026-11-11): the reader gets the error it gets for a missing
+  (the maintainer, 2026-11-11): the reader gets the error it gets for a missing
   object (`view.ErrNotItsID`, which is also `ErrIncomplete`,
   `storeurl.ErrNotFound` and `fs.ErrNotExist`), never the bytes, and the
   read is logged with both IDs in every process, and counted
   (`c4_store_mismatch_total`, by shard and the re-file's result) where the
   process exports metrics: the manager, a node, the regional tier. An
   object a re-file cannot move is logged and counted at most once a
-  minute. The read then re-files them, as Joshua ruled: "rename the
+  minute. The read then re-files them, as the maintainer ruled: "rename the
   'corrupted' data to its actual id (if this data is never referred to by
   anything then it should eventually get garbage collected)". The bytes go
   under their own ID (written only if no object there is that ID's
@@ -308,7 +308,7 @@ need the executable bit, or a checkout of a repository would lose it and
 `./configure` would fail. `c4-operator tree-id DIR` computes the projection
 from a directory, and every e2e pod runs it against its own mount.
 
-**Names are c4m's, and only `/` separates.** Joshua, 2026-11-10: "C4m files
+**Names are c4m's, and only `/` separates.** The maintainer, 2026-11-10: "C4m files
 only considers forward slash a path seperator. Everything else is a literal
 or encodable character". A view name is any bytes but `/` and NUL, other
 than `.` and `..`: a backslash, a colon, a trailing dot, `CON` are all
@@ -321,7 +321,7 @@ checkout and writes none of it. The set refused follows git's: what
 Git for Windows will not write (v2.47.0, `compat/mingw.c`
 `is_valid_win32_path` and `read-cache.c` `verify_path_internal`) is the
 most a writer refuses, not the rule. Each refusal is cited
-(`internal/fsname`), and one a measurement beats is dropped (Joshua: "if
+(`internal/fsname`), and one a measurement beats is dropped (the maintainer: "if
 git is over cautious in places where c4 can round trip successfuly then we
 should use ours"). Git's repository guards (`.git` look-alikes, `GIT~1`)
 protect a git repository, not the filesystem, and are not taken. Linux

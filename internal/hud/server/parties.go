@@ -84,7 +84,7 @@ var Purposes = []string{PurposeMember, PurposeAdmin, PurposeApproveSpend, Purpos
 var (
 	// MembersByGroup (9.1): a member may hold purposes by a group of the
 	// studio's own sign-in, through a group rule an admin signed. Membership
-	// is issuance (Joshua, 11-03): the signed rule issues it, and the group
+	// is issuance (the maintainer, 11-03): the signed rule issues it, and the group
 	// is only the evidence that a sign-in falls under it. Off, every member
 	// is named in C4: group rules are refused and read as nothing. Either
 	// way, the provider's c4:party:<name> group alone holds nothing in a

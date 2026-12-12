@@ -18,7 +18,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
 )
 
-// Bytes that are not the ID asked for are not present (Joshua,
+// Bytes that are not the ID asked for are not present (the maintainer,
 // 2026-11-11): ReadObject returns none of them, with an error every
 // caller already takes for a missing object, and tells OnMismatch both
 // IDs. The right bytes read as ever, and tell nothing.
