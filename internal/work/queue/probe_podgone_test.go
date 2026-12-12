@@ -71,3 +71,30 @@ func TestProbeMergePatchWithADifferentUID(t *testing.T) {
 	t.Logf("PROBE uid: merge patch of a name that is not there: err=%v", patch(a.UID, "probe-none"))
 	t.Errorf("PROBE: a measurement, printed by failing; not a fault in the code")
 }
+
+// Does a finalizer hold a scheduled pod's object through a grace-0
+// DELETE, and does removing it then let the object go?
+func TestProbeFinalizerHoldsAGraceZeroDelete(t *testing.T) {
+	ctx := context.Background()
+	p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "probe-fin", Finalizers: []string{"c4.avalanche.io/probe"}},
+		Spec: corev1.PodSpec{NodeName: "n1", Containers: []corev1.Container{{Name: "c", Image: "x"}}}}
+	if err := k8s.Create(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := k8s.Delete(ctx, p, client.GracePeriodSeconds(0)); err != nil {
+		t.Fatal(err)
+	}
+	var got corev1.Pod
+	err := k8s.Get(ctx, types.NamespacedName{Namespace: "default", Name: "probe-fin"}, &got)
+	t.Logf("PROBE fin: get after a grace-0 delete: err=%v deletionTimestamp=%v finalizers=%v", err, got.DeletionTimestamp, got.Finalizers)
+	if err == nil {
+		got.Annotations = map[string]string{"k": "written while terminating"}
+		t.Logf("PROBE fin: an annotation written while it is held: err=%v", k8s.Update(ctx, &got))
+		k8s.Get(ctx, types.NamespacedName{Namespace: "default", Name: "probe-fin"}, &got)
+		got.Finalizers = nil
+		t.Logf("PROBE fin: the finalizer removed: err=%v", k8s.Update(ctx, &got))
+		err = k8s.Get(ctx, types.NamespacedName{Namespace: "default", Name: "probe-fin"}, &got)
+		t.Logf("PROBE fin: get after that: err=%v", err)
+	}
+	t.Errorf("PROBE: a measurement, printed by failing; not a fault in the code")
+}
