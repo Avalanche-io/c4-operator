@@ -242,6 +242,10 @@ type Server struct {
 	// copied and granted into (tools.go).
 	toolMu sync.Mutex
 	spread map[string]bool
+	// grantRefusedSaid is the Project generation each refused tool grant
+	// was last said for (sayGrantRefused), by project and tree; toolMu
+	// guards it too.
+	grantRefusedSaid map[string]int64
 	// obsMu guards observed: each host runner's last report of its
 	// machine's sessions, by node, in memory only (observed.go).
 	obsMu    sync.Mutex

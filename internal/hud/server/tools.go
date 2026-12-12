@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -737,7 +738,10 @@ func (s *Server) offer(ctx context.Context, m *model, key types.NamespacedName, 
 // spreadTool copies an offered farm-wide version's tree into every
 // project's store, and grants it in projects that read only granted
 // trees. What is done is remembered, so the HUD's loop can run it for
-// projects made later at little cost.
+// projects made later at little cost. One project that fails (a store it
+// can't reach, or a grant the API server refuses) does not stop the rest:
+// it is tried again on the next pass, and every project's error comes
+// back joined.
 func (s *Server) spreadTool(ctx context.Context, m *model, ver c4v1.ToolVersion) error {
 	from, err := s.Stores(ctx, ver.Project)
 	if err != nil || from == nil {
@@ -748,52 +752,112 @@ func (s *Server) spreadTool(ctx context.Context, m *model, ver c4v1.ToolVersion)
 		return err
 	}
 	var v *c4view.View
+	load := func() (*c4view.View, error) {
+		if v != nil {
+			return v, nil
+		}
+		loaded, err := c4view.Load(ctx, id, c4view.StoreRecords(from), 16)
+		if err != nil {
+			return nil, err
+		}
+		v = loaded
+		return v, nil
+	}
+	var errs []error
 	for _, p := range m.projects {
 		if s.spreadDone(p.Name, ver.View) {
 			continue
 		}
-		to, err := s.Stores(ctx, p.Name)
-		if err != nil || to == nil {
-			return fmt.Errorf("project %s: no store: %v", p.Name, err)
-		}
-		if to != from {
-			if v == nil {
-				if v, err = c4view.Load(ctx, id, c4view.StoreRecords(from), 16); err != nil {
-					return err
-				}
-			}
-			for _, f := range v.Files {
-				if _, err := to.Head(ctx, f.ID); err == nil {
-					continue
-				}
-				// hashed as it streams: bytes that are not f.ID's are never
-				// stored under it in another project's store
-				if err := to.Copy(ctx, from, f.ID, f.Size); err != nil {
-					return fmt.Errorf("project %s: %s: %v", p.Name, f.Path, err)
-				}
-			}
-			if err := storeView(ctx, to, v); err != nil {
-				return fmt.Errorf("project %s: %v", p.Name, err)
-			}
-		}
-		// Where the project's workloads read only granted trees (scope
-		// Grants, or any grant listed: Project.Restricted, the rule the
-		// materialization controller applies), the tool must be granted.
-		if p.Restricted() && !granted(p.Spec.Grants, ver.View) {
-			err := s.editGrants(ctx, p.Name, func(cur *c4v1.Project) bool {
-				if granted(cur.Spec.Grants, ver.View) {
-					return false
-				}
-				cur.Spec.Grants = append(cur.Spec.Grants, c4v1.Grant{Tree: ver.View})
-				return true
-			})
-			if err != nil {
-				return fmt.Errorf("project %s: granting the tool: %v", p.Name, err)
-			}
+		if err := s.spreadToolTo(ctx, &p, ver, from, load); err != nil {
+			errs = append(errs, err)
+			continue
 		}
 		s.markSpread(p.Name, ver.View)
 	}
+	return errors.Join(errs...)
+}
+
+// spreadToolTo copies a farm-wide version's tree into one project's store
+// and grants it there if the project reads only granted trees.
+func (s *Server) spreadToolTo(ctx context.Context, p *c4v1.Project, ver c4v1.ToolVersion, from *storeurl.Sharded, load func() (*c4view.View, error)) error {
+	to, err := s.Stores(ctx, p.Name)
+	if err != nil || to == nil {
+		return fmt.Errorf("project %s: no store: %v", p.Name, err)
+	}
+	if to != from {
+		v, err := load()
+		if err != nil {
+			return err
+		}
+		for _, f := range v.Files {
+			if _, err := to.Head(ctx, f.ID); err == nil {
+				continue
+			}
+			// hashed as it streams: bytes that are not f.ID's are never
+			// stored under it in another project's store
+			if err := to.Copy(ctx, from, f.ID, f.Size); err != nil {
+				return fmt.Errorf("project %s: %s: %v", p.Name, f.Path, err)
+			}
+		}
+		if err := storeView(ctx, to, v); err != nil {
+			return fmt.Errorf("project %s: %v", p.Name, err)
+		}
+	}
+	// Where the project's workloads read only granted trees (scope
+	// Grants, or any grant listed: Project.Restricted, the rule the
+	// materialization controller applies), the tool must be granted.
+	if !p.Restricted() || granted(p.Spec.Grants, ver.View) {
+		return nil
+	}
+	err = s.editGrants(ctx, p.Name, func(cur *c4v1.Project) bool {
+		if granted(cur.Spec.Grants, ver.View) {
+			return false
+		}
+		cur.Spec.Grants = append(cur.Spec.Grants, c4v1.Grant{Tree: ver.View})
+		return true
+	})
+	if err != nil {
+		if apierrors.IsInvalid(err) {
+			s.sayGrantRefused(ctx, p, ver, err)
+		}
+		return fmt.Errorf("project %s: granting the tool: %v", p.Name, err)
+	}
 	return nil
+}
+
+// sayGrantRefused says on a Project, once for each of its generations,
+// that the API server refused the grant of a farm tool there, with the
+// API's own message: a stored Project that a rule added since breaks is
+// refused at its next change to its spec, and the HUD's grant is such a
+// change. The memory is the process's; a new HUD says it again. The Event
+// is in default, as an Event about a cluster-scoped object must be.
+func (s *Server) sayGrantRefused(ctx context.Context, p *c4v1.Project, ver c4v1.ToolVersion, refused error) {
+	if s.Kube == nil {
+		return
+	}
+	key := p.Name + " " + ver.View
+	s.toolMu.Lock()
+	if g, ok := s.grantRefusedSaid[key]; ok && g == p.Generation {
+		s.toolMu.Unlock()
+		return
+	}
+	if s.grantRefusedSaid == nil {
+		s.grantRefusedSaid = map[string]int64{}
+	}
+	s.grantRefusedSaid[key] = p.Generation
+	s.toolMu.Unlock()
+	now := metav1.Now()
+	ev := &corev1.Event{
+		ObjectMeta:     metav1.ObjectMeta{GenerateName: p.Name + ".tool-grant-", Namespace: metav1.NamespaceDefault},
+		InvolvedObject: corev1.ObjectReference{APIVersion: c4v1.GroupVersion.String(), Kind: "Project", Name: p.Name, UID: p.UID},
+		Type:           corev1.EventTypeWarning, Reason: "ToolGrantRefused",
+		Message: fmt.Sprintf("the farm tool's version %s (tree %s) could not be granted here: the API server refuses a change to this project's spec: %v",
+			ver.Version, ver.View, refused),
+		Source: corev1.EventSource{Component: "c4-hud"}, FirstTimestamp: now, LastTimestamp: now, Count: 1,
+	}
+	if _, err := s.Kube.CoreV1().Events(metav1.NamespaceDefault).Create(ctx, ev, metav1.CreateOptions{}); err != nil {
+		s.Log.Error(err, "tool grant refused: event", "project", p.Name)
+	}
 }
 
 func granted(gs []c4v1.Grant, tree string) bool {
