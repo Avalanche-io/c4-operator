@@ -3,17 +3,21 @@ package queue
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apiextv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	"sigs.k8s.io/yaml"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 )
@@ -104,5 +108,28 @@ func TestABurstPoolWithNoActuatorIsTold(t *testing.T) {
 	quiet.Client.List(ctx, &none)
 	if len(none.Items) != 0 {
 		t.Fatalf("a queue that doesn't know its actuators said %d things", len(none.Items))
+	}
+}
+
+// The date the typed escalation goes is stated twice where it matters: in
+// the queue's notice (escalationGoes) and in the Project CRD's refusal.
+// They agree.
+func TestTheEscalationDateIsTheCRDs(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "config", "crd", "c4.avalanche.io_projects.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var crd apiextv1.CustomResourceDefinition
+	if err := yaml.Unmarshal(b, &crd); err != nil {
+		t.Fatal(err)
+	}
+	var msg string
+	for _, r := range crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].XValidations {
+		if strings.Contains(r.Message, "spec.work.escalation is refused") {
+			msg = r.Message
+		}
+	}
+	if msg == "" || !strings.Contains(msg, escalationGoes) {
+		t.Fatalf("the CRD's refusal %q, the queue's date %s", msg, escalationGoes)
 	}
 }

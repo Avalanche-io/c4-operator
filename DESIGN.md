@@ -3258,7 +3258,12 @@ and a sweep planner that spawns trials are all generators.
       included), then the job's params. A Project's typed
       `spec.work.escalation` is refused on write and is removed on or after
       2027-01-12; until then a stored one is read where `policy.values`
-      does not set the key, and the queue says so on the Project. The
+      does not set the key, and the queue says so on the Project. Every
+      key and its value's form (a duration or integer of at least some
+      value, one of a set, or text) is stated once, `policy.Forms`; a
+      Project's `policy.values` is refused where it is written when a key
+      is not one of them or a value is not its form, and a stored bad
+      value is set aside for the farm's, the decision's note saying so. The
       farm sets each key's value and its limit on projects in the
       `c4-policy` ConfigMap (`--policy-file`: `asks.max: {value: "3",
       limit: "10"}`); by default a project may set at most a pressAfter
