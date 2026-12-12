@@ -3781,7 +3781,10 @@ Actuators turn them into the platform's own APIs:
 
 The `cluster-autoscaler` actuator is built (`--capacity-provider
 provisioning-request`, `internal/work/provreq`), for burst pools whose
-provider is `provisioning-request`.
+provider is `provisioning-request`, and so is `kind-sim`. `karpenter` and
+`keda` are designed and not built: a Pool can't name them (the API's
+provider list is what is built), and `karpenter` returns to that list
+when its actuator does.
 
 - **Shape.** A pool's slots are counted in nodes. Its PodTemplate is one
   token pod per node (required anti-affinity on the hostname), with the

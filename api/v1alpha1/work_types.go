@@ -2236,9 +2236,9 @@ type PoolBurst struct {
 	// CostPerSlotHour of burst capacity, in US dollars.
 	CostPerSlotHour string `json:"costPerSlotHour"`
 	// Provider fulfils CapacityRequests: kind-sim (taint toggling on a
-	// kind cluster), provisioning-request (Cluster Autoscaler), or
-	// karpenter.
-	// +kubebuilder:validation:Enum=kind-sim;provisioning-request;karpenter
+	// kind cluster) or provisioning-request (Cluster Autoscaler), the
+	// actuators the manager has (DESIGN.md section 10.12 designs more).
+	// +kubebuilder:validation:Enum=kind-sim;provisioning-request
 	Provider string `json:"provider"`
 }
 

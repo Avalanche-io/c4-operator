@@ -69,12 +69,11 @@ spec:
                   provider:
                     description: |-
                       Provider fulfils CapacityRequests: kind-sim (taint toggling on a
-                      kind cluster), provisioning-request (Cluster Autoscaler), or
-                      karpenter.
+                      kind cluster) or provisioning-request (Cluster Autoscaler), the
+                      actuators the manager has (DESIGN.md section 10.12 designs more).
                     enum:
                     - kind-sim
                     - provisioning-request
-                    - karpenter
                     type: string
                   provisioningSeconds:
                     description: ProvisioningSeconds is how long a new node takes
