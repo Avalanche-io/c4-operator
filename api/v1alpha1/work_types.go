@@ -1655,6 +1655,11 @@ const (
 	// it (its record of the volume won't read, or there is none). The
 	// queue raises NeedsCapture from it.
 	ReasonCaptureStranded = "CaptureStranded"
+	// ReasonCaptureUnrecorded is the reason of the Warning event a node
+	// daemon raises on its Node when it captured a pod's output and the pod
+	// was gone: the objects are in the project's store, and the capture is
+	// recorded on nothing. Its message names the pod and the output's C4 ID.
+	ReasonCaptureUnrecorded = "CaptureUnrecorded"
 	// NeedsQuota and NeedsPermission are reserved for a project's quota
 	// and an access block.
 	NeedsQuota      = "Quota"
