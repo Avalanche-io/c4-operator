@@ -260,4 +260,57 @@ case "$GOOD" in verified:*"policy ok"*) ;; *) fail "the stored record does not v
 case "$BAD" in rejected:*) ;; *) fail "a forged record verified: $BAD" ;; esac
 record "Checked outside the cluster with the root certificate only: the stored record says \"$GOOD\". The same record with its AI use changed to \"none\" says \"$BAD\"."
 record ""
+# PROBE, not to land: a unit's pod deleted at grace 0 while it runs, as
+# the queue's hard stop deletes it. Prints the node's log for the pod,
+# the queue's next attempt and the job's status; never fails the phase.
+log "PROBE: a unit pod deleted at grace 0"
+k -n show-a delete workjob probe-gone --ignore-not-found --wait=true >/dev/null
+k apply -f - >/dev/null <<EOF
+apiVersion: c4.avalanche.io/v1alpha1
+kind: WorkJob
+metadata: {name: probe-gone, namespace: show-a}
+spec:
+  class: render
+  params: {frames: "1001", estimateSeconds: "60"}
+  inputs: [{materialization: p7-plates, mountPath: /show}]
+  template:
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: work
+        image: c4-e2e:dev
+        imagePullPolicy: IfNotPresent
+        command: [sh, -c, 'echo probe > /show/probe-gone.txt; sleep 600']
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+EOF
+PG=""
+for i in $(seq 1 300); do
+  PG=$(k -n show-a get pod -l c4.avalanche.io/job=probe-gone --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null) || true
+  [ -n "$PG" ] && break
+  sleep 1
+done
+if [ -z "$PG" ]; then
+  echo "PROBE unit: no running pod in 300s: $(k -n show-a get workjob probe-gone -o jsonpath='{.status.phase} {.status.conditions}')" >&2
+else
+  sleep 5
+  PGUID=$(k -n show-a get pod "$PG" -o jsonpath='{.metadata.uid}') || true
+  PGNODE=$(node_pod "$(k -n show-a get pod "$PG" -o jsonpath='{.spec.nodeName}')") || true
+  echo "PROBE unit: $PG uid $PGUID; its annotations before: $(k -n show-a get pod "$PG" -o jsonpath='{.metadata.annotations}')" >&2
+  k -n show-a delete pod "$PG" --grace-period=0 --force --wait=false 2>&1 | sed 's/^/PROBE delete: /' >&2 || true
+  echo "PROBE unit: get right after the delete: $(k -n show-a get pod "$PG" -o name 2>&1)" >&2
+  NEXT=""
+  for i in $(seq 1 300); do
+    NEXT=$(k -n show-a get pod -l c4.avalanche.io/job=probe-gone -o jsonpath='{range .items[*]}{.metadata.name}{" "}{end}' 2>/dev/null | tr ' ' '\n' | grep -v "^$PG$" | grep . | head -1) || true
+    [ -n "$NEXT" ] && break
+    sleep 1
+  done
+  sleep 20
+  echo "PROBE unit: the node's log lines naming $PG:" >&2
+  k -n c4-system logs "$PGNODE" -c node | grep "show-a/$PG" | tail -20 | sed 's/^/PROBE node: /' >&2 || true
+  echo "PROBE unit: next attempt ${NEXT:-none in 300s}" >&2
+  if [ -n "$NEXT" ]; then echo "PROBE unit: its annotations: $(k -n show-a get pod "$NEXT" -o jsonpath='{.metadata.annotations}')" >&2; fi
+  echo "PROBE unit: the job's status: $(k -n show-a get workjob probe-gone -o jsonpath='{.status}')" >&2
+  k -n c4-system logs deploy/c4-manager 2>/dev/null | grep "probe-gone" | tail -20 | sed 's/^/PROBE queue: /' >&2 || true
+fi
+k -n show-a delete workjob probe-gone --ignore-not-found --wait=false >/dev/null
 echo "P7 PASS"

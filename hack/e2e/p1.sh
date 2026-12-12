@@ -204,4 +204,23 @@ FETCH1=$(nodes_metric c4_node_object_requests_total 'project="show-a"' 'result="
 record ""
 record "The changeset resolves to a chain of $((CHAIN + 1)) views. Every node that held v11 added one delta layer for v12 and fetched $(((FETCH1 - FETCH0))) objects in total across ${#NODES[@]} nodes (three new frames per node, minus any a node already had), while v12 has $(k -n "$NS" get mat sh010-v12 -o jsonpath='{.status.files}') files. Read-only mounts of v12 on all eight nodes match the host's recomputation."
 record ""
+# PROBE, not to land: a capturing pod deleted at grace 0 while it runs.
+# What the queue's hard stop sends is the same DELETE. Prints what the API
+# and the node did; never fails the phase on it.
+log "PROBE: a capturing pod deleted at grace 0"
+pod gone0 "${NODES[0]}" sh010 false "echo probe > /show/probe-gone0.txt; sleep 600"
+wait_phase gone0 Running
+sleep 5
+G0UID=$(k -n "$NS" get pod gone0 -o jsonpath='{.metadata.uid}') || true
+k -n "$NS" delete pod gone0 --grace-period=0 --force --wait=false 2>&1 | sed 's/^/PROBE delete: /' >&2 || true
+echo "PROBE gone0 uid $G0UID: get right after the delete: $(k -n "$NS" get pod gone0 -o name 2>&1)" >&2
+G0NODE=$(node_pod "${NODES[0]}") || true
+for i in $(seq 1 180); do
+  k -n c4-system logs "$G0NODE" -c node | grep -q "\"pod\":\"$NS/gone0\".*\"msg\":\"captured\"\|\"msg\":\"captured\".*\"pod\":\"$NS/gone0\"" && break
+  sleep 1
+done
+echo "PROBE gone0: waited ${i}s; the node's log lines naming the pod:" >&2
+k -n c4-system logs "$G0NODE" -c node | grep "$NS/gone0" | tail -20 | sed 's/^/PROBE node: /' >&2 || true
+echo "PROBE gone0: get after the capture: $(k -n "$NS" get pod gone0 -o name 2>&1)" >&2
+k -n c4-system get events --field-selector "involvedObject.kind=Node" -o custom-columns=REASON:.reason,MSG:.message 2>/dev/null | grep -i "gone0\|$G0UID" | sed 's/^/PROBE event: /' >&2 || true
 echo "P1 PASS"
