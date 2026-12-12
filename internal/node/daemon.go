@@ -89,6 +89,9 @@ type Daemon struct {
 
 	// unmount stands in for overlay.UnmountBusy in tests; nil outside them.
 	unmount func(target string) (clean, busy bool, err error)
+	// betweenRelayReads runs between the reads of a unit's notes and of
+	// its acts in a relay pass, in tests; nil outside them.
+	betweenRelayReads func()
 	// mount stands in for overlay.Mount in tests; nil outside them.
 	mount func(target string, lowers []string, upper, work string) error
 	// syncDir stands in for store.SyncDir in tests; nil outside them.

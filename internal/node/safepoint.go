@@ -115,9 +115,16 @@ func (d *Daemon) safepointsOnce(ctx context.Context, relays map[string]*spRelay)
 		}
 		r.seen = true
 		upper, _ := d.volumeDirs(v.Partition, v.ID)
-		// the unit's signed acts first, every pass: a control's act is on
-		// the pod before the control is (c4-unit signs before it writes)
-		d.relayActs(ctx, v.Namespace, v.Pod, v.PodUID, upper, r)
+		// A control's act is on the pod before the control is: c4-unit
+		// signs before it writes, so the notes are read first and the acts
+		// after them (every note read has its act in the list read after
+		// it), the acts are relayed every pass, and the notes only in a
+		// pass whose acts relay held.
+		notes := ReadUnitNotes(upper)
+		if d.betweenRelayReads != nil {
+			d.betweenRelayReads()
+		}
+		actsHeld := d.relayActs(ctx, v.Namespace, v.Pod, v.PodUID, upper, r)
 		if sp, ok := ReadSafepoint(upper); ok && sp.Seq > r.asked {
 			note := SafepointNote{Seq: sp.Seq, At: sp.At, Checkpoint: sp.Checkpoint, Wait: sp.Wait}
 			if d.setPodNote(ctx, v.Namespace, v.Pod, v.PodUID, c4v1.AnnotationSafepoint, note) {
@@ -126,7 +133,7 @@ func (d *Daemon) safepointsOnce(ctx context.Context, relays map[string]*spRelay)
 		}
 		if time.Since(r.steerAt) >= steerEvery {
 			r.steerAt = time.Now()
-			d.relaySteer(ctx, v.Namespace, v.Pod, v.PodUID, upper, r)
+			d.relaySteer(ctx, v.Namespace, v.Pod, v.PodUID, upper, r, notes, actsHeld)
 		}
 		if r.asked <= r.answered {
 			continue
@@ -154,25 +161,29 @@ func (d *Daemon) safepointsOnce(ctx context.Context, relays map[string]*spRelay)
 }
 
 // relayActs relays a unit's signed acts to its pod (AnnotationUnitActs)
-// when they changed, and tells the unit how many the farm has.
-func (d *Daemon) relayActs(ctx context.Context, ns, name, uid, upper string, r *spRelay) {
+// when they changed, and tells the unit how many the farm has. It reports
+// whether the pod holds them now: false only when a relay was needed and
+// failed.
+func (d *Daemon) relayActs(ctx context.Context, ns, name, uid, upper string, r *spRelay) bool {
 	b, n, ok := ReadUnitActs(upper)
 	if !ok || b == r.acts {
-		return
+		return true
 	}
 	if !d.setPodNote(ctx, ns, name, uid, c4v1.AnnotationUnitActs, json.RawMessage(b)) {
-		return
+		d.Log.Info("acts not relayed; the unit's notes wait for the next pass", "pod", ns+"/"+name)
+		return false
 	}
 	r.acts = b
 	dir := filepath.Join(d.podsDir(), uid, "volumes", "kubernetes.io~empty-dir", ControlVolume)
 	if err := WriteActsSeen(dir, n); err != nil {
 		d.Log.V(1).Info("acts seen", "pod", ns+"/"+name, "err", err.Error())
 	}
+	return true
 }
 
 // relaySteer writes a pod's unread messages to its control directory, and
 // relays how far its unit read them.
-func (d *Daemon) relaySteer(ctx context.Context, ns, name, uid, upper string, r *spRelay) {
+func (d *Daemon) relaySteer(ctx context.Context, ns, name, uid, upper string, r *spRelay, notes map[string]string, actsHeld bool) {
 	var pod corev1.Pod
 	if err := d.Kube.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &pod); err != nil || string(pod.UID) != uid {
 		return
@@ -192,8 +203,11 @@ func (d *Daemon) relaySteer(ctx context.Context, ns, name, uid, upper string, r 
 	if n, ok := ReadSteerSeen(upper); ok && n > r.read && d.setPodNote(ctx, ns, name, uid, c4v1.AnnotationSteerSeen, n) {
 		r.read = n
 	}
+	if !actsHeld {
+		return // the notes wait for their acts (relayActs said why)
+	}
 	for file, key := range UnitNotes {
-		b, ok := ReadUnitNote(upper, file)
+		b, ok := notes[file]
 		if !ok || b == r.notes[file] {
 			continue
 		}
@@ -204,6 +218,19 @@ func (d *Daemon) relaySteer(ctx context.Context, ns, name, uid, upper string, r 
 			r.notes[file] = b
 		}
 	}
+}
+
+// ReadUnitNotes reads every list of UnitNotes a unit has written in out,
+// by file: read before the unit's acts, so each has its act in the acts
+// read after it.
+func ReadUnitNotes(out string) map[string]string {
+	notes := map[string]string{}
+	for file := range UnitNotes {
+		if b, ok := ReadUnitNote(out, file); ok {
+			notes[file] = b
+		}
+	}
+	return notes
 }
 
 // UnitNotes are the lists a unit writes in its .c4/ for the farm, and the

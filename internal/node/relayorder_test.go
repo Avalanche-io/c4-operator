@@ -71,3 +71,25 @@ func TestNotesWaitForTheirActs(t *testing.T) {
 		t.Fatalf("the next pass: acts %q, asks %q", a, n)
 	}
 }
+
+// The notes are read before the acts, so every note relayed has its act in
+// the list read after it, even when the unit signs and writes between the
+// two reads. Read the other way round, an ask written in between was
+// relayed against an older list without its act.
+func TestANoteReadIsCoveredByTheActsReadAfterIt(t *testing.T) {
+	d, c, dot, _ := relayDaemon(t)
+	os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"ask-1"}]`), 0o644)
+	os.WriteFile(filepath.Join(dot, "asks"), []byte(`[{"seq":1,"to":"","ask":"one?"}]`), 0o644)
+	d.betweenRelayReads = func() { // the unit signs its second ask, then writes it
+		os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"ask-1"},{"mediaType":"ask-2"}]`), 0o644)
+		os.WriteFile(filepath.Join(dot, "asks"), []byte(`[{"seq":1,"to":"","ask":"one?"},{"seq":2,"to":"","ask":"two?"}]`), 0o644)
+	}
+	d.safepointsOnce(context.Background(), map[string]*spRelay{})
+	acts, asks := annotation(t, c, c4v1.AnnotationUnitActs), annotation(t, c, c4v1.AnnotationAsks)
+	if strings.Contains(asks, "two?") && !strings.Contains(acts, "ask-2") {
+		t.Fatalf("ask 2 was relayed without its act: acts %q, asks %q", acts, asks)
+	}
+	if !strings.Contains(asks, "one?") || !strings.Contains(acts, "ask-2") {
+		t.Fatalf("the pass relayed acts %q, asks %q", acts, asks)
+	}
+}
