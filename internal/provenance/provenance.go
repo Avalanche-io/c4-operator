@@ -159,19 +159,6 @@ func KeyID(pub ed25519.PublicKey) string {
 	return "c4-" + hex.EncodeToString(h[:8])
 }
 
-// Sign wraps a statement in a signed envelope.
-func Sign(st *Statement, key ed25519.PrivateKey) ([]byte, error) {
-	st.Type, st.PredicateType = StatementType, PredicateType
-	payload, err := json.Marshal(st)
-	if err != nil {
-		return nil, err
-	}
-	sig := ed25519.Sign(key, pae(PayloadType, payload))
-	env := Envelope{PayloadType: PayloadType, Payload: base64.StdEncoding.EncodeToString(payload),
-		Signatures: []Signature{{KeyID: KeyID(key.Public().(ed25519.PublicKey)), Sig: base64.StdEncoding.EncodeToString(sig)}}}
-	return json.Marshal(env)
-}
-
 // ErrUntrusted means no trusted key signed the record.
 var ErrUntrusted = errors.New("no trusted key signed this record")
 
