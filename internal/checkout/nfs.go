@@ -380,7 +380,10 @@ func (n *NFS) Unmount(_ context.Context, ws *Workspace) error {
 
 // writeDurable puts data at p whole and durably: core's durable writer (a
 // temp file of its own beside p, synced, renamed over it), then a sync of
-// the directory, which makes the rename durable.
+// the directory, which makes the rename durable. The index keeps the 0644
+// git gives it: core's writer leaves 0600, so it is set after the rename,
+// and between the two the file is 0600, never wider (a reader under
+// another uid, a container's user or a squashed export, reads it).
 func writeDurable(p string, data []byte) error {
 	w, err := store.NewDurableWriter(p)
 	if err != nil {
@@ -391,6 +394,9 @@ func writeDurable(p string, data []byte) error {
 		return err
 	}
 	if err := w.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(p, 0o644); err != nil {
 		return err
 	}
 	return syncDir(filepath.Dir(p))
