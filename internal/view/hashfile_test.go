@@ -71,3 +71,29 @@ func TestScanDirRefusesWhatCannotBeRead(t *testing.T) {
 		t.Fatalf("a tree with an unreadable file: %v, %v", v, err)
 	}
 }
+
+// A view holding a regular file with no C4 ID (what a capture recorded
+// before 2026-11-09 when HashFile gave the zero ID for a file it could not
+// read: the c4m encoder writes the zero ID as "-") is refused when it is
+// resolved, naming the file. That refusal is how such a stored view is
+// found: it does not materialize.
+func TestAViewWithANullIDFileIsRefusedAtResolve(t *testing.T) {
+	freshTries(t)
+	root := NewNode("")
+	root.Dir("shots/").Files["frame.exr"] = FileEntry("frame.exr", 64, c4.ID{}, false)
+	root.Files["ok.txt"] = FileEntry("ok.txt", 2, c4.Identify(strings.NewReader("ok")), false)
+	v := FromNode(root)
+	recs, err := v.Records()
+	if err != nil {
+		t.Fatalf("the records of a view with a null-ID file: %v", err)
+	}
+	st := objStore{}
+	for _, r := range recs {
+		st[r.ID] = r.Data
+	}
+	all, _ := NewFilter(nil)
+	r, err := FromID(v.ID, st, all)
+	if !errors.Is(err, ErrIncomplete) || !strings.Contains(err.Error(), "shots/frame.exr has no content ID") {
+		t.Fatalf("resolving a view with a null-ID file: %v, %v", r, err)
+	}
+}
