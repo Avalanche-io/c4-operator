@@ -50,7 +50,7 @@ What it installs:
 | DaemonSet `c4-node`                                                     | the CSI driver `c4.avalanche.io`, the node cache and the peer tier, capture, task records            |
 | Deployment `c4-regional`                                                | the regional cache tier                                                                              |
 | Namespace `c4-signing`                                                  | the provenance signing CA, readable only by the manager                                              |
-| ValidatingAdmissionPolicy `c4-node-writes`                              | node daemons may change only output annotations of pods on their own node                            |
+| ValidatingAdmissionPolicy `c4-node-writes`                              | node daemons may change only the annotations it lists, on pods on their own node                     |
 | Services `c4-hud`, `c4-signer`, `c4-regional`                           | the HUD, the certificate issuer, the regional tier                                                   |
 
 ## Set up a project

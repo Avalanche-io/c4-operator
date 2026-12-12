@@ -210,6 +210,11 @@ func TestNodeDaemonWrites(t *testing.T) {
 			t.Errorf("%s on its own node's pod: %v", k, err)
 		}
 	}
+	// the refusal names what it may write, made from the list it enforces
+	if err := annotate(mine, "example.com/other", "x"); err == nil || !strings.Contains(err.Error(), "c4.avalanche.io/output-* and c4.avalanche.io/preflight") ||
+		!strings.Contains(err.Error(), "c4.avalanche.io/unit-acts annotations") {
+		t.Errorf("a refused write's message: %v", err)
+	}
 	if err := annotate(theirs, c4v1.AnnotationPreflight, "v"); err == nil {
 		t.Error("the node wrote to a pod on another node")
 	}

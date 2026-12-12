@@ -561,9 +561,9 @@ func (d *Daemon) runCapture(ctx context.Context, vol *Volume) error {
 	return d.annotate(ctx, vol, res, record, docs)
 }
 
-// annotate records a capture on its pod. The node daemon's admission
-// policy lets it change only c4.avalanche.io/output-*, preflight and
-// egress annotations, and only on pods bound to its own node.
+// annotate records a capture on its pod. Which annotations the node
+// daemon may change, and only on pods bound to its own node, is its
+// admission policy's to say (config/policy/node-writes.yaml).
 func (d *Daemon) annotate(ctx context.Context, vol *Volume, res *capture.Result, record string, docs map[string]string) error {
 	var pod corev1.Pod
 	err := d.Kube.Get(ctx, types.NamespacedName{Namespace: vol.Namespace, Name: vol.Pod}, &pod)

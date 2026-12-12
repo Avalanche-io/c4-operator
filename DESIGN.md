@@ -1061,9 +1061,10 @@ credentials.
 - **Writes the daemons make to the API.** Node daemons annotate pods with
   capture results and label their own Node when its cache is warm (section
   9.8). RBAC cannot scope those verbs, so a ValidatingAdmissionPolicy does:
-  the node daemon's service account may change only
-  `c4.avalanche.io/output-*` annotations, only on pods bound to its own node
-  (from the token's `authentication.kubernetes.io/node-name`), and only the
+  the node daemon's service account may change only the pod annotations
+  `config/policy/node-writes.yaml` lists (`c4.avalanche.io/output-*` and the
+  unit's notes it relays), only on pods bound to its own node (from the
+  token's `authentication.kubernetes.io/node-name`), and only the
   `c4.avalanche.io/` labels of its own Node.
 - **A job's controls.** Requeue, allowing nodes again, acknowledging,
   deciding, steering, supplying and accepting a validated input are
