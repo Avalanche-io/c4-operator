@@ -11,7 +11,6 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
@@ -81,24 +80,30 @@ func oldPinStore(t *testing.T) (*tree, map[string]c4.ID, map[string]c4.ID) {
 // second run does nothing.
 func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	ctx := context.Background()
+	pm := pinMoveEnv(t)
+	stopControllers := pm.controllers(t)
 	st, views, changesets := oldPinStore(t)
 	// The project is named for its one namespace.
-	ns := newNamespace(t, "pinned")
+	ns := pm.newNamespace(t, "pinned")
 	old := func(name string) string { return views[name].String() }
-	putProject(t, ns, []string{ns}, st, c4v1.ScopeGrants, []c4v1.Grant{
+	pm.putProject(t, ns, []string{ns}, st, c4v1.ScopeGrants, []c4v1.Grant{
 		{Tree: old("link-depth2"), Paths: []string{"a/"}},
 		{Tree: old("null-depth2")},
 	})
 
 	// A Materialization of an old ID, Ready as the operator before the move
 	// left it: its status names the view as stored.
-	putMat(t, ns, "frames", byID(views["null-depth2"]))
-	waitMat(t, ns, "frames", c4v1.PhaseReady, "Ready")
-	plantView(t, ns, "frames", ns, old("null-depth2"))
+	pm.putMat(t, ns, "frames", byID(views["null-depth2"]))
+	pm.waitMat(t, ns, "frames", c4v1.PhaseReady, "Ready")
 	// A changeset over a granted view: its base is recomputed with the
 	// library now, so the grant on the base's old ID does not cover it.
-	putMat(t, ns, "change", byID(changesets["chain1"]))
-	waitMat(t, ns, "change", c4v1.PhaseFailed, "NotGranted")
+	pm.putMat(t, ns, "change", byID(changesets["chain1"]))
+	pm.waitMat(t, ns, "change", c4v1.PhaseFailed, "NotGranted")
+	// The operator stops: nothing resolves a Materialization again until
+	// the migration has run, so frames' status, planted as the operator
+	// before the move left it, is what the migration reads.
+	stopControllers()
+	plantView(t, pm.c, ns, "frames", old("null-depth2"))
 
 	mapping := filepath.Join(t.TempDir(), "mapping.jsonl")
 	w, err := gitimport.AppendMapping(mapping)
@@ -118,11 +123,11 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	// the project's own with an earlier version: their trees as stored.
 	putTool := func(namespace, name string, st c4v1.ToolStatus) {
 		tool := &c4v1.Tool{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}}
-		if err := k8s.Create(ctx, tool); err != nil {
+		if err := pm.c.Create(ctx, tool); err != nil {
 			t.Fatal(err)
 		}
 		tool.Status = st
-		if err := k8s.Status().Update(ctx, tool); err != nil {
+		if err := pm.c.Status().Update(ctx, tool); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -132,7 +137,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	// FarmNamespace), so it has a name of its own and is removed after.
 	farmTool := "farm-tool-" + unique()
 	t.Cleanup(func() {
-		k8s.Delete(context.Background(), &c4v1.Tool{ObjectMeta: metav1.ObjectMeta{Namespace: "c4-system", Name: farmTool}})
+		pm.c.Delete(context.Background(), &c4v1.Tool{ObjectMeta: metav1.ObjectMeta{Namespace: "c4-system", Name: farmTool}})
 	})
 	putTool("c4-system", farmTool, c4v1.ToolStatus{
 		Versions: []c4v1.ToolVersion{
@@ -147,7 +152,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	j := &c4v1.WorkJob{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "live"}, Spec: c4v1.WorkJobSpec{
 		Class: "render", Pools: []string{"cpu"}, Retries: ptr.To[int32](1),
 		Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "work", Image: "busybox"}}}}}}
-	if err := k8s.Create(ctx, j); err != nil {
+	if err := pm.c.Create(ctx, j); err != nil {
 		t.Fatal(err)
 	}
 
@@ -162,7 +167,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 		// Through no cache, as migrate-pin runs: the cached client can still
 		// hold the job as unfinished just after its status says Succeeded,
 		// and the run then refuses (found on CI, linux amd64).
-		err := pinmove.Migrate(ctx, pinmove.Options{Client: direct, Project: ns, Store: stores, Mappings: []string{mapping},
+		err := pinmove.Migrate(ctx, pinmove.Options{Client: pm.c, Project: ns, Store: stores, Mappings: []string{mapping},
 			Named: []c4.ID{views["tool"], views["toolout"], views["link-depth1"]}, FarmNamespace: "c4-system", Write: write, Out: &out, Log: &log})
 		t.Logf("write %v:\n%s%s", write, out.String(), log.String())
 		return out.String(), err
@@ -194,7 +199,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	nothingWritten := func(when string) {
 		t.Helper()
 		var p c4v1.Project
-		if err := k8s.Get(ctx, types.NamespacedName{Name: ns}, &p); err != nil {
+		if err := pm.c.Get(ctx, types.NamespacedName{Name: ns}, &p); err != nil {
 			t.Fatal(err)
 		}
 		if p.Status.Renames != "" || len(p.Spec.Grants) != 2 {
@@ -204,7 +209,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 			t.Fatalf("%s: the mapping was written", when)
 		}
 		var m c4v1.Materialization
-		if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err != nil || m.Status.ViewID != old("null-depth2") {
+		if err := pm.c.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err != nil || m.Status.ViewID != old("null-depth2") {
 			t.Fatalf("%s: frames is at %s (%v)", when, m.Status.ViewID, err)
 		}
 	}
@@ -217,13 +222,13 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	nothingWritten("after the refused run")
 
 	// Finished, the job is a holder like any other.
-	if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "live"}, j); err != nil {
+	if err := pm.c.Get(ctx, types.NamespacedName{Namespace: ns, Name: "live"}, j); err != nil {
 		t.Fatal(err)
 	}
 	jorig := j.DeepCopy()
 	j.Status.Phase = "Succeeded"
 	j.Status.Output = &c4v1.WorkOutput{View: old("chain2")}
-	if err := k8s.Status().Patch(ctx, j, client.MergeFrom(jorig)); err != nil {
+	if err := pm.c.Status().Patch(ctx, j, client.MergeFrom(jorig)); err != nil {
 		t.Fatal(err)
 	}
 	report, err = run(true)
@@ -237,7 +242,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	// Every stored view: re-identified, and each renamed one in the table
 	// the status names, its old ID loading through the shared function.
 	var p c4v1.Project
-	if err := direct.Get(ctx, types.NamespacedName{Name: ns}, &p); err != nil {
+	if err := pm.c.Get(ctx, types.NamespacedName{Name: ns}, &p); err != nil {
 		t.Fatal(err)
 	}
 	table, err := c4.Parse(p.Status.Renames)
@@ -279,10 +284,10 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	// The tools' versions name the new trees.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		var farm, own c4v1.Tool
-		if err := k8s.Get(ctx, types.NamespacedName{Namespace: "c4-system", Name: farmTool}, &farm); err != nil {
+		if err := pm.c.Get(ctx, types.NamespacedName{Namespace: "c4-system", Name: farmTool}, &farm); err != nil {
 			t.Fatal(err)
 		}
-		if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "own-tool"}, &own); err != nil {
+		if err := pm.c.Get(ctx, types.NamespacedName{Namespace: ns, Name: "own-tool"}, &own); err != nil {
 			t.Fatal(err)
 		}
 		if farm.Status.Versions[0].View == newID["link-depth2"].String() && own.Status.Earlier[0].View == newID["null-depth2"].String() {
@@ -296,31 +301,33 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 		}
 	}
 
-	// The grants match both IDs. (The client here reads through a cache,
-	// so the update is waited for.)
+	// The grants match both IDs.
 	for deadline := time.Now().Add(10 * time.Second); len(p.Spec.Grants) != 4; time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("grants %+v", p.Spec.Grants)
 		}
-		if err := k8s.Get(ctx, types.NamespacedName{Name: ns}, &p); err != nil {
+		if err := pm.c.Get(ctx, types.NamespacedName{Name: ns}, &p); err != nil {
 			t.Fatal(err)
 		}
 	}
-	putMat(t, ns, "by-old", byID(views["link-depth2"]))
-	putMat(t, ns, "by-new", byID(newID["link-depth2"]))
+	// The operator starts again, on the new library: from here on,
+	// Materializations resolve.
+	pm.controllers(t)
+	pm.putMat(t, ns, "by-old", byID(views["link-depth2"]))
+	pm.putMat(t, ns, "by-new", byID(newID["link-depth2"]))
 	for _, name := range []string{"by-old", "by-new"} {
-		if m := waitMat(t, ns, name, c4v1.PhaseReady, "Ready"); m.Status.ViewID != newID["link-depth2"].String() {
+		if m := pm.waitMat(t, ns, name, c4v1.PhaseReady, "Ready"); m.Status.ViewID != newID["link-depth2"].String() {
 			t.Errorf("%s resolves to %s", name, m.Status.ViewID)
 		}
 	}
-	if m := waitMat(t, ns, "change", c4v1.PhaseReady, "Ready"); m.Status.ViewID == "" {
+	if m := pm.waitMat(t, ns, "change", c4v1.PhaseReady, "Ready"); m.Status.ViewID == "" {
 		t.Errorf("the changeset over a granted view: %+v", m.Status)
 	}
 	// The Materialization left at the old view resolves again, to the new.
 	deadline := time.Now().Add(20 * time.Second)
 	for {
 		var m c4v1.Materialization
-		if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err != nil {
+		if err := pm.c.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err != nil {
 			t.Fatal(err)
 		}
 		if m.Status.ViewID == newID["null-depth2"].String() && m.Status.ObservedGeneration == m.Generation && m.Status.Phase == c4v1.PhaseReady {
@@ -361,7 +368,7 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 		t.Error("the second run wrote the mapping")
 	}
 	var again c4v1.Project
-	if err := direct.Get(ctx, types.NamespacedName{Name: ns}, &again); err != nil || again.Status.Renames != p.Status.Renames || len(again.Spec.Grants) != 4 {
+	if err := pm.c.Get(ctx, types.NamespacedName{Name: ns}, &again); err != nil || again.Status.Renames != p.Status.Renames || len(again.Spec.Grants) != 4 {
 		t.Fatalf("after the second run: %q, %d grants (%v)", again.Status.Renames, len(again.Spec.Grants), err)
 	}
 }
@@ -373,19 +380,26 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 // it, the same reconcile gives the new.
 func TestARestartAfterTheMigrationResolvesTheMaterializationAgain(t *testing.T) {
 	ctx := context.Background()
+	pm := pinMoveEnv(t)
+	stopControllers := pm.controllers(t)
 	st, views, _ := oldPinStore(t)
-	ns := newNamespace(t, "pinned-store")
-	putProject(t, ns, []string{ns}, st, c4v1.ScopeStore, nil)
-	putMat(t, ns, "frames", byID(views["null-depth2"]))
-	waitMat(t, ns, "frames", c4v1.PhaseReady, "Ready")
-	plantView(t, ns, "frames", ns, views["null-depth2"].String())
+	ns := pm.newNamespace(t, "pinned-store")
+	pm.putProject(t, ns, []string{ns}, st, c4v1.ScopeStore, nil)
+	pm.putMat(t, ns, "frames", byID(views["null-depth2"]))
+	pm.waitMat(t, ns, "frames", c4v1.PhaseReady, "Ready")
+	// The operator stops: nothing resolves frames again until the test's
+	// own restart below, so the status planted as the old operator left
+	// it stays as planted.
+	stopControllers()
+	plantView(t, pm.c, ns, "frames", views["null-depth2"].String())
+	cached := pm.cached(t) // what the restarted reconciler reads through
 	signer, err := provenance.NewSigner(ctx, provenance.LocalIssuer(farmCA, provenance.ComponentIdentity("controller"), time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(farmCA.Cert)
-	restarted := &MaterializationReconciler{Client: k8s, Projects: &project.Registry{Cache: k8s, Secrets: k8s, Namespace: "c4-system"},
+	restarted := &MaterializationReconciler{Client: cached, Projects: &project.Registry{Cache: cached, Secrets: pm.c, Namespace: "c4-system"},
 		Retry: time.Second, Signer: signer, Roots: roots}
 	viewAfterRestart := func() string {
 		t.Helper()
@@ -393,7 +407,7 @@ func TestARestartAfterTheMigrationResolvesTheMaterializationAgain(t *testing.T) 
 			t.Fatal(err)
 		}
 		var m c4v1.Materialization
-		if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err != nil {
+		if err := pm.c.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err != nil {
 			t.Fatal(err)
 		}
 		return m.Status.ViewID
@@ -402,7 +416,7 @@ func TestARestartAfterTheMigrationResolvesTheMaterializationAgain(t *testing.T) 
 	// says so; until then the reconcile would read the status before it.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		var m c4v1.Materialization
-		if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err == nil && m.Status.ViewID == views["null-depth2"].String() {
+		if err := cached.Get(ctx, types.NamespacedName{Namespace: ns, Name: "frames"}, &m); err == nil && m.Status.ViewID == views["null-depth2"].String() {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -414,7 +428,7 @@ func TestARestartAfterTheMigrationResolvesTheMaterializationAgain(t *testing.T) 
 	}
 
 	var out, log bytes.Buffer
-	err = pinmove.Migrate(ctx, pinmove.Options{Client: direct, Project: ns,
+	err = pinmove.Migrate(ctx, pinmove.Options{Client: pm.c, Project: ns,
 		Store: func(context.Context, *c4v1.Project) (pinmove.Store, error) { return st.store, nil }, Write: true, Out: &out, Log: &log})
 	if err != nil {
 		t.Fatal(err)
@@ -436,71 +450,25 @@ func TestARestartAfterTheMigrationResolvesTheMaterializationAgain(t *testing.T) 
 }
 
 // plantView sets a Ready Materialization's status to name id, as the
-// operator before the pin moved left it, while this package's reconciler
-// runs, and returns once the plant holds. The reconciler writes its status
-// with a merge patch from the object it read, through its cache: a
-// reconcile queued by any Project event that reads a copy older than the
-// plant resolves again and writes the view's new ID over it. So the plant
-// waits for the reconciler to have settled (Ready for the Materialization's
-// and its Project's generations), is made with an optimistic lock on what
-// the API server holds, is waited for in the cache (so a later reconcile
-// reads it and returns early), and must then hold for a quiet second;
-// otherwise it is made again. (Found on CI, linux amd64: the dry run read
-// frames at the new ID and did not rematerialize it.)
-func plantView(t *testing.T, ns, name, project, id string) {
+// operator before the pin moved left it. No reconciler may be running
+// (pinMove.controllers stopped): one would resolve it again and write the
+// view's new ID over the plant, at any moment (found on CI, linux amd64,
+// and in 3 to 6 of 90 runs locally, while this package's shared
+// reconciler ran). With none, the plant stays until the test starts one.
+func plantView(t *testing.T, c client.Client, ns, name, id string) {
 	t.Helper()
 	ctx := context.Background()
 	key := types.NamespacedName{Namespace: ns, Name: name}
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		if time.Now().After(deadline) {
-			t.Fatalf("%s: the planted view %s does not hold", key, id)
-		}
-		var m c4v1.Materialization
-		var p c4v1.Project
-		if err := direct.Get(ctx, key, &m); err != nil {
-			t.Fatal(err)
-		}
-		if err := direct.Get(ctx, types.NamespacedName{Name: project}, &p); err != nil {
-			t.Fatal(err)
-		}
-		st := m.Status
-		if st.Phase != c4v1.PhaseReady || st.ObservedGeneration != m.Generation || st.ProjectGeneration != p.Generation {
-			time.Sleep(20 * time.Millisecond)
-			continue
-		}
-		if st.ViewID != id || len(st.Layers) != 1 || st.Layers[0] != id {
-			orig := m.DeepCopy()
-			m.Status.ViewID, m.Status.Layers = id, []string{id}
-			err := direct.Status().Patch(ctx, &m, client.MergeFromWithOptions(orig, client.MergeFromWithOptimisticLock{}))
-			if apierrors.IsConflict(err) {
-				continue
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		// The cache has it, so a reconcile from here on reads the plant.
-		for {
-			var cached c4v1.Materialization
-			if err := k8s.Get(ctx, key, &cached); err != nil {
-				t.Fatal(err)
-			}
-			if cached.Status.ViewID == id || time.Now().After(deadline) {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		held := true
-		for quiet := time.Now(); held && time.Since(quiet) < time.Second; time.Sleep(20 * time.Millisecond) {
-			var again c4v1.Materialization
-			if err := direct.Get(ctx, key, &again); err != nil {
-				t.Fatal(err)
-			}
-			held = again.Status.ViewID == id
-		}
-		if held {
-			return
-		}
+	var m c4v1.Materialization
+	if err := c.Get(ctx, key, &m); err != nil {
+		t.Fatal(err)
+	}
+	orig := m.DeepCopy()
+	m.Status.ViewID, m.Status.Layers = id, []string{id}
+	if err := c.Status().Patch(ctx, &m, client.MergeFrom(orig)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Get(ctx, key, &m); err != nil || m.Status.ViewID != id {
+		t.Fatalf("%s: the planted view %s is not there: %s (%v)", key, id, m.Status.ViewID, err)
 	}
 }
