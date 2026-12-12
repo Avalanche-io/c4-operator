@@ -155,9 +155,12 @@ func (s *Server) record(ctx context.Context, obj client.Object, kind, user, reas
 	if s.Kube == nil {
 		return
 	}
+	// An Event about a cluster-scoped object (a Node, a Party, a binding, a
+	// capacity request) is taken only in default; one about a namespaced
+	// object, only in that object's namespace.
 	ns := obj.GetNamespace()
 	if ns == "" {
-		ns = s.Namespace
+		ns = metav1.NamespaceDefault
 	}
 	now := metav1.Now()
 	ev := &corev1.Event{
