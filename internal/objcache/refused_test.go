@@ -80,3 +80,35 @@ func TestRefusedTakesOutOnlyWhatWasSentAndWrong(t *testing.T) {
 		t.Fatalf("the right executable variant: %q, %v", b, err)
 	}
 }
+
+// What decides is the copy's bytes, never which file it is. A file's
+// identity (device and inode) is no record of what it holds: a removed
+// file's inode number can be given to the next file made (Linux reuses
+// them; APFS does not), so a right copy committed after a wrong one was
+// sent can look like the file that was sent. Here the right copy's own
+// FileInfo stands in for that: it is "the file that was sent" by identity,
+// and its bytes are id's, so it stays.
+func TestARightCopyStaysWhateverItsInode(t *testing.T) {
+	s, err := OpenSet(t.TempDir(), Options{Mode: 0o666, ExecMode: 0o777, Budget: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := s.Partition("p")
+	id := c4.Identify(strings.NewReader("right"))
+	commitBytes(t, c, id, "right")
+	same, _ := os.Lstat(c.Path(id))
+	if removed, err := c.Refused(id, same); err != nil || removed {
+		t.Fatalf("a right copy, refused late: removed %v, %v", removed, err)
+	}
+	if b, _ := c.ReadAll(id); string(b) != "right" {
+		t.Fatalf("cached now: %q", b)
+	}
+	// and a wrong copy goes, whatever was sent
+	if err := c.Remove(id); err != nil {
+		t.Fatal(err)
+	}
+	commitBytes(t, c, id, "wrong")
+	if removed, err := c.Refused(id, nil); err != nil || !removed || c.Has(id) {
+		t.Fatalf("a wrong copy: removed %v, %v, still cached %v", removed, err, c.Has(id))
+	}
+}
