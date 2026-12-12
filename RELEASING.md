@@ -17,6 +17,14 @@ build script and replaces the set's assets, so it can run again safely.
 `make release-snapshot` runs GoReleaser locally and publishes nothing; its
 `c4-farm` has no tool locks, so its farm pins the images when it publishes.
 
+**Before any tag, build the job and runtime images and see each pass:**
+`make job-images runtime-images` (OCI archives in `bin/`, nothing pushed;
+`JOBS=2` caps the long compiles). No pull request's checks build them: CI
+and the kind e2e build the operator and tool images only, and the guard
+test (`images/images_test.go`) reads each Dockerfile without building it.
+So a Dockerfile that no longer builds is otherwise found by the release
+workflow, after the tag is pushed.
+
 ## Upgrade notes
 
 What a farm running an earlier build must do, or will notice, on upgrade.
