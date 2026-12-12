@@ -398,7 +398,10 @@ func (d *Daemon) Unpublish(ctx context.Context, volumeID, target string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		// The record is there and won't read: what it would say (the
+		// upper's partition, the view it was taken over) can't be known,
+		// so nothing is guessed, captured, moved or deleted.
+		return d.stranded(ctx, volumeID, target, fmt.Sprintf("the node's record of it (%s) could not be read (%v)", d.volumePath(volumeID), err), d.uppersOf(volumeID))
 	}
 	if err := d.unmountVolume(vol); err != nil {
 		return err

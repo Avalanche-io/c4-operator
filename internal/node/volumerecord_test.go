@@ -7,6 +7,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
@@ -22,7 +23,7 @@ func strandDaemon(t *testing.T) (*Daemon, func() []corev1.Event) {
 	s := runtime.NewScheme()
 	clientgoscheme.AddToScheme(s)
 	kc := fake.NewClientBuilder().WithScheme(s).Build()
-	d := &Daemon{Cfg: Config{Root: t.TempDir(), NodeName: "w1"}, Kube: kc, Log: logr.Discard()}
+	d := &Daemon{Cfg: Config{Root: t.TempDir(), NodeName: "w1", Namespace: "c4-system"}, Kube: kc, Log: logr.Discard()}
 	if err := os.MkdirAll(d.volDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,8 @@ func TestAnUnreadableRecordStrandsNothingAndSaysSo(t *testing.T) {
 		t.Fatalf("%d events after two tries, want one", len(evs))
 	}
 	e := evs[0]
-	if e.InvolvedObject.Kind != "Node" || e.InvolvedObject.Name != "w1" || e.Reason != "CaptureStranded" || e.Type != corev1.EventTypeWarning {
+	if e.Namespace != "c4-system" || e.InvolvedObject.Kind != "Node" || e.InvolvedObject.Name != "w1" || e.Reason != ReasonCaptureStranded ||
+		e.Type != corev1.EventTypeWarning || e.Related == nil || e.Related.Kind != "Pod" || e.Related.UID != "uid-7" {
 		t.Fatalf("the event: %+v", e)
 	}
 	for _, want := range []string{"w1", "vol-1", "uid-7", rec, upper, "nothing was captured"} {
@@ -130,4 +132,41 @@ func TestARecordlessVolumeWithOutputIsNotAbandoned(t *testing.T) {
 			t.Errorf("events for an empty upper: %+v", evs)
 		}
 	})
+}
+
+// The event outlives kubelet's retries and its own expiry: while the
+// volume stays stranded, a retry after strandEvery refreshes it (its count
+// and last time), and once it is gone (expired) the next one raises it
+// again, so a manager that was down or slow still finds it.
+func TestAStrandedEventIsRefreshedAndRaisedAgain(t *testing.T) {
+	d, events := strandDaemon(t)
+	now := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	was := strandNow
+	t.Cleanup(func() { strandNow = was })
+	strandNow = func() time.Time { return now }
+	rec := d.volumePath("vol-4")
+	os.WriteFile(rec, []byte("{"), 0o600)
+	upperWith(t, d, "show", "vol-4", func(u string) { os.WriteFile(filepath.Join(u, "a"), []byte("a"), 0o644) })
+	try := func() { d.Unpublish(context.Background(), "vol-4", strandTarget) }
+
+	try()
+	now = now.Add(time.Minute)
+	try() // within strandEvery: nothing more
+	if evs := events(); len(evs) != 1 || evs[0].Count != 1 {
+		t.Fatalf("after two tries a minute apart: %+v", evs)
+	}
+	now = now.Add(strandEvery)
+	try()
+	evs := events()
+	if len(evs) != 1 || evs[0].Count != 2 {
+		t.Fatalf("after strandEvery: %d events, count %d; want one, refreshed to 2", len(evs), evs[0].Count)
+	}
+	if err := d.Kube.Delete(context.Background(), &evs[0]); err != nil { // it expired
+		t.Fatal(err)
+	}
+	now = now.Add(strandEvery)
+	try()
+	if evs := events(); len(evs) != 1 || evs[0].Count != 1 || evs[0].Related == nil || evs[0].Related.UID != "uid-7" {
+		t.Fatalf("after it expired: %+v", evs)
+	}
 }
