@@ -786,3 +786,26 @@ func TestADirectoryMadeAgainInsideAReplacedOne(t *testing.T) {
 	}
 	// everyReader has checked the c4m library's own rule against Apply.
 }
+
+// A view holds no sequence: its records refuse one ("record entry … is a
+// sequence"), and building a view from a description asks that ranges be
+// expanded first. A patch that writes a range is refused as well, naming
+// it. Before, ApplyPatch and ApplyPatchFrom took the range line as a file
+// literally named "frame.[0001-0003].exr", sized and identified as the
+// range's ID list: a sequence silently turned into a file. Nothing the
+// operator writes carries one (capture, import and the node's changesets
+// list files).
+func TestAPatchWritingARangeIsRefused(t *testing.T) {
+	ctx := context.Background()
+	_, views, ram := buildChain(t, 3, 2)
+	src := StoreRecords(ram)
+	patch := c4m.NewManifest()
+	patch.AddEntry(&c4m.Entry{Name: "frame.[0001-0003].exr", IsSequence: true, Mode: 0o644, Size: 30,
+		C4ID: c4.Identify(strings.NewReader("an id list")), Timestamp: c4m.NullTimestamp()})
+	if _, err := ApplyPatch(ctx, views[0], patch, src); err == nil || !strings.Contains(err.Error(), "frame.[0001-0003].exr") {
+		t.Fatalf("ApplyPatch took a range: %v", err)
+	}
+	if _, err := ApplyPatchFrom(ctx, views[0], views[0], patch, src); err == nil {
+		t.Fatal("ApplyPatchFrom took a range")
+	}
+}
