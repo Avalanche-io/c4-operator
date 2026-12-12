@@ -26,6 +26,8 @@ import (
 
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/schema"
+
+	"github.com/Avalanche-io/c4/store"
 )
 
 // Kind is which of a person's keys on this machine.
@@ -153,7 +155,7 @@ func WriteFile(path string, data []byte) error {
 		os.Remove(tmp)
 		return err
 	}
-	return nil
+	return syncDir(filepath.Dir(path))
 }
 
 // publish puts data at path only if nothing is there, and only whole: it
@@ -167,8 +169,17 @@ func publish(path string, data []byte) error {
 		return err
 	}
 	defer os.Remove(tmp)
-	return os.Link(tmp, path)
+	if err := os.Link(tmp, path); err != nil {
+		return err
+	}
+	// The key's bytes were synced before the link; this makes the link
+	// itself durable. A key the farm has the public half of, absent from
+	// disk after a power loss, would need making and enrolling again.
+	return syncDir(filepath.Dir(path))
 }
+
+// syncDir is store.SyncDir; a test puts a failing one in its place.
+var syncDir = store.SyncDir
 
 // tempPrivate writes data to a new file of its own beside path, the
 // person's alone and synced, and answers its name.

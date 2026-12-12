@@ -21,6 +21,8 @@ import (
 	"github.com/absfs/switchfs"
 	"github.com/absfs/unionfs"
 
+	"github.com/Avalanche-io/c4/store"
+
 	"github.com/Avalanche-io/c4-operator/internal/capture"
 	"github.com/Avalanche-io/c4-operator/internal/layer"
 	"github.com/Avalanche-io/c4-operator/internal/view"
@@ -126,11 +128,9 @@ func (n *NFS) indexSidecar(v *view.View, lower absfs.FileSystem) (*basefs.Symlin
 		if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
 			return nil, err
 		}
-		tmp := filepath.Join(dir, ".git", "index.tmp")
-		if err := os.WriteFile(tmp, refreshed, 0o644); err != nil {
-			return nil, err
-		}
-		if err := os.Rename(tmp, filepath.Join(dir, ".git", "index")); err != nil {
+		// Durably: an index left short by a power loss makes git refuse
+		// the checkout until someone removes it by hand.
+		if err := writeDurable(filepath.Join(dir, ".git", "index"), refreshed); err != nil {
 			return nil, err
 		}
 	}
@@ -376,4 +376,22 @@ func (n *NFS) Unmount(_ context.Context, ws *Workspace) error {
 		return err
 	}
 	return os.RemoveAll(ws.Upper)
+}
+
+// writeDurable puts data at p whole and durably: core's durable writer (a
+// temp file of its own beside p, synced, renamed over it), then a sync of
+// the directory, which makes the rename durable.
+func writeDurable(p string, data []byte) error {
+	w, err := store.NewDurableWriter(p)
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(data); err != nil {
+		w.Abort()
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return store.SyncDir(filepath.Dir(p))
 }

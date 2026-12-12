@@ -261,3 +261,28 @@ func TestHelperMakeKey(t *testing.T) {
 	}
 	fmt.Printf("spki %x\n", k.SPKI())
 }
+
+// A key is made durably: its bytes are synced before it is linked into
+// place, and the link by a sync of the directory, so a key whose public
+// half the farm may already hold can't be absent from disk after a power
+// loss. A directory sync that fails is the making's error, and so is a
+// write's.
+func TestAKeyIsLinkedDurably(t *testing.T) {
+	was := syncDir
+	t.Cleanup(func() { syncDir = was })
+	synced := 0
+	syncDir = func(string) error { synced++; return nil }
+	s := Store{Dir: filepath.Join(t.TempDir(), "keys"), FileOnly: true}
+	if _, err := s.Key(Device); err != nil || synced == 0 {
+		t.Fatalf("making a key: %v, the directory synced %d times", err, synced)
+	}
+	failed := errors.New("the disk refused the sync")
+	syncDir = func(string) error { return failed }
+	s2 := Store{Dir: filepath.Join(t.TempDir(), "keys"), FileOnly: true}
+	if _, err := s2.Key(Device); !errors.Is(err, failed) {
+		t.Fatalf("a key whose link could not be made durable: %v", err)
+	}
+	if err := WriteFile(filepath.Join(t.TempDir(), "f"), []byte("x")); !errors.Is(err, failed) {
+		t.Fatalf("a write whose rename could not be made durable: %v", err)
+	}
+}
