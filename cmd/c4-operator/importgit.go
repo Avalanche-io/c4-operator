@@ -54,7 +54,9 @@ Push-driven modes (these need --out, which holds the last commit per ref):
   --post-receive         run as a git post-receive hook: read "<old> <new>
                          <ref>" lines and import each ref's new commits
   --listen ADDR          serve push webhooks (POST /import with ref and
-                         after), GET /refs and GET /commits/SHA
+                         after, signed or sent with the secret in
+                         $C4_WEBHOOK_SECRET, which it requires), GET /refs
+                         and GET /commits/SHA
 
 S3 shards take credentials from the standard AWS chain: the
 environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and, for
@@ -79,7 +81,7 @@ func runImportGit(args []string) error {
 	sinceLast := fs.Bool("since-last", false, "import only commits after the last one the mapping records for --ref")
 	postReceive := fs.Bool("post-receive", false, "run as a git post-receive hook")
 	listen := fs.String("listen", "", "serve push webhooks on this address, e.g. :8790")
-	secretEnv := fs.String("webhook-secret-env", "C4_WEBHOOK_SECRET", "environment variable holding the webhook secret (unset: no check)")
+	secretEnv := fs.String("webhook-secret-env", "C4_WEBHOOK_SECRET", "environment variable holding the webhook secret, which --listen requires")
 	fetch := fs.Bool("fetch", false, "git fetch origin before each import (the repository is a mirror of the git host)")
 	name := fs.String("name", "", "repository name a webhook may give in \"repo\" (default: the directory name)")
 	var shards listFlag

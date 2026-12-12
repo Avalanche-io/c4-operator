@@ -405,10 +405,15 @@ type pushEvent struct {
 //	GET  /refs            each ref's commit and view
 //	GET  /commits/<sha>   the mapping line of a commit
 //
-// With a secret, POST /import must carry a GitHub signature
-// (X-Hub-Signature-256), a GitLab token (X-Gitlab-Token), or
-// "Authorization: Bearer <secret>".
+// POST /import must carry a GitHub signature (X-Hub-Signature-256), a
+// GitLab token (X-Gitlab-Token), or "Authorization: Bearer <secret>". With
+// no secret the listener does not start: a push webhook that checks
+// nothing lets anyone who reaches it make the importer fetch and write the
+// project's store.
 func (s *importService) listen(ctx context.Context, addr, secret string) error {
+	if secret == "" {
+		return errors.New("import-git --listen needs a webhook secret: set C4_WEBHOOK_SECRET (or the variable --webhook-secret-env names) to the secret the git host signs or sends with each push")
+	}
 	srv := &http.Server{Addr: addr, Handler: s.handler(secret), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -533,9 +538,11 @@ func (s *importService) handler(secret string) http.Handler {
 	return mux
 }
 
+// authorized says whether a push request carries secret. An empty secret
+// authorizes nothing (listen refuses to start without one).
 func authorized(r *http.Request, body []byte, secret string) bool {
 	if secret == "" {
-		return true
+		return false
 	}
 	if sig := r.Header.Get("X-Hub-Signature-256"); sig != "" {
 		mac := hmac.New(sha256.New, []byte(secret))

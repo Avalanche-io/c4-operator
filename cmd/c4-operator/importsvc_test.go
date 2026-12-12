@@ -36,12 +36,13 @@ type pushRig struct {
 	st     *storeurl.Sharded
 	shards []string // the store's folders
 	env    []string
+	secret string // the webhook's; post sends it unless told otherwise
 }
 
 func newPushRig(t *testing.T) *pushRig {
 	t.Helper()
 	root := t.TempDir()
-	r := &pushRig{t: t, remote: filepath.Join(root, "remote.git"), work: filepath.Join(root, "work")}
+	r := &pushRig{t: t, remote: filepath.Join(root, "remote.git"), work: filepath.Join(root, "work"), secret: "rig-secret"}
 	r.env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -114,6 +115,9 @@ func (r *pushRig) commit(files map[string]string) string {
 func (r *pushRig) post(h http.Handler, body string, hdr map[string]string) (*httptest.ResponseRecorder, refResult) {
 	r.t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/import", strings.NewReader(body))
+	if hdr == nil {
+		req.Header.Set("Authorization", "Bearer "+r.secret)
+	}
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
@@ -130,7 +134,7 @@ func (r *pushRig) post(h http.Handler, body string, hdr map[string]string) (*htt
 
 func TestWebhookImportsOnlyNewCommits(t *testing.T) {
 	r := newPushRig(t)
-	h := r.svc.handler("")
+	h := r.svc.handler(r.secret)
 	r.commit(map[string]string{"a.txt": "a\n", "src/x.go": "package x\n"})
 	c2 := r.commit(map[string]string{"src/x.go": "package x // 2\n"})
 	r.git(r.work, "push", "-q", "origin", "main")
@@ -253,7 +257,7 @@ func TestPostReceive(t *testing.T) {
 // commit made, and most other cuts stopped the ref's imports for good.
 func TestTheNextPushAfterATornFile(t *testing.T) {
 	r := newPushRig(t)
-	h := r.svc.handler("")
+	h := r.svc.handler(r.secret)
 	chains := func() []byte {
 		t.Helper()
 		rec := httptest.NewRecorder()

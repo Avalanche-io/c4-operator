@@ -41,7 +41,7 @@ func newOrdinary(t *testing.T, chainMax int) *ordinary {
 	o := &ordinary{pushRig: r, log: &bytes.Buffer{}}
 	r.svc.log = o.log
 	r.svc.chainMax = chainMax
-	o.h = r.svc.handler("")
+	o.h = r.svc.handler(r.secret)
 	return o
 }
 

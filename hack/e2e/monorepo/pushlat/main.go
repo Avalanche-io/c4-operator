@@ -24,6 +24,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	crand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -111,13 +113,15 @@ func main() {
 	r.hookScript(hook.dir, fmt.Sprintf("exec %q import-git -post-receive -c4git-store %q -out %q %s\n",
 		r.bin, r.c4store, hook.mapping, r.storeFlags("shards-hook")))
 	port := freePort()
+	// The listener needs a webhook secret, and the hook sends it.
+	secret := randomHex(16)
 	r.hookScript(web.dir, fmt.Sprintf(`while read old new ref; do
-	curl -fsS -X POST -H 'Content-Type: application/json' -d "{\"ref\":\"$ref\",\"after\":\"$new\"}" http://127.0.0.1:%d/import >/dev/null
+	curl -fsS -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer %s' -d "{\"ref\":\"$ref\",\"after\":\"$new\"}" http://127.0.0.1:%d/import >/dev/null
 done
-`, port))
+`, secret, port))
 	listener := exec.Command(r.bin, append([]string{"import-git", "-listen", fmt.Sprintf("127.0.0.1:%d", port), "-repo", mirror, "-fetch",
 		"-c4git-store", r.c4store, "-out", web.mapping}, strings.Fields(r.storeFlags("shards-webhook"))...)...)
-	listener.Env = r.env
+	listener.Env = append(append([]string(nil), r.env...), "C4_WEBHOOK_SECRET="+secret)
 	logf, err := os.Create(r.path("listener.log"))
 	must(err)
 	listener.Stdout, listener.Stderr = logf, logf
@@ -369,4 +373,13 @@ func must(err error) {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// randomHex is n random bytes, hex: a webhook secret for one run.
+func randomHex(n int) string {
+	b := make([]byte, n)
+	if _, err := crand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
 }
