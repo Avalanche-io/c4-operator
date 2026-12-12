@@ -130,3 +130,25 @@ func TestHostRunnerHoldsItsUnitsKeys(t *testing.T) {
 		t.Fatal("the unit's key outlived its pod")
 	}
 }
+
+// A unit is given its key only when the key reads: after a power loss
+// unit.key can be an empty file under its name, and a unit started on it
+// would be told it has a key that signs nothing. It is started with no key
+// instead, as a unit its runner holds no key for is, until the runner
+// certifies it again.
+func TestAUnitIsGivenOnlyAKeyThatReads(t *testing.T) {
+	u := UnitDirsAt(t.TempDir())
+	if err := os.MkdirAll(u.Root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	subject, _ := json.Marshal(unitSubject{Namespace: "show", Job: "sh010", Pod: "sh010-u0", PodUID: "p1"})
+	if err := os.WriteFile(unitSubjectPath(u), subject, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(unitKeyPath(u), nil, 0o600); err != nil { // what a power loss left
+		t.Fatal(err)
+	}
+	if env := strings.Join(UnitEnv(u), "\n"); strings.Contains(env, "C4_UNIT_KEY=") {
+		t.Fatalf("a unit was given an empty key: %s", env)
+	}
+}
