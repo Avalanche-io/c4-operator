@@ -99,7 +99,7 @@ func TestNoteSkipsAReplacedPod(t *testing.T) {
 // queue's unit state shows it.
 func TestAFailedCaptureNotesItsError(t *testing.T) {
 	c, _ := notePod(t)
-	d := &Daemon{Kube: c}
+	d := &Daemon{Kube: c, Cfg: Config{Root: t.TempDir()}}
 	vol := &Volume{Namespace: "saltmarsh", Pod: "sm0140-light-v001-u3-x", PodUID: "u3"}
 	d.noteCaptureFailed(vol, errors.New("store refused the upload"))
 	var eg Egress

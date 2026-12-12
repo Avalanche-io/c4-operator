@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/Avalanche-io/c4"
+	"github.com/Avalanche-io/c4/store"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/capture"
@@ -95,16 +96,47 @@ func (d *Daemon) loadVolume(id string) (*Volume, error) {
 	return &v, nil
 }
 
+// saveVolume writes v's record durably: through core's durable writer (a
+// temp file of its own beside the record, synced, then renamed over it),
+// then a sync of the directory, which makes the rename durable. A record
+// is reported saved only once a power loss can't leave it short: the
+// record is what an unpublish finds the pod's upper by.
 func (d *Daemon) saveVolume(v *Volume) error {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	tmp := d.volumePath(v.ID) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	p := d.volumePath(v.ID)
+	w, err := store.NewDurableWriter(p)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, d.volumePath(v.ID))
+	if _, err := w.Write(data); err != nil {
+		w.Abort()
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	sync := d.syncDir
+	if sync == nil {
+		sync = store.SyncDir
+	}
+	return sync(filepath.Dir(p))
+}
+
+// recordAndMount records vol, then mounts it: the record comes first, so
+// an unpublish after a crash between the two still finds and cleans it,
+// and a record that can't be saved fails the publish before any mount.
+func (d *Daemon) recordAndMount(vol *Volume, lowers []string, upper, work string) error {
+	if err := d.saveVolume(vol); err != nil {
+		return err
+	}
+	mount := d.mount
+	if mount == nil {
+		mount = overlay.Mount
+	}
+	return mount(vol.Target, lowers, upper, work)
 }
 
 // Volumes lists the published volumes.
@@ -223,12 +255,7 @@ func (d *Daemon) Publish(ctx context.Context, req PublishRequest) (err error) {
 			return err
 		}
 	}
-	// Record the volume before mounting, so an unpublish after a crash
-	// between the two still finds and cleans it.
-	if err := d.saveVolume(vol); err != nil {
-		return err
-	}
-	if err := overlay.Mount(req.Target, pc.layers.Dirs(st), upper, work); err != nil {
+	if err := d.recordAndMount(vol, pc.layers.Dirs(st), upper, work); err != nil {
 		return err
 	}
 	pc.layers.Touch(st)
@@ -364,6 +391,12 @@ func (d *Daemon) buildStack(ctx context.Context, pc *projectCtx, target c4.ID, b
 func (d *Daemon) Unpublish(ctx context.Context, volumeID, target string) error {
 	vol, err := d.loadVolume(volumeID)
 	if errors.Is(err, os.ErrNotExist) {
+		// No record, but an upper that holds anything is a pod's output:
+		// kept and said, never unmounted over and answered done. An empty
+		// one has nothing to lose.
+		if held := d.uppersHolding(volumeID); len(held) > 0 {
+			return d.stranded(ctx, volumeID, target, "the node has no record of it, and its upper holds what the pod wrote", held)
+		}
 		if err := overlay.Unmount(target); err != nil {
 			return err
 		}
@@ -371,7 +404,10 @@ func (d *Daemon) Unpublish(ctx context.Context, volumeID, target string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		// The record is there and won't read: what it would say (the
+		// upper's partition, the view it was taken over) can't be known,
+		// so nothing is guessed, captured, moved or deleted.
+		return d.stranded(ctx, volumeID, target, fmt.Sprintf("the node's record of it (%s) could not be read (%v)", d.volumePath(volumeID), err), d.uppersOf(volumeID))
 	}
 	if err := d.unmountVolume(vol); err != nil {
 		return err

@@ -5,6 +5,7 @@ package unitact
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Avalanche-io/c4/store"
 
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
@@ -97,11 +100,18 @@ func (u Unit) Sign(out, act string, params map[string]any) (int, error) {
 		return 0, nil
 	}
 	path := filepath.Join(out, ".c4", "acts")
+	// The list is the record of what this unit signed: only a list that
+	// isn't there is empty. One that is there and won't be read is
+	// refused, and nothing is signed over it.
 	var acts []json.RawMessage
-	if b, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(b, &acts); err != nil {
-			return 0, fmt.Errorf("%s: %w", path, err)
-		}
+	list, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(list, &acts)
+	} else if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("the unit's list of signed acts (%s) could not be read (%v); nothing was changed", path, err)
 	}
 	if len(acts) >= Max {
 		return 0, fmt.Errorf("this attempt has signed %d acts, the most one may", Max)
@@ -142,7 +152,7 @@ func (u Unit) Sign(out, act string, params map[string]any) (int, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return 0, err
 	}
-	return len(acts), writeAtomic(path, data)
+	return len(acts), writeDurable(path, data)
 }
 
 // AwaitSeen waits until the farm has the unit's acts up to n
@@ -208,13 +218,21 @@ func NextNoteSeq(path string) int {
 	return 1
 }
 
-func writeAtomic(p string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+// writeDurable puts data at p whole and durably: through core's durable
+// writer (a temp file of its own beside p, synced, renamed over it), then
+// a sync of the directory, which makes the rename durable. The list is
+// read again after a power loss, and a short one stops the unit signing.
+func writeDurable(p string, data []byte) error {
+	w, err := store.NewDurableWriter(p)
+	if err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if _, err := w.Write(data); err != nil {
+		w.Abort()
 		return err
 	}
-	return os.Rename(tmp, p)
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return store.SyncDir(filepath.Dir(p))
 }

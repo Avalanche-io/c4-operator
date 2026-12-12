@@ -95,6 +95,11 @@ type Queue struct {
 	ctlChecked map[string]checkedRecord
 	// PolicyName names the policy in decision records.
 	PolicyName string
+	// Events reads events directly (the manager's API reader, not its
+	// cache): a node's CaptureStranded event, in the default namespace,
+	// is how a unit waiting for its capture learns its output was kept and
+	// can't be captured. Nil reads none.
+	Events client.Reader
 	// Actuators are the burst providers this manager runs an actuator for
 	// (--capacity-provider). A burst Pool naming another is never
 	// provisioned, and the queue says so on the Pool (notePools). Nil
@@ -219,6 +224,11 @@ type Queue struct {
 	// projectObjs are the Projects by name at the last tick, for their
 	// policy values (escalate.go).
 	projectObjs map[string]*c4v1.Project
+	// stranded is each pod's CaptureStranded message, by pod UID, kept
+	// while the pod is there: an event expires, the condition it raised
+	// does not. strandedRead says this tick has read the events.
+	stranded     map[types.UID]string
+	strandedRead bool
 	// told is the generation of each object a once-per-generation notice
 	// was given for (sayOnce), by "kind/name".
 	told map[string]int64
@@ -767,6 +777,7 @@ func (q *Queue) Tick(ctx context.Context) error {
 	q.loadPolicies(projects.Items)
 	q.approvals = approvals(crs.Items)
 	q.noteSubstitutes(jobs.Items, nsProject)
+	q.forgetStranded(pods.Items)
 	podsByJob := map[string][]*corev1.Pod{}
 	for i := range pods.Items {
 		p := &pods.Items[i]
@@ -1143,6 +1154,8 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 					v.finishing[idx] = true
 					if e := EgressOf(p); e != nil && e.Error != "" {
 						v.captureErr[idx] = e.Error
+					} else if msg := q.strandedMsg(ctx, p.UID); msg != "" {
+						v.captureErr[idx] = msg
 					}
 					continue
 				}
