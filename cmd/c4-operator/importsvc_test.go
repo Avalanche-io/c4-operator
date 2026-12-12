@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Avalanche-io/c4"
 
@@ -616,5 +617,24 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 	h.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/commits/"+goneCommit, nil))
 	if got.Code != http.StatusNotFound {
 		t.Fatalf("the commit whose line is gone: %d", got.Code)
+	}
+}
+
+// A push webhook that checks nothing would let anyone who can reach it
+// make the importer fetch and write the project's store. With no secret,
+// --listen refuses to start, saying where the secret comes from; and an
+// empty secret authorizes no request. Before, an unset secret meant "no
+// check": the listener served every request.
+func TestAWebhookListenerNeedsASecret(t *testing.T) {
+	r := newPushRig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	err := r.svc.listen(ctx, "127.0.0.1:0", "")
+	if err == nil || !strings.Contains(err.Error(), "C4_WEBHOOK_SECRET") {
+		t.Fatalf("a listener with no secret: %v, want a refusal naming where the secret comes from", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/import", strings.NewReader("{}"))
+	if authorized(req, []byte("{}"), "") {
+		t.Error("an empty secret authorized a request")
 	}
 }
