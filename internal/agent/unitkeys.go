@@ -71,7 +71,12 @@ func UnitEnv(u UnitDirs) []string {
 	if b, err := os.ReadFile(unitSubjectPath(u)); err != nil || json.Unmarshal(b, &s) != nil {
 		return env
 	}
-	if _, err := os.Stat(unitKeyPath(u)); err != nil {
+	// Only a key that reads: after a power loss unit.key can be an empty
+	// file under its name, and a unit given it would sign nothing. With
+	// none it runs as a unit its runner holds no key for.
+	if b, err := os.ReadFile(unitKeyPath(u)); err != nil {
+		return env
+	} else if _, err := provenance.HeldSigner(b); err != nil {
 		return env
 	}
 	return append(env, "C4_NAMESPACE="+s.Namespace, "C4_JOB="+s.Job, "C4_POD="+s.Pod, "C4_POD_UID="+s.PodUID, "C4_JOB_UID="+s.JobUID,
