@@ -299,7 +299,7 @@ func TestExportChainIsTheRecordedChain(t *testing.T) {
 		stdout := os.Stdout
 		os.Stdout = out
 		defer func() { os.Stdout = stdout }()
-		err = runImportGit([]string{"--repo", o.remote, "--store", o.shards[0], "--store", o.shards[1], "--out", o.svc.out, "--export-chain", ref})
+		err = runImportGit([]string{"--repo", o.remote, "--shard", o.shards[0], "--shard", o.shards[1], "--out", o.svc.out, "--export-chain", ref})
 		data, _ := os.ReadFile(out.Name())
 		return data, err
 	}

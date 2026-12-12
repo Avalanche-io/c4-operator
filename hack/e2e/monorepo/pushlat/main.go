@@ -202,7 +202,7 @@ func (r *rig) shards(name string) *storeurl.Sharded {
 func (r *rig) storeFlags(name string) string {
 	var f []string
 	for _, s := range []string{"a", "b", "c"} {
-		f = append(f, "-store", r.path(filepath.Join(name, s)))
+		f = append(f, "-shard", r.path(filepath.Join(name, s)))
 	}
 	return strings.Join(f, " ")
 }
@@ -215,7 +215,7 @@ func (r *rig) hookScript(bare, body string) {
 func (r *rig) run(name string, args ...string) {
 	var flat []string
 	for _, a := range args {
-		if strings.HasPrefix(a, "-store ") {
+		if strings.HasPrefix(a, "-shard ") {
 			flat = append(flat, strings.Fields(a)...)
 			continue
 		}

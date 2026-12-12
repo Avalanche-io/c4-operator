@@ -27,7 +27,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 shards() {
 	local d=$1
 	mkdir -p "$d/a" "$d/b" "$d/c"
-	echo "-store $d/a -store $d/b -store $d/c"
+	echo "-shard $d/a -shard $d/b -shard $d/c"
 }
 
 echo "== generate (seed 1, 150 services, 400 commits)"

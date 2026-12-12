@@ -4,7 +4,7 @@ Measured 2026-10-16 on branch `v2-gitimport`.
 
 Tools: git 2.55.0, go 1.26.7, c4git 1.0.18 (`go install
 github.com/Avalanche-io/c4git/cmd/c4git@latest`). Store: three c4 TreeStore
-shards on local disk, given as three `-store` flags, so objects spread by
+shards on local disk, given as three `-shard` flags, so objects spread by
 rendezvous hashing exactly as they would over three S3 buckets.
 
 ## Commands
@@ -27,15 +27,15 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 bin/monorepo -out $OUT/repo -c4git bin/c4git -seed 1 -services 150 -commits 400
 bin/c4-operator import-git -repo $OUT/repo \
-    -store $OUT/shards/a -store $OUT/shards/b -store $OUT/shards/c -out $OUT/map.jsonl
+    -shard $OUT/shards/a -shard $OUT/shards/b -shard $OUT/shards/c -out $OUT/map.jsonl
 c4 log $OUT/map.jsonl.chains/refs_heads_main.c4m   # compared with the mapping's views
 # sampled checkouts: git worktree add (c4git smudge), then c4-operator tree-id
 bin/pushlat -repo $OUT/repo -out $OUT/pushlat -bin bin -small 30 -assets 10 -asset-mb 3
-bin/c4-operator import-git -repo $OUT/repo -store ... -out $OUT/map-again.jsonl -quiet
+bin/c4-operator import-git -repo $OUT/repo -shard ... -out $OUT/map-again.jsonl -quiet
 bin/measure -repo $OUT/repo -runs 3
-bin/c4-operator import-git -repo $OUT/repo -rev HEAD~100 -store ... -out $OUT/map-inc.jsonl -quiet
-bin/c4-operator import-git -repo $OUT/repo -store ... -out $OUT/map-inc.jsonl -quiet
-bin/c4-operator import-git -repo $OUT/repo -max-commits 50 -store ... -quiet
+bin/c4-operator import-git -repo $OUT/repo -rev HEAD~100 -shard ... -out $OUT/map-inc.jsonl -quiet
+bin/c4-operator import-git -repo $OUT/repo -shard ... -out $OUT/map-inc.jsonl -quiet
+bin/c4-operator import-git -repo $OUT/repo -max-commits 50 -shard ... -quiet
 bin/monorepo -out $OUT/repo-large -c4git bin/c4git -seed 1 -services 600 -commits 400 \
     -asset-min-mb 1 -asset-max-mb 1
 bin/monorepo -out $OUT/repo-teams -c4git bin/c4git -seed 1 -services 600 -teams 24 \
