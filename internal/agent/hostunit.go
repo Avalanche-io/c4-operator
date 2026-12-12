@@ -169,11 +169,12 @@ func (r *Runner) relay(ctx context.Context, p *corev1.Pod, u UnitDirs) error {
 		r.relays[p.UID] = st
 	}
 	// A control's act is on the pod before the control is: c4-unit signs
-	// before it writes, so the notes are read first and the acts after them
-	// (every note read has its act in the list read after it), and the
-	// acts are relayed first; a failed acts relay ends the pass before any
-	// note goes.
+	// before it writes, so the notes and the safe point (whose wait is a
+	// control) are read first and the acts after them (every control read
+	// has its act in the list read after it), and the acts are relayed
+	// first; a failed acts relay ends the pass before any control goes.
 	notes := node.ReadUnitNotes(u.Out)
+	sp, spOK := readSafepoint(u.Out) // a control too: read before the acts
 	if r.betweenRelayReads != nil {
 		r.betweenRelayReads()
 	}
@@ -189,7 +190,7 @@ func (r *Runner) relay(ctx context.Context, p *corev1.Pod, u UnitDirs) error {
 	if err := r.relaySteer(ctx, p, u, st, notes); err != nil {
 		return err
 	}
-	if sp, ok := readSafepoint(u.Out); ok && sp.Seq > st.asked {
+	if spOK && sp.Seq > st.asked {
 		note, _ := json.Marshal(sp)
 		if err := r.annotate(ctx, p, map[string]string{c4v1.AnnotationSafepoint: string(note)}); err != nil {
 			return err

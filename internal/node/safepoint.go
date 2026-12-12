@@ -116,16 +116,18 @@ func (d *Daemon) safepointsOnce(ctx context.Context, relays map[string]*spRelay)
 		r.seen = true
 		upper, _ := d.volumeDirs(v.Partition, v.ID)
 		// A control's act is on the pod before the control is: c4-unit
-		// signs before it writes, so the notes are read first and the acts
-		// after them (every note read has its act in the list read after
-		// it), the acts are relayed every pass, and the notes only in a
-		// pass whose acts relay held.
+		// signs before it writes, so the notes and the safe point (whose
+		// wait is a control) are read first and the acts after them
+		// (every control read has its act in the list read after it), the
+		// acts are relayed every pass, and the controls only in a pass
+		// whose acts relay held.
 		notes := ReadUnitNotes(upper)
+		sp, spOK := ReadSafepoint(upper)
 		if d.betweenRelayReads != nil {
 			d.betweenRelayReads()
 		}
 		actsHeld := d.relayActs(ctx, v.Namespace, v.Pod, v.PodUID, upper, r)
-		if sp, ok := ReadSafepoint(upper); ok && sp.Seq > r.asked {
+		if spOK && actsHeld && sp.Seq > r.asked {
 			note := SafepointNote{Seq: sp.Seq, At: sp.At, Checkpoint: sp.Checkpoint, Wait: sp.Wait}
 			if d.setPodNote(ctx, v.Namespace, v.Pod, v.PodUID, c4v1.AnnotationSafepoint, note) {
 				r.asked = sp.Seq
