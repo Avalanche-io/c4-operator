@@ -39,8 +39,9 @@ const ExecMode = 0o755
 // a canonical value, like ExecMode, not an observation.
 const LinkMode = os.ModeSymlink | 0o777
 
-// emptyID is the ID of the empty listing: an empty directory's ID.
-var emptyID = c4.Identify(strings.NewReader(""))
+// emptyID is the ID of the empty listing, an empty directory's ID: the
+// C4 ID of zero bytes, core's EmptyContentID.
+var emptyID = c4m.EmptyContentID
 
 // EmptyID returns the ID of an empty directory.
 func EmptyID() c4.ID { return emptyID }
