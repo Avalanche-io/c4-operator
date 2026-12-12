@@ -130,7 +130,7 @@ done
 		listener.Process.Signal(syscall.SIGINT)
 		listener.Wait()
 	}()
-	waitHTTP(port)
+	waitHTTP(port, secret)
 
 	work := r.path("work")
 	r.git("", "clone", "-q", "-c", "filter.c4.clean="+r.c4git+" clean %f", "-c", "filter.c4.smudge="+r.c4git+" smudge %f",
@@ -357,12 +357,19 @@ func freePort() int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-func waitHTTP(port int) {
+// waitHTTP waits until the listener serves GET /refs to the secret.
+func waitHTTP(port int, secret string) {
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/refs", port), nil)
+	must(err)
+	req.Header.Set("Authorization", "Bearer "+secret)
 	for range 200 {
-		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/refs", port))
+		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
 			resp.Body.Close()
-			return
+			if resp.StatusCode == http.StatusOK {
+				return
+			}
+			log.Fatalf("listener: GET /refs: %s", resp.Status)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

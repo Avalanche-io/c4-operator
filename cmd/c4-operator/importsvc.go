@@ -405,11 +405,11 @@ type pushEvent struct {
 //	GET  /refs            each ref's commit and view
 //	GET  /commits/<sha>   the mapping line of a commit
 //
-// POST /import must carry a GitHub signature (X-Hub-Signature-256), a
+// Every request must carry a GitHub signature (X-Hub-Signature-256), a
 // GitLab token (X-Gitlab-Token), or "Authorization: Bearer <secret>". With
 // no secret the listener does not start: a push webhook that checks
 // nothing lets anyone who reaches it make the importer fetch and write the
-// project's store.
+// project's store, and its reads give out the project's listing.
 func (s *importService) listen(ctx context.Context, addr, secret string) error {
 	if secret == "" {
 		return errors.New("import-git --listen needs a webhook secret: set C4_WEBHOOK_SECRET (or the variable --webhook-secret-env names) to the secret the git host signs or sends with each push")
@@ -429,13 +429,9 @@ func (s *importService) listen(ctx context.Context, addr, secret string) error {
 func (s *importService) handler(secret string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /import", func(w http.ResponseWriter, r *http.Request) {
-		body, err := io.ReadAll(io.LimitReader(r.Body, 25<<20))
+		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		if !authorized(r, body, secret) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
 		if ev := r.Header.Get("X-GitHub-Event"); ev != "" && ev != "push" {
@@ -535,7 +531,22 @@ func (s *importService) handler(secret string) http.Handler {
 		}
 		http.NotFound(w, r)
 	})
-	return mux
+	// Every route needs the secret, the reads as well as the push: /chains
+	// gives the project's whole listing, and a listener that takes pushes
+	// from a hosted git service is reachable from outside.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(io.LimitReader(r.Body, 25<<20))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if !authorized(r, body, secret) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // authorized says whether a push request carries secret. An empty secret

@@ -64,7 +64,7 @@ func (o *ordinary) empty() string {
 func (o *ordinary) served(what, branch string) {
 	o.t.Helper()
 	rec := httptest.NewRecorder()
-	o.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/chains/refs/heads/"+branch, nil))
+	o.h.ServeHTTP(rec, rigGet("/chains/refs/heads/"+branch))
 	if rec.Code == http.StatusNotFound {
 		return
 	}
@@ -208,7 +208,7 @@ func TestOrdinaryGitUseNeverNeedsARepair(t *testing.T) {
 func (o *ordinary) head(path string) (int, string) {
 	o.t.Helper()
 	rec := httptest.NewRecorder()
-	o.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/chains/"+path, nil))
+	o.h.ServeHTTP(rec, rigGet("/chains/"+path))
 	if rec.Code != http.StatusOK {
 		return rec.Code, ""
 	}
@@ -392,7 +392,7 @@ func TestAMappingWhoseCountsSkipANumber(t *testing.T) {
 		t.Fatalf("the file with the fragment in it was not made again: %q", o.log)
 	}
 	rec := httptest.NewRecorder()
-	o.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/chains/refs/heads/main", nil))
+	o.h.ServeHTTP(rec, rigGet("/chains/refs/heads/main"))
 	c, err := view.ReadChain(rec.Body.Bytes())
 	if err != nil || len(c.Sections) != 6 || c.Base != view.EmptyID() {
 		t.Fatalf("the chain served: %d, %d sections (%v), want one for each of the six commits", rec.Code, len(c.Sections), err)
@@ -713,7 +713,7 @@ func missingLinesAcross(t *testing.T, empties int) {
 func (o *ordinary) refs() map[string]map[string]string {
 	o.t.Helper()
 	rec := httptest.NewRecorder()
-	o.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/refs", nil))
+	o.h.ServeHTTP(rec, rigGet("/refs"))
 	out := map[string]map[string]string{}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		o.t.Fatalf("GET /refs: %d %s", rec.Code, rec.Body)
@@ -775,7 +775,7 @@ func TestACommitTheLibraryCannotReadBackIsRefused(t *testing.T) {
 	o.git(o.work, "checkout", "-q", "main")
 	o.ok("main once the library reads it", "main")
 	rec := httptest.NewRecorder()
-	o.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/chains/refs/heads/main", nil))
+	o.h.ServeHTTP(rec, rigGet("/chains/refs/heads/main"))
 	c, err := view.ReadChain(rec.Body.Bytes())
 	if err != nil {
 		t.Fatalf("the chain of main: %d %v", rec.Code, err)

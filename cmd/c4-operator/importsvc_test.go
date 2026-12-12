@@ -42,7 +42,7 @@ type pushRig struct {
 func newPushRig(t *testing.T) *pushRig {
 	t.Helper()
 	root := t.TempDir()
-	r := &pushRig{t: t, remote: filepath.Join(root, "remote.git"), work: filepath.Join(root, "work"), secret: "rig-secret"}
+	r := &pushRig{t: t, remote: filepath.Join(root, "remote.git"), work: filepath.Join(root, "work"), secret: rigSecret}
 	r.env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -168,7 +168,7 @@ func TestWebhookImportsOnlyNewCommits(t *testing.T) {
 		t.Fatalf("new branch: %+v", res)
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/refs", nil))
+	h.ServeHTTP(rec, rigGet("/refs"))
 	var refs map[string]map[string]string
 	json.Unmarshal(rec.Body.Bytes(), &refs)
 	if refs["refs/heads/feature"]["commit"] != c4 || refs["refs/heads/main"]["view"] != res.View {
@@ -178,7 +178,7 @@ func TestWebhookImportsOnlyNewCommits(t *testing.T) {
 	// Deleting the branch unpublishes it.
 	r.post(h, `{"ref":"refs/heads/feature","after":"0000000000000000000000000000000000000000"}`, nil)
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/refs", nil))
+	h.ServeHTTP(rec, rigGet("/refs"))
 	refs = nil
 	json.Unmarshal(rec.Body.Bytes(), &refs)
 	if _, ok := refs["refs/heads/feature"]; ok || len(refs) != 1 {
@@ -186,7 +186,7 @@ func TestWebhookImportsOnlyNewCommits(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/commits/"+c3, nil))
+	h.ServeHTTP(rec, rigGet("/commits/"+c3))
 	var line gitimport.Commit
 	json.Unmarshal(rec.Body.Bytes(), &line)
 	if rec.Code != http.StatusOK || line.Commit != c3 || line.View.IsNil() {
@@ -261,7 +261,7 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 	chains := func() []byte {
 		t.Helper()
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/chains/refs/heads/main", nil))
+		h.ServeHTTP(rec, rigGet("/chains/refs/heads/main"))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /chains: %d %s", rec.Code, rec.Body)
 		}
@@ -410,7 +410,7 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 	refs := func() map[string]map[string]string {
 		t.Helper()
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/refs", nil))
+		h.ServeHTTP(rec, rigGet("/refs"))
 		out := map[string]map[string]string{}
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 			t.Fatalf("GET /refs: %d %s", rec.Code, rec.Body)
@@ -502,7 +502,7 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 		os.Remove(object(rc.Changesets[lost]))
 		os.Remove(chainPath)
 		got := httptest.NewRecorder()
-		h.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/chains/refs/heads/main", nil))
+		h.ServeHTTP(got, rigGet("/chains/refs/heads/main"))
 		if got.Code == http.StatusOK || !strings.Contains(got.Body.String(), rc.Changesets[lost].String()) || !strings.Contains(got.Body.String(), fmt.Sprintf("(mapping line %d) cannot be read from the store", rc.Lines[lost])) || !strings.Contains(got.Body.String(), "The next import of the ref makes it again") {
 			t.Fatalf("%s, a reader: %d %s", what, got.Code, got.Body)
 		}
@@ -576,7 +576,7 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 		t.Fatalf("a line of zeros in the middle of the mapping: %d %s", rec.Code, rec.Body)
 	}
 	got := httptest.NewRecorder()
-	h.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/chains/refs/heads/dev", nil))
+	h.ServeHTTP(got, rigGet("/chains/refs/heads/dev"))
 	if got.Code == http.StatusOK {
 		t.Fatal("a reader was served a chain from a mapping that does not read")
 	}
@@ -618,7 +618,7 @@ func TestTheNextPushAfterATornFile(t *testing.T) {
 		t.Fatalf("the chain recorded after a line went: %d changesets from %s", len(now.Changesets), now.Base)
 	}
 	got = httptest.NewRecorder()
-	h.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/commits/"+goneCommit, nil))
+	h.ServeHTTP(got, rigGet("/commits/"+goneCommit))
 	if got.Code != http.StatusNotFound {
 		t.Fatalf("the commit whose line is gone: %d", got.Code)
 	}
@@ -648,6 +648,17 @@ func TestAWebhookListenerNeedsASecret(t *testing.T) {
 // is reachable from outside, and /chains gives the project's whole
 // listing (every name, size and C4 ID), /refs every branch's commit and
 // view, /commits a commit's mapping line.
+
+// rigSecret is every push rig's webhook secret.
+const rigSecret = "rig-secret"
+
+// rigGet is a GET of the listener carrying the rig's secret.
+func rigGet(path string) *http.Request {
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer "+rigSecret)
+	return req
+}
+
 func TestTheListenersReadsNeedTheSecret(t *testing.T) {
 	r := newPushRig(t)
 	c := r.commit(map[string]string{"a.txt": "a\n"})
