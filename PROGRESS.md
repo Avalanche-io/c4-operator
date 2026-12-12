@@ -551,11 +551,15 @@ The repository is public at
 
 ## Open questions for the maintainer
 
-1. **Release path.** c4 is pinned to the master pseudo-version
-   `v1.0.17-0.20261016134402-db4c7bec2376` (db4c7be) until a c4 release carries
-   what the operator uses; expect to re-pin after the v1.1 re-scope, because
-   packages may move. See "c4 dependencies and the release plan" below. The
-   image registry path is also open (blocker 3).
+1. **Release path.** c4 is pinned to a pseudo-version of core's `master`
+   (`v1.0.17-0.20261117130123-f1bbcda26bc4`, f1bbcda), which is in no release.
+   The question that stood here, re-pinning after a re-scope of core, no longer
+   applies: since the maintainer's decision of 2026-11-24, core's releases
+   continue from its release line. What remains is work, not a decision: the
+   operator moves its pin onto that line, re-making or dropping what it uses
+   from `master` (corrected 2026-12-12; this item had said "expect to re-pin
+   after the v1.1 re-scope" and named the earlier pin db4c7be). The image
+   registry path is still open (blocker 3).
 2. **Billing model.** Usage is metered as cluster-hours, container-hours and
    GPU-hours (the HUD shows them; a signed ledger is designed, not built), and
    DESIGN.md section 12 allows fixed production windows instead. Which to offer,
