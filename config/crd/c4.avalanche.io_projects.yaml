@@ -415,7 +415,7 @@ spec:
             - message: 'Shared isolation needs a sharingGroup: the group whose caches
                 the project shares (without one it would be Strict)'
               rule: '!has(self.isolation) || self.isolation != ''Shared'' || (has(self.sharingGroup)
-                && self.sharingGroup != '''')'
+                && size(self.sharingGroup) > 0)'
           status:
             description: ProjectStatus reports validation.
             properties:
