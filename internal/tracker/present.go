@@ -39,6 +39,12 @@ type LinkState struct {
 	// the pools' currency: slot time at their pools' rates and model
 	// tokens at their prices. 0: not priced.
 	Spend float64
+	// SpendIncomplete, when set, says Spend is at least what it shows: a
+	// model unit's usage could not be read from some time on (the job's
+	// spend.incomplete). No adapter says it on the tracker yet: a
+	// currency field holds a number, and how a tracker should show "at
+	// least" is a product choice not made.
+	SpendIncomplete string
 	// SpendOn is where the Tracker's spend field is written, and
 	// SpendTotal what goes there: the entity's parent (a Task's Shot) and
 	// the total of every link on it, a total that names no one person.

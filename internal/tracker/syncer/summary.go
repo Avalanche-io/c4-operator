@@ -39,13 +39,16 @@ type Summary struct {
 	// ETA is the finish a person is shown (p80 when the band has it, else
 	// p90); nil when the job has none.
 	ETA *time.Time
-	// Spend is the job's spend so far (Job.Spend), in the pools' currency.
-	Spend    float64
-	Risk     string
-	Deadline *time.Time
-	Source   string // the deadline's source: spec, suggested, class
-	Mode     string // Pinned, Suggested or Tracking
-	Output   string // the output view's C4 ID, once there is one
+	// Spend is the job's spend so far (Job.Spend), in the pools' currency;
+	// SpendIncomplete, when set, says it is at least that (Job.Spend's
+	// incomplete).
+	Spend           float64
+	SpendIncomplete string
+	Risk            string
+	Deadline        *time.Time
+	Source          string // the deadline's source: spec, suggested, class
+	Mode            string // Pinned, Suggested or Tracking
+	Output          string // the output view's C4 ID, once there is one
 }
 
 // Summarize reduces a job. review names the job's wait the tracker serves;
@@ -72,6 +75,9 @@ func Summarize(j *api.Job, review string, reworking bool) Summary {
 		}
 	}
 	s.Spend = jobSpend(j)
+	if j.Spend != nil {
+		s.SpendIncomplete = j.Spend.Incomplete
+	}
 	for i := range j.Waits {
 		w := &j.Waits[i]
 		if w.Do == "" && w.Since != nil && review != "" && w.Name == review {

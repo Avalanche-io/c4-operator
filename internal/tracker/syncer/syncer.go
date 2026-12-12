@@ -79,10 +79,12 @@ type Syncer struct {
 	// names none (nil: UTC).
 	Loc *time.Location
 
-	mu    sync.Mutex
-	conns map[string]*conn
-	seen  *deliveries
-	kick  chan struct{}
+	mu sync.Mutex
+	// spendSaid is the incomplete-spend note last logged, by link.
+	spendSaid map[string]string
+	conns     map[string]*conn
+	seen      *deliveries
+	kick      chan struct{}
 }
 
 // conn is the live state of one Tracker: its adapter and rate bucket, and
@@ -1007,7 +1009,10 @@ func (s *Syncer) baseState(l *c4v1.TrackerLink) tracker.LinkState {
 func (s *Syncer) linkState(l *c4v1.TrackerLink, sum Summary) tracker.LinkState {
 	ls := s.baseState(l)
 	ls.State, ls.Words, ls.Title, ls.Why = sum.State, sum.Words(), sum.Title(nil), sum.Why
-	ls.Spend = spentBefore(l) + sum.Spend
+	ls.Spend, ls.SpendIncomplete = spentBefore(l)+sum.Spend, sum.SpendIncomplete
+	if sum.SpendIncomplete != "" {
+		s.sayIncompleteSpend(l, sum)
+	}
 	ls.Active, ls.ETA, ls.AtRisk, ls.Deadline = sum.Active(), sum.ETA, sum.AtRisk(), sum.Deadline
 	ls.DeadlineSource = deadlineSource(sum)
 	if w := sum.Wait; w != nil {
@@ -1863,4 +1868,22 @@ func (s *Syncer) confirmation(ctx context.Context, t *c4v1.Tracker, u, person st
 		return "", false
 	}
 	return tp.Spec.Accepted.Record, true
+}
+
+// sayIncompleteSpend logs, once per link and note, that the spend the
+// tracker is given is at least what it shows: the tracker's field holds a
+// number and can't say so.
+func (s *Syncer) sayIncompleteSpend(l *c4v1.TrackerLink, sum Summary) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := l.Namespace + "/" + l.Name
+	if s.spendSaid == nil {
+		s.spendSaid = map[string]string{}
+	}
+	if s.spendSaid[key] == sum.SpendIncomplete {
+		return
+	}
+	s.spendSaid[key] = sum.SpendIncomplete
+	s.Log.Info("writing an incomplete spend: the tracker shows it as a total", "link", key, "job", l.Spec.Target.WorkJob,
+		"spend", sum.Spend, "incomplete", sum.SpendIncomplete)
 }
