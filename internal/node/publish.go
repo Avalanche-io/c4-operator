@@ -16,10 +16,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/Avalanche-io/c4"
-	"github.com/Avalanche-io/c4/store"
 
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/capture"
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 	"github.com/Avalanche-io/c4-operator/internal/layer"
 	"github.com/Avalanche-io/c4-operator/internal/metrics"
 	"github.com/Avalanche-io/c4-operator/internal/overlay"
@@ -106,23 +106,7 @@ func (d *Daemon) saveVolume(v *Volume) error {
 	if err != nil {
 		return err
 	}
-	p := d.volumePath(v.ID)
-	w, err := store.NewDurableWriter(p)
-	if err != nil {
-		return err
-	}
-	if _, err := w.Write(data); err != nil {
-		w.Abort()
-		return err
-	}
-	if err := w.Close(); err != nil {
-		return err
-	}
-	sync := d.syncDir
-	if sync == nil {
-		sync = store.SyncDir
-	}
-	return sync(filepath.Dir(p))
+	return durable.WriteFile(d.volumePath(v.ID), data, 0o600, d.syncDir)
 }
 
 // recordAndMount records vol, then mounts it: the record comes first, so

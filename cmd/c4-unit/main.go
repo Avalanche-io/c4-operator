@@ -937,7 +937,7 @@ func addUsage(path, model string, input, output, cacheRead, cacheWrite int64, co
 		u.CostSource = source
 	}
 	b, _ := json.Marshal(u)
-	return durable.WriteFile(path, append(b, '\n'), nil)
+	return durable.WriteFile(path, append(b, '\n'), 0o644, nil) // usage.json's mode, as before
 }
 
 // usageUnreadable is addUsage's refusal of a usage file it can't read.

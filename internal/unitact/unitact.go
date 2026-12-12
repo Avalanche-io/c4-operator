@@ -14,8 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Avalanche-io/c4/store"
-
+	"github.com/Avalanche-io/c4-operator/internal/durable"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
 
@@ -152,7 +151,7 @@ func (u Unit) Sign(out, act string, params map[string]any) (int, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return 0, err
 	}
-	return len(acts), writeDurable(path, data)
+	return len(acts), durable.WriteFile(path, data, 0o600, nil) // read by the unit's account or root
 }
 
 // AwaitSeen waits until the farm has the unit's acts up to n
@@ -216,23 +215,4 @@ func NextNoteSeq(path string) int {
 		return len(notes) + 1
 	}
 	return 1
-}
-
-// writeDurable puts data at p whole and durably: through core's durable
-// writer (a temp file of its own beside p, synced, renamed over it), then
-// a sync of the directory, which makes the rename durable. The list is
-// read again after a power loss, and a short one stops the unit signing.
-func writeDurable(p string, data []byte) error {
-	w, err := store.NewDurableWriter(p)
-	if err != nil {
-		return err
-	}
-	if _, err := w.Write(data); err != nil {
-		w.Abort()
-		return err
-	}
-	if err := w.Close(); err != nil {
-		return err
-	}
-	return store.SyncDir(filepath.Dir(p))
 }
