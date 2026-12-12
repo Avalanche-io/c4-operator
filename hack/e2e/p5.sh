@@ -96,8 +96,17 @@ until curl -sf "http://127.0.0.1:$HUD_PORT/api/v1/snapshot" >/dev/null; do sleep
 
 log "t=0: renders, a CI change and two training runs"
 T0=$(now)
+# The reclaim (show-a taking its nominal GPU quota back) stops the running
+# unit with the least work to lose: the least time since its start or last
+# checkpoint (work/sched lostWork), then the lower unit name. With both runs
+# checkpointing every 50 steps (10 s) that came down to which checkpointed
+# last, a coin a second's skew between their submissions flipped (p6's
+# answer 9). train-upres never checkpoints (every 100000 steps, past its
+# 1200), so once both have run longer than train-denoise's 10 s interval
+# (the reclaim comes about a minute in), train-denoise always has less to
+# lose and is the one that yields.
 workjob show-b train-denoise ml 0 gpu 'ranks: "4", steps: "1200", checkpointEvery: "50", estimateSeconds: "250", turnaround: "24h"' c4e2e train --dir /data/train --step 200ms
-workjob show-b train-upres ml 0 gpu 'ranks: "4", steps: "1200", checkpointEvery: "50", estimateSeconds: "250", turnaround: "24h"' c4e2e train --dir /data/train --step 200ms
+workjob show-b train-upres ml 0 gpu 'ranks: "4", steps: "1200", checkpointEvery: "100000", estimateSeconds: "250", turnaround: "24h"' c4e2e train --dir /data/train --step 200ms
 workjob show-a sh010-comp-v003 render 420 cpu 'frames: "1001-1096", order: binary, estimateSeconds: "8"' c4e2e frame --out /show/renders/sh010 --cost 6s --heavy 1040-1052:4
 workjob show-b sh020-light-v002 render 540 cpu 'frames: "1001-1072", order: binary, estimateSeconds: "8"' c4e2e frame --out /show/renders/sh020 --cost 8s
 workjob show-a ci-change-4521 ci 0 cpu 'shards: "16", latencyTarget: "4m", estimateSeconds: "20", change: "4521"' c4e2e shard --mean 20s --flaky 0.1
