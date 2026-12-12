@@ -218,3 +218,54 @@ func TestACaptureErrorTakesNoOtherReasonsPlace(t *testing.T) {
 		}
 	}
 }
+
+// A unit waiting for its capture whose node says, by a CaptureStranded
+// event naming the pod as its related object, that it kept the output and
+// could not capture it (its record of the volume won't read, or there is
+// none), needs a person, with the node's message. Another pod's event
+// changes nothing, and once raised the condition stays when the event goes
+// (events expire). Before, such a unit waited as finishing with nobody
+// told.
+func TestAStrandedCaptureNeedsAPerson(t *testing.T) {
+	ns, q, now, _ := graphFarm(t)
+	q.Events = k8s
+	p := capturedJob(t, ns, q, now, "stranded")
+	*now = now.Add(time.Minute)
+	finish(t, p, corev1.PodSucceeded, *now, 50*time.Second, nil)
+	ctx := context.Background()
+	if err := k8s.Get(ctx, client.ObjectKeyFromObject(p), p); err != nil {
+		t.Fatal(err)
+	}
+	event := func(name string, uid types.UID) *corev1.Event {
+		ev := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: ns + "-" + name},
+			InvolvedObject: corev1.ObjectReference{APIVersion: "v1", Kind: "Node", Name: "w1"},
+			Related:        &corev1.ObjectReference{APIVersion: "v1", Kind: "Pod", UID: uid},
+			Type:           corev1.EventTypeWarning, Reason: "CaptureStranded",
+			Message: "on node w1, volume vol-1 of pod UID " + string(uid) + ": the node's record of it could not be read, so nothing was captured; it is kept, untouched, at /var/lib/c4/p/show/vols/vol-1/upper. Copy it out from the node to keep it."}
+		if err := k8s.Create(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+		return ev
+	}
+	needs := func() *metav1.Condition {
+		*now = now.Add(statusEvery)
+		tick(t, q)
+		return meta.FindStatusCondition(get(t, ns, "stranded").Status.Conditions, c4v1.ConditionNeedsPerson)
+	}
+
+	event("other", "some-other-pod")
+	if c := needs(); c != nil {
+		t.Fatalf("another pod's event: %s %s", c.Reason, c.Message)
+	}
+	mine := event("mine", p.UID)
+	c := needs()
+	if c == nil || c.Reason != c4v1.NeedsCapture || !strings.Contains(c.Message, "kept, untouched, at /var/lib/c4/p/show/vols/vol-1/upper") {
+		t.Fatalf("a stranded capture: %+v", c)
+	}
+	if err := k8s.Delete(ctx, mine); err != nil { // it expired
+		t.Fatal(err)
+	}
+	if c := needs(); c == nil || c.Reason != c4v1.NeedsCapture {
+		t.Fatalf("after the event went: %+v", c)
+	}
+}

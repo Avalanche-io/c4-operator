@@ -283,7 +283,7 @@ func runManager(args []string) error {
 		// elapsed time alone).
 		Progress: &queue.ProgressCache{}, Safepoints: &queue.SafepointCache{}, PriorityClass: *unitPriority,
 		HolderTransfer: *holderTransfer == "allow", EgressProxy: *egressProxy, HUDService: *hudService, SignerService: *signerService,
-		LeadIdleClose: *leadIdle, Actuators: actuators(*provider)}
+		LeadIdleClose: *leadIdle, Actuators: actuators(*provider), Events: mgr.GetAPIReader()}
 	if book != nil {
 		q.FarmBook = book.sealer
 	}

@@ -1630,6 +1630,12 @@ const (
 	// the node tries again, and the output is kept only once whatever
 	// refused it is fixed.
 	NeedsCapture = "Capture"
+	// ReasonCaptureStranded is the reason of the Warning event a node
+	// raises on its Node (so in the default namespace), naming the pod
+	// as its related object, when it kept a pod's output and can't capture
+	// it (its record of the volume won't read, or there is none). The
+	// queue raises NeedsCapture from it.
+	ReasonCaptureStranded = "CaptureStranded"
 	// NeedsQuota and NeedsPermission are reserved for a project's quota
 	// and an access block.
 	NeedsQuota      = "Quota"
