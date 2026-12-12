@@ -313,4 +313,55 @@ else
   k -n c4-system logs deploy/c4-manager 2>/dev/null | grep "probe-gone" | tail -20 | sed 's/^/PROBE queue: /' >&2 || true
 fi
 k -n show-a delete workjob probe-gone --ignore-not-found --wait=false >/dev/null
+# PROBE, not to land: a unit's pod deleted with the default grace, as the
+# queue's deadline, hold-stop and superseded stops delete it. Samples the
+# Terminating object until it goes (its phase, and whether the capture
+# annotation reached it), then prints the job's status and the queue's
+# lines: did the queue take the capture, and is the attempt's spend there?
+log "PROBE: a unit pod deleted with the default grace"
+k -n show-a delete workjob probe-graceful --ignore-not-found --wait=true >/dev/null
+k apply -f - >/dev/null <<EOF
+apiVersion: c4.avalanche.io/v1alpha1
+kind: WorkJob
+metadata: {name: probe-graceful, namespace: show-a}
+spec:
+  class: render
+  params: {frames: "1001", estimateSeconds: "60"}
+  inputs: [{materialization: p7-plates, mountPath: /show}]
+  template:
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: work
+        image: c4-e2e:dev
+        imagePullPolicy: IfNotPresent
+        command: [sh, -c, 'echo probe > /show/probe-graceful.txt; trap "exit 0" TERM; sleep 600 & wait']
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+EOF
+PQ=""
+for i in $(seq 1 300); do
+  PQ=$(k -n show-a get pod -l c4.avalanche.io/job=probe-graceful --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null) || true
+  [ -n "$PQ" ] && break
+  sleep 1
+done
+if [ -z "$PQ" ]; then
+  echo "PROBE graceful: no running pod in 300s: $(k -n show-a get workjob probe-graceful -o jsonpath='{.status.phase} {.status.conditions}')" >&2
+else
+  sleep 5
+  PQNODE=$(node_pod "$(k -n show-a get pod "$PQ" -o jsonpath='{.spec.nodeName}')") || true
+  k -n show-a delete pod "$PQ" --wait=false 2>&1 | sed 's/^/PROBE delete: /' >&2 || true
+  LAST=""
+  for i in $(seq 1 240); do
+    S=$(k -n show-a get pod "$PQ" -o go-template='{{.status.phase}} deleting={{if .metadata.deletionTimestamp}}yes{{else}}no{{end}} tree={{index .metadata.annotations "c4.avalanche.io/output-tree"}}' 2>&1) || true
+    if [ "$S" != "$LAST" ]; then echo "PROBE graceful: t=$((i / 2))s $S" >&2; LAST=$S; fi
+    case "$S" in *NotFound*|*"not found"*) break ;; esac
+    sleep 0.5
+  done
+  sleep 20
+  echo "PROBE graceful: the node's log lines naming $PQ:" >&2
+  k -n c4-system logs "$PQNODE" -c node | grep "show-a/$PQ" | tail -20 | sed 's/^/PROBE node: /' >&2 || true
+  echo "PROBE graceful: the job's status: $(k -n show-a get workjob probe-graceful -o jsonpath='{.status}')" >&2
+  k -n c4-system logs deploy/c4-manager 2>/dev/null | grep "probe-graceful" | tail -20 | sed 's/^/PROBE queue: /' >&2 || true
+fi
+k -n show-a delete workjob probe-graceful --ignore-not-found --wait=false >/dev/null
 echo "P7 PASS"
