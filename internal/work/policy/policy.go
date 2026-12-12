@@ -421,6 +421,10 @@ func (f Form) String() string {
 	return "text"
 }
 
+// Valid says whether s, trimmed, is key's form: what the read takes. A
+// key not in Forms is no policy key.
+func Valid(key, s string) bool { return valid(key, s) }
+
 // valid says whether s is key's form. A key not in Forms is no policy key.
 func valid(key, s string) bool {
 	f, ok := Forms[key]
