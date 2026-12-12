@@ -156,3 +156,38 @@ func TestATypedEscalationIsRefusedOnWrite(t *testing.T) {
 	}
 	t.Cleanup(func() { k8s.Delete(context.Background(), values) })
 }
+
+// A Project's spec.work.policy.values is refused where it is written when
+// a key is not a policy key or a value is not its key's form, naming the
+// key; before, the API took it and the read fell back to the farm's value
+// without a word.
+func TestBadPolicyValuesAreRefusedWhereWritten(t *testing.T) {
+	ctx := context.Background()
+	shards := c4v1.ProjectStore{Shards: []c4v1.StoreShard{{Name: "s0", URL: "c4d://store:7000"}}}
+	for _, c := range []struct {
+		values map[string]string
+		want   string // "" accepted; else the refusal names it
+	}{
+		{map[string]string{"escalation.pressAfter": "1h", "asks.max": "2", "agents.submit": "anyone", "answers": "lead, sup"}, ""},
+		{map[string]string{"escalation.pressAftr": "1h"}, "escalation.pressAftr"},
+		{map[string]string{"escalation.pressAfter": "banana"}, "escalation.pressAfter"},
+		{map[string]string{"escalation.pressAfter": "-5m"}, "escalation.pressAfter"},
+		{map[string]string{"asks.max": "0"}, "asks.max"},
+		{map[string]string{"agents.submit": "everyone"}, "agents.submit"},
+		{map[string]string{"submission.pendingFor": "1m"}, "submission.pendingFor"},
+	} {
+		name := "pv-" + unique()
+		p := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: c4v1.ProjectSpec{Namespaces: []string{name}, Store: shards,
+			Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: c.values}}}}
+		err := k8s.Create(ctx, p)
+		if err == nil {
+			t.Cleanup(func() { k8s.Delete(context.Background(), p) })
+		}
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%v: refused: %v", c.values, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%v: %v, want a refusal naming %s", c.values, err, c.want)
+		}
+	}
+}
