@@ -365,14 +365,11 @@ type Quota struct {
 	BorrowingLimit *int32 `json:"borrowingLimit,omitempty"`
 }
 
-// ProjectStatus reports validation.
+// ProjectStatus is what the pin move recorded for the project's store.
+// A Project's problems are refused where they are written (admission) or
+// met (the Materialization or job that needs the store or the grant), so
+// the Project carries no condition of its own.
 type ProjectStatus struct {
-	// +optional
-	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
-	// +optional
-	// +listType=map
-	// +listMapKey=type
-	Conditions []metav1.Condition `json:"conditions,omitempty"`
 	// Renames is the C4 ID of the project store's renames table: one line
 	// per view a c4 library change gave a new ID, "<old> <new>" (DESIGN
 	// section 2.1). A reader given a view's ID from outside what it wrote

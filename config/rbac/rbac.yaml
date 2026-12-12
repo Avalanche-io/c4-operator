@@ -16,7 +16,7 @@ kind: ServiceAccount
 metadata:
   name: c4-regional
 ---
-# Manager: resolves Materializations, validates Projects, publishes view
+# Manager: resolves Materializations, publishes view
 # records to project stores, runs the pod webhook.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -27,7 +27,7 @@ rules:
   resources: [materializations, projects]
   verbs: [get, list, watch]
 - apiGroups: [c4.avalanche.io]
-  resources: [materializations/status, projects/status]
+  resources: [materializations/status]
   verbs: [get, update, patch]
 - apiGroups: [""]
   resources: [configmaps]
