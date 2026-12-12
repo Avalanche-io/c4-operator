@@ -642,3 +642,39 @@ func TestAWebhookListenerNeedsASecret(t *testing.T) {
 		t.Error("an empty secret authorized a request")
 	}
 }
+
+// Every route on the listener needs the webhook secret, the reads as well
+// as POST /import: a listener that takes pushes from a hosted git service
+// is reachable from outside, and /chains gives the project's whole
+// listing (every name, size and C4 ID), /refs every branch's commit and
+// view, /commits a commit's mapping line.
+func TestTheListenersReadsNeedTheSecret(t *testing.T) {
+	r := newPushRig(t)
+	c := r.commit(map[string]string{"a.txt": "a\n"})
+	r.git(r.work, "push", "-q", "origin", "main")
+	h := r.svc.handler(r.secret)
+	if rec, _ := r.post(h, `{"ref":"refs/heads/main","after":"`+c+`"}`, nil); rec.Code != http.StatusOK {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body)
+	}
+	for _, path := range []string{"/refs", "/commits/" + c, "/chains/refs/heads/main", "/chains/refs/heads/main?full=1"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("GET %s without the secret: %d %s", path, rec.Code, strings.TrimSpace(rec.Body.String()))
+		}
+		rec = httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer wrong")
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("GET %s with a wrong secret: %d", path, rec.Code)
+		}
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+r.secret)
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Errorf("GET %s with the secret: %d %s", path, rec.Code, strings.TrimSpace(rec.Body.String()))
+		}
+	}
+}
