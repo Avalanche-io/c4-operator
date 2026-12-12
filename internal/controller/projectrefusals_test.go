@@ -133,3 +133,26 @@ func TestAProjectsProblemIsSeenWhereItIsMet(t *testing.T) {
 		}
 	}
 }
+
+// A Project's escalation values are stated in spec.work.policy.values, the
+// one place every policy key is set. The typed spec.work.escalation is
+// refused where it is written, naming the keys to use; a stored one is
+// still honoured until the field is removed (on or after 2027-01-12).
+func TestATypedEscalationIsRefusedOnWrite(t *testing.T) {
+	ctx := context.Background()
+	name := "esc-" + unique()
+	shards := c4v1.ProjectStore{Shards: []c4v1.StoreShard{{Name: "s0", URL: "c4d://store:7000"}}}
+	typed := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: c4v1.ProjectSpec{Namespaces: []string{name}, Store: shards,
+		Work: &c4v1.ProjectWork{Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}}}}}
+	err := k8s.Create(ctx, typed)
+	if err == nil || !strings.Contains(err.Error(), "spec.work.policy.values") || !strings.Contains(err.Error(), "escalation.pressAfter") {
+		k8s.Delete(ctx, typed)
+		t.Fatalf("a typed escalation: %v, want a refusal naming spec.work.policy.values and the keys", err)
+	}
+	values := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: c4v1.ProjectSpec{Namespaces: []string{name}, Store: shards,
+		Work: &c4v1.ProjectWork{Policy: &c4v1.ProjectPolicy{Values: map[string]string{"escalation.pressAfter": "1h"}}}}}
+	if err := k8s.Create(ctx, values); err != nil {
+		t.Fatalf("the same value in policy.values: %v", err)
+	}
+	t.Cleanup(func() { k8s.Delete(context.Background(), values) })
+}
