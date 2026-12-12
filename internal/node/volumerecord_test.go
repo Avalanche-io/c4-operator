@@ -14,6 +14,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 )
 
 const strandTarget = "/var/lib/kubelet/pods/uid-7/volumes/kubernetes.io~csi/out/mount"
@@ -80,7 +82,7 @@ func TestAnUnreadableRecordStrandsNothingAndSaysSo(t *testing.T) {
 		t.Fatalf("%d events after two tries, want one", len(evs))
 	}
 	e := evs[0]
-	if e.Namespace != "c4-system" || e.InvolvedObject.Kind != "Node" || e.InvolvedObject.Name != "w1" || e.Reason != ReasonCaptureStranded ||
+	if e.Namespace != "default" || e.InvolvedObject.Kind != "Node" || e.InvolvedObject.Name != "w1" || e.Reason != c4v1.ReasonCaptureStranded ||
 		e.Type != corev1.EventTypeWarning || e.Related == nil || e.Related.Kind != "Pod" || e.Related.UID != "uid-7" {
 		t.Fatalf("the event: %+v", e)
 	}

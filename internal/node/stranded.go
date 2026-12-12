@@ -15,11 +15,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-)
 
-// ReasonCaptureStranded is the reason of the event a node raises for a
-// volume whose output it kept and could not capture; the queue reads it.
-const ReasonCaptureStranded = "CaptureStranded"
+	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
+)
 
 // The events this process has raised for stranded volumes, by volume and
 // message, so each is created once and then refreshed (its count and last
@@ -95,8 +93,10 @@ func (d *Daemon) stranded(ctx context.Context, id, target, why string, uppers []
 }
 
 // sayStranded raises the CaptureStranded event: on this node
-// (involvedObject), in the operator's namespace, naming the pod by UID as
-// its related object, which is where the queue looks for it. Raised once,
+// (involvedObject), so in the default namespace, where the API server
+// keeps a cluster-scoped object's events and kubectl describe node shows
+// them; naming the pod by UID as its related object, which is where the
+// queue looks for it. Raised once,
 // then refreshed at most every strandEvery; an event gone (expired) is
 // raised again.
 func (d *Daemon) sayStranded(ctx context.Context, id, podUID, msg string) {
@@ -114,7 +114,7 @@ func (d *Daemon) sayStranded(ctx context.Context, id, podUID, msg string) {
 	t := metav1.NewTime(now)
 	if s != nil {
 		patch := fmt.Sprintf(`{"count":%d,"lastTimestamp":%q}`, s.count+1, t.UTC().Format(time.RFC3339))
-		ev := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Namespace: d.Cfg.Namespace, Name: s.name}}
+		ev := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Namespace: metav1.NamespaceDefault, Name: s.name}}
 		err := d.Kube.Patch(ctx, ev, client.RawPatch(types.MergePatchType, []byte(patch)))
 		if err == nil {
 			s.at, s.count = now, s.count+1
@@ -126,9 +126,9 @@ func (d *Daemon) sayStranded(ctx context.Context, id, podUID, msg string) {
 		}
 	}
 	ev := &corev1.Event{
-		ObjectMeta:     metav1.ObjectMeta{Namespace: d.Cfg.Namespace, GenerateName: d.Cfg.NodeName + ".stranded-"},
+		ObjectMeta:     metav1.ObjectMeta{Namespace: metav1.NamespaceDefault, GenerateName: d.Cfg.NodeName + ".stranded-"},
 		InvolvedObject: corev1.ObjectReference{APIVersion: "v1", Kind: "Node", Name: d.Cfg.NodeName},
-		Type:           corev1.EventTypeWarning, Reason: ReasonCaptureStranded, Message: msg,
+		Type:           corev1.EventTypeWarning, Reason: c4v1.ReasonCaptureStranded, Message: msg,
 		Source: corev1.EventSource{Component: "c4-node", Host: d.Cfg.NodeName}, FirstTimestamp: t, LastTimestamp: t, Count: 1,
 	}
 	if podUID != "" {
