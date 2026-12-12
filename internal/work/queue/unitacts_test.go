@@ -20,6 +20,7 @@ import (
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/needs"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
+	"github.com/Avalanche-io/c4-operator/internal/work/class"
 )
 
 const (
@@ -244,4 +245,29 @@ func TestUnitReportsFromThePod(t *testing.T) {
 	if _, err := q.waitReport(ctx, v, p, other, now); err == nil {
 		t.Fatal("a wait on someone the unit did not name was taken")
 	}
+}
+
+// A unit's ask is judged once, the first time the queue sees it, so its
+// custody is what its pod holds then: an ask whose act is on the pod when
+// it is first seen is booked signed. (The relays keep the order that makes
+// this so: a control's act reaches the pod with or before the control.)
+func TestAnAskWhoseActIsThereIsBookedSigned(t *testing.T) {
+	ctx, now := context.Background(), time.Now()
+	q, v, p, sign, _ := unitActsFarm(t)
+	me := provenance.UnitIdentity("show-a", "sh040-comp", "3", actsJob, 2)
+	v.mem.plan = &class.Plan{Units: make([]class.Unit, 4)}
+	v.pods = map[int]*corev1.Pod{3: p}
+	v.running = map[int]runInfo{3: {}}
+	setActs(p, sign(me, provenance.UnitAct{Act: "ask", Params: json.RawMessage(`{"seq":1,"to":"","ask":"Which module owns the tokenizer?"}`)}))
+	p.Annotations[c4v1.AnnotationAsks] = `[{"seq":1,"to":"","ask":"Which module owns the tokenizer?"}]`
+	q.routeAsks(ctx, v, now)
+	for _, a := range v.mem.asks {
+		if a.id == "3#1" {
+			if a.report["custody"] != custodyUnitSigned {
+				t.Fatalf("the ask's custody: %v", a.report)
+			}
+			return
+		}
+	}
+	t.Fatalf("the ask was not routed: %+v", v.mem.asks)
 }
