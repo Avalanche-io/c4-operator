@@ -202,10 +202,10 @@ func TestNodeDaemonWrites(t *testing.T) {
 	enforced(t, "c4-node-writes", func(try int) error {
 		return annotate(mine, "example.com/other", fmt.Sprint(try))
 	})
-	// the unit's notes the daemon relays: its questions and answers, and
-	// how far it read its messages
+	// the unit's notes the daemon relays: its questions and answers, how
+	// far it read its messages, and its signed acts (relayActs)
 	for _, k := range []string{c4v1.AnnotationOutputTree, c4v1.AnnotationPreflight, c4v1.AnnotationEgress,
-		c4v1.AnnotationAsks, c4v1.AnnotationAnswers, c4v1.AnnotationSteerSeen} {
+		c4v1.AnnotationAsks, c4v1.AnnotationAnswers, c4v1.AnnotationSteerSeen, c4v1.AnnotationUnitActs} {
 		if err := annotate(mine, k, "v"); err != nil {
 			t.Errorf("%s on its own node's pod: %v", k, err)
 		}
@@ -535,6 +535,10 @@ func TestHostRunnerWrites(t *testing.T) {
 		t.Fatalf("the runner relays a safe point and names its documents on its pod: %v", err)
 	}
 	// but not the queue's answer
+	// a unit's signed acts, relayed as the node daemon relays them
+	if err := patch(laptop, onMe, `{"metadata":{"annotations":{"c4.avalanche.io/unit-acts":"[]"}}}`); err != nil {
+		t.Errorf("unit-acts on its pod: %v", err)
+	}
 	if err := patch(laptop, onMe, `{"metadata":{"annotations":{"c4.avalanche.io/safepoint-decision":"{\"seq\":1,\"do\":\"continue\"}"}}}`); err == nil {
 		t.Fatal("the runner wrote the queue's safe-point decision")
 	}
