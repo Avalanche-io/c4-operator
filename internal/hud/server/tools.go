@@ -776,7 +776,10 @@ func (s *Server) spreadTool(ctx context.Context, m *model, ver c4v1.ToolVersion)
 				return fmt.Errorf("project %s: %v", p.Name, err)
 			}
 		}
-		if p.Spec.Scope == c4v1.ScopeGrants && !granted(p.Spec.Grants, ver.View) {
+		// Where the project's workloads read only granted trees (scope
+		// Grants, or any grant listed: Project.Restricted, the rule the
+		// materialization controller applies), the tool must be granted.
+		if p.Restricted() && !granted(p.Spec.Grants, ver.View) {
 			err := s.editGrants(ctx, p.Name, func(cur *c4v1.Project) bool {
 				if granted(cur.Spec.Grants, ver.View) {
 					return false
@@ -852,6 +855,11 @@ func (s *Server) reconcileFarmTools(ctx context.Context, m *model) {
 		}
 	}
 	for _, p := range m.projects {
+		// Only under scope Grants, not wherever grants are listed: under
+		// scope Store a project reads only granted trees just while it
+		// lists one, so a prune that took its last grant would open its
+		// whole store. Granting a tool (spreadTool) reads Restricted:
+		// adding a grant never widens anything.
 		if p.Spec.Scope != c4v1.ScopeGrants {
 			continue
 		}
