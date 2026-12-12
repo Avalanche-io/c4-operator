@@ -85,9 +85,6 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	reg := &project.Registry{Cache: mgr.GetClient(), Secrets: mgr.GetAPIReader(), Namespace: "c4-system"}
-	if err := (&ProjectReconciler{Client: mgr.GetClient(), Projects: reg}).SetupWithManager(mgr); err != nil {
-		panic(err)
-	}
 	if farmCA, err = provenance.NewCA(time.Now()); err != nil {
 		panic(err)
 	}
@@ -469,62 +466,6 @@ func mustFilter(t *testing.T, patterns ...string) view.Filter {
 		t.Fatal(err)
 	}
 	return f
-}
-
-// TestProjectValidation covers the Ready condition of Projects.
-func TestProjectValidation(t *testing.T) {
-	st := newStore(t)
-	v := st.ingest(t, show("v"))
-	// The namespaces the cases name are never made: validation reads only
-	// the Projects. The last two cases name one namespace, as before.
-	id := unique()
-	owner, owned, scoped, dup := "ns-owner-"+id, "owned-"+id, "scoped-"+id, "dup-1-"+id
-	// The project whose namespace the second case claims again: made here,
-	// so the case doesn't depend on another test having run first.
-	putProject(t, owner, []string{owned}, st, "", nil)
-	cases := []struct {
-		name    string
-		spec    func(p *c4v1.Project)
-		problem string
-	}{
-		{"grants need scope Grants", func(p *c4v1.Project) {
-			p.Spec.Namespaces = []string{scoped}
-			p.Spec.Grants = []c4v1.Grant{{Tree: v.ID.String()}}
-		}, "scope is not Grants"},
-		{"a namespace belongs to one project", func(p *c4v1.Project) {
-			p.Spec.Namespaces = []string{owned}
-		}, "already belongs to project " + owner},
-		{"shared needs a group", func(p *c4v1.Project) {
-			p.Spec.Namespaces = []string{dup}
-			p.Spec.Isolation = c4v1.IsolationShared
-		}, "needs a sharingGroup"},
-		{"no credentials in shard URLs", func(p *c4v1.Project) {
-			p.Spec.Namespaces = []string{dup}
-			p.Spec.Store.Shards = []c4v1.StoreShard{{Name: "s0", URL: "s3://key:secret@bucket/c4/?endpoint=http://x"}}
-		}, "carries credentials"},
-	}
-	for i, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			p := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("invalid-%d-%s", i, id)}}
-			p.Spec.Store.Shards = []c4v1.StoreShard{{Name: "s0", URL: st.dir}}
-			tc.spec(p)
-			if err := k8s.Create(context.Background(), p); err != nil {
-				t.Fatal(err)
-			}
-			deadline := time.Now().Add(20 * time.Second)
-			for time.Now().Before(deadline) {
-				var got c4v1.Project
-				k8s.Get(context.Background(), types.NamespacedName{Name: p.Name}, &got)
-				c := meta.FindStatusCondition(got.Status.Conditions, "Ready")
-				if c != nil && c.Status == metav1.ConditionFalse && strings.Contains(c.Message, tc.problem) {
-					k8s.Delete(context.Background(), &got)
-					return
-				}
-				time.Sleep(50 * time.Millisecond)
-			}
-			t.Fatalf("project %s never reported %q", p.Name, tc.problem)
-		})
-	}
 }
 
 // A shard URL whose S3 prefix doesn't end in "/" is refused when the

@@ -91,6 +91,5 @@ project show-b show-b Tiered show-b
 project herd-tiered herd-tiered Tiered herd-tiered
 project herd-direct herd-direct Direct herd-direct
 project mono mono Tiered mono
-k wait --for=condition=Ready project --all --timeout=120s >/dev/null
 k get projects
 echo "cluster up"

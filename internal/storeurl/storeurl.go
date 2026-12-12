@@ -259,10 +259,9 @@ func openS3(raw string, creds CredentialSource) (Shard, error) {
 	}
 	// A URL that states credentials would open with others (the ones
 	// given here, from a Secret), against the bucket after the "@":
-	// refused, never ignored. Redact drops them from the message. The
-	// controller marks such a Project Invalid ("carries credentials"),
-	// but nothing reads that before opening its store: this is the
-	// refusal, for every opener.
+	// refused, never ignored. Redact drops them from the message. This is
+	// the one refusal, for every opener: a Materialization of such a
+	// Project fails with it (StoreUnavailable).
 	if u.User != nil {
 		return nil, fmt.Errorf("S3 store %s: the URL has user info before its bucket; credentials come from a Secret, never from the store URL", Redact(raw))
 	}

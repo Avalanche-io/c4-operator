@@ -272,7 +272,6 @@ spec:
   costPerSlotHour: "0.40"
   attributes: {class: cpu, capacityType: on-demand}
 EOF
-  k wait --for=condition=Ready "project/$DEMO_NAME" --timeout=120s >/dev/null
 }
 
 # demo_scene SCRIPT MATERIALIZATION: the script as a view in the project's

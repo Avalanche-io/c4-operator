@@ -182,7 +182,6 @@ D1ONLY=$(ingest dept-1 "$D1_DIR" garage-dept-1)
 SUB=$("$TOOL" expect --src "$SHOW_DIR" --include shots/sh010/ --c4m "$OUT/p3-sh010.c4m")
 SECRET_OBJ=$("$TOOL" tree-id "$(find "$SECRET_DIR" -name '*.exr' | sort | head -1)")
 PLATE=$("$TOOL" tree-id "$SHOW_DIR/shots/sh010/plates/sh010.1001.exr")
-k wait --for=condition=Ready project iso-a iso-b dept-1 dept-2 --timeout=60s >/dev/null
 
 record "Projects \`iso-a\` and \`iso-b\` are Strict, each with its own store (a Garage instance holding its one bucket) and its own key, granted only that bucket. \`dept-1\` and \`dept-2\` are Shared in sharing group \`show-x\`, also with their own buckets and keys. The same show (134 files) is in all four buckets and has the same view ID in each, $SHOW. Shot sh900 is only in \`iso-a\`'s bucket (A's unreleased work); shot sh500 is only in \`dept-1\`'s. Every attempt below is made from project B's side."
 record ""
@@ -385,7 +384,6 @@ spec:
     shards:
 $(shards_yaml iso-a garage-iso-a)
 EOF
-k wait --for=condition=Ready project vendor --timeout=60s >/dev/null
 mat vendor show "$SHOW"
 g_ok=$(expect_outcome vendor show "Ready")
 g_files=$(k -n vendor get materialization show -o jsonpath='{.status.files}')

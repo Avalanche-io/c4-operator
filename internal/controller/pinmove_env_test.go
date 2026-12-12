@@ -89,9 +89,6 @@ func (pm *pinMove) controllers(t *testing.T) (stop func()) {
 		t.Fatal(err)
 	}
 	reg := &project.Registry{Cache: mgr.GetClient(), Secrets: mgr.GetAPIReader(), Namespace: "c4-system"}
-	if err := (&ProjectReconciler{Client: mgr.GetClient(), Projects: reg}).SetupWithManager(mgr); err != nil {
-		t.Fatal(err)
-	}
 	signer, err := provenance.NewSigner(context.Background(), provenance.LocalIssuer(farmCA, provenance.ComponentIdentity("controller"), time.Hour))
 	if err != nil {
 		t.Fatal(err)
