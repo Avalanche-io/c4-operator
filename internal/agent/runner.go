@@ -181,6 +181,9 @@ type Runner struct {
 	refused map[types.UID]bool
 	// relays is each pod's safe-point relay.
 	relays map[types.UID]*relayState
+	// betweenRelayReads runs between the reads of a unit's notes and of
+	// its acts in a relay, in tests; nil outside them.
+	betweenRelayReads func()
 	// unitKeys are the host units' keys the runner holds, and unitKeyErr
 	// why one couldn't be had, said once (unitkeys.go).
 	unitKeys   map[types.UID]*heldKey

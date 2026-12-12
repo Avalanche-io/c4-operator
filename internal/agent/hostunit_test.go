@@ -563,3 +563,36 @@ func TestAHostUnitInANamespaceTwoProjectsListHasNoProject(t *testing.T) {
 		t.Errorf("a-only: %q %v", p, err)
 	}
 }
+
+// The host runner reads a unit's notes before its acts, as the node daemon
+// does, so an ask the unit signs and writes between the two reads is not
+// relayed without its act.
+func TestTheHostRunnerReadsNotesBeforeActs(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	m := e.register("lead", sess)
+	r, c := hostRunner(t, e, hostPod())
+	p := getPod(t, c)
+	u, err := r.prepareUnit(p, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dot := filepath.Join(u.Out, ".c4")
+	os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"ask-1"}]`), 0o644)
+	os.WriteFile(filepath.Join(dot, "asks"), []byte(`[{"seq":1,"to":"","ask":"one?"}]`), 0o644)
+	r.betweenRelayReads = func() { // the unit signs its second ask, then writes it
+		os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"ask-1"},{"mediaType":"ask-2"}]`), 0o644)
+		os.WriteFile(filepath.Join(dot, "asks"), []byte(`[{"seq":1,"to":"","ask":"one?"},{"seq":2,"to":"","ask":"two?"}]`), 0o644)
+	}
+	if err := r.relay(ctx, p, u); err != nil {
+		t.Fatal(err)
+	}
+	got := getPod(t, c)
+	acts, asks := got.Annotations[c4v1.AnnotationUnitActs], got.Annotations[c4v1.AnnotationAsks]
+	if strings.Contains(asks, "two?") && !strings.Contains(acts, "ask-2") {
+		t.Fatalf("ask 2 was relayed without its act: acts %q, asks %q", acts, asks)
+	}
+	if !strings.Contains(asks, "one?") || !strings.Contains(acts, "ask-2") {
+		t.Fatalf("the relay: acts %q, asks %q", acts, asks)
+	}
+}

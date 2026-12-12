@@ -168,8 +168,15 @@ func (r *Runner) relay(ctx context.Context, p *corev1.Pod, u UnitDirs) error {
 		st = &relayState{}
 		r.relays[p.UID] = st
 	}
-	// the unit's signed acts first: a control's act is on the pod before
-	// the control is (c4-unit signs before it writes)
+	// A control's act is on the pod before the control is: c4-unit signs
+	// before it writes, so the notes are read first and the acts after them
+	// (every note read has its act in the list read after it), and the
+	// acts are relayed first; a failed acts relay ends the pass before any
+	// note goes.
+	notes := node.ReadUnitNotes(u.Out)
+	if r.betweenRelayReads != nil {
+		r.betweenRelayReads()
+	}
 	if b, n, ok := node.ReadUnitActs(u.Out); ok && b != st.acts {
 		if err := r.annotate(ctx, p, map[string]string{c4v1.AnnotationUnitActs: b}); err != nil {
 			return err
@@ -179,7 +186,7 @@ func (r *Runner) relay(ctx context.Context, p *corev1.Pod, u UnitDirs) error {
 			return err
 		}
 	}
-	if err := r.relaySteer(ctx, p, u, st); err != nil {
+	if err := r.relaySteer(ctx, p, u, st, notes); err != nil {
 		return err
 	}
 	if sp, ok := readSafepoint(u.Out); ok && sp.Seq > st.asked {
@@ -211,7 +218,7 @@ func (r *Runner) relay(ctx context.Context, p *corev1.Pod, u UnitDirs) error {
 // relaySteer does for a host unit what the node daemon does for a pod:
 // the unit's unread messages go to control/steer, and how far it read
 // (.c4/steer-seen) to the pod's c4.avalanche.io/steer-seen.
-func (r *Runner) relaySteer(ctx context.Context, p *corev1.Pod, u UnitDirs, st *relayState) error {
+func (r *Runner) relaySteer(ctx context.Context, p *corev1.Pod, u UnitDirs, st *relayState, notes map[string]string) error {
 	if s := p.Annotations[c4v1.AnnotationUnitSteer]; s != st.steer {
 		msgs := "[]"
 		if s != "" && json.Valid([]byte(s)) {
@@ -229,7 +236,7 @@ func (r *Runner) relaySteer(ctx context.Context, p *corev1.Pod, u UnitDirs, st *
 		st.read = n
 	}
 	for file, key := range node.UnitNotes {
-		b, ok := node.ReadUnitNote(u.Out, file)
+		b, ok := notes[file]
 		if !ok || b == st.notes[file] {
 			continue
 		}
