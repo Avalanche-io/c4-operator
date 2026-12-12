@@ -269,3 +269,24 @@ func TestTheOnceAMinuteRuleTellsShardsNamedAlikeApart(t *testing.T) {
 		t.Fatalf("told %v: want each store's failed re-file once", told)
 	}
 }
+
+// A wrong object in a store that has no re-file is told as
+// storeurl.ErrNoRefile, the same sentinel a c4d shard's refusal is, so one
+// errors.Is answers "this store does not re-file" for both. Before, view
+// had a sentinel of its own that nothing could match.
+func TestAStoreWithNoRefileSaysSoWithOneSentinel(t *testing.T) {
+	freshTries(t)
+	st := objStore{} // no Refile method
+	asked := c4.Identify(strings.NewReader("the record"))
+	st[asked] = []byte("not the record")
+	var refiled error
+	was := OnMismatch
+	t.Cleanup(func() { OnMismatch = was })
+	OnMismatch = func(_ string, _, _ c4.ID, r error) { refiled = r }
+	if _, err := ReadObject(st, asked); !errors.Is(err, ErrNotItsID) {
+		t.Fatalf("the read: %v", err)
+	}
+	if !errors.Is(refiled, storeurl.ErrNoRefile) {
+		t.Fatalf("OnMismatch was told %v, want storeurl.ErrNoRefile", refiled)
+	}
+}

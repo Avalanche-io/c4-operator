@@ -68,9 +68,6 @@ type Refiler interface {
 	Refile(ctx context.Context, asked, got c4.ID, data []byte) error
 }
 
-// errNoRefile is the re-file of a store that cannot.
-var errNoRefile = errors.New("this store does not re-file")
-
 // refileTimeout bounds a re-file, which a read waits on.
 const refileTimeout = 30 * time.Second
 
@@ -85,7 +82,7 @@ func mismatch(st Store, asked, got c4.ID, data []byte) error {
 	if recentlyTried(key) {
 		return &notItsID{asked: asked, got: got, refiled: errRecentlyTried}
 	}
-	err := errNoRefile
+	err := storeurl.ErrNoRefile
 	if rf, ok := st.(Refiler); ok {
 		ctx, cancel := context.WithTimeout(context.Background(), refileTimeout)
 		err = rf.Refile(ctx, asked, got, data)

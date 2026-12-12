@@ -68,10 +68,11 @@ func (c *checking) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// ErrNoRefile is a shard that cannot take a wrong object out from under
-// its ID: a c4d store, which computes the ID of what it is given and so
-// never takes a wrong object, and repairs its own.
-var ErrNoRefile = errors.New("this store does not re-file a wrong object: it repairs its own")
+// ErrNoRefile is a store that cannot take a wrong object out from under
+// its ID: a c4d shard, which computes the ID of what it is given and so
+// never takes a wrong object, and repairs its own; or any store with no
+// re-file at all (view's reads say so with it too).
+var ErrNoRefile = errors.New("this store does not re-file a wrong object")
 
 // refiler is a shard that can take a wrong object out from under its ID
 // in place: S3, by a conditional delete. A tree store sets it aside and
@@ -97,7 +98,7 @@ func (s *Sharded) Refile(ctx context.Context, asked, got c4.ID, data []byte) err
 	mover, aside := sh.(asideTaker)
 	rf, del := sh.(refiler)
 	if !aside && !del {
-		return ErrNoRefile
+		return fmt.Errorf("%w: it repairs its own", ErrNoRefile)
 	}
 	if err := s.place(ctx, got, data, 0); err != nil {
 		return fmt.Errorf("re-file %s under %s: %w", asked, got, err)
