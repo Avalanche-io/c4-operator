@@ -16,10 +16,8 @@ func TestValue(t *testing.T) {
 	job := func(params map[string]string) *c4v1.WorkJob {
 		return &c4v1.WorkJob{ObjectMeta: metav1.ObjectMeta{Namespace: "show", Name: "sh010"}, Spec: c4v1.WorkJobSpec{Params: params}}
 	}
-	max := int32(4)
 	proj := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
-		Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour},
-			Recheck: &c4v1.ProjectRecheck{Max: &max}}}}}
+		Policy: &c4v1.ProjectPolicy{Values: map[string]string{PressAfter: "1h", RecheckMax: "4"}}}}}
 
 	cases := []struct {
 		name         string
@@ -42,8 +40,14 @@ func TestValue(t *testing.T) {
 		{"no zero asks", job(map[string]string{"maxAsks": "0"}), nil, AsksMax, "3", "farm"},
 		{"answers", job(map[string]string{"answerer": "lead, sup"}), nil, Answers, "lead, sup", "job"},
 	}
+	// values also stores a typed spec.work.escalation, as a Project written
+	// before the API refused it does: it is still read where policy.values
+	// does not set the key (until the field is removed, 2027-01-12).
 	values := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
 		Policy:     &c4v1.ProjectPolicy{Values: map[string]string{AsksMax: "2", Answers: "lead", RecheckSeconds: "120", PressAfter: "soon"}},
+		Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}, PressMargin: &metav1.Duration{Duration: 20 * time.Minute}}}}}
+	both := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
+		Policy:     &c4v1.ProjectPolicy{Values: map[string]string{PressAfter: "30m"}},
 		Escalation: &c4v1.ProjectEscalation{PressAfter: &metav1.Duration{Duration: time.Hour}}}}}
 	loose := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show"}, Spec: c4v1.ProjectSpec{Work: &c4v1.ProjectWork{
 		Policy: &c4v1.ProjectPolicy{Values: map[string]string{AsksMax: "50", RecheckMax: "99", RecheckSeconds: "5000", PressMargin: "1m", PressAfter: "6h", YieldBackgroundWait: "2h"}}}}}
@@ -62,6 +66,8 @@ func TestValue(t *testing.T) {
 		{"job loosens seconds", job(map[string]string{RecheckSeconds: "600"}), values, RecheckSeconds, "120", "project"},
 		{"farm seconds", nil, nil, RecheckSeconds, "300", "farm"},
 		{"a malformed value falls back to escalation", job(nil), values, PressAfter, "1h", "project"},
+		{"a stored typed escalation is still read", job(nil), values, PressMargin, "20m", "project"},
+		{"with both set, policy.values wins", job(nil), both, PressAfter, "30m", "project"},
 		{"asks past the farm's limit, held to it", job(nil), loose, AsksMax, "10", "farm"},
 		{"rechecks past the farm's limit, held to it", job(nil), loose, RecheckMax, "10", "farm"},
 		{"recheck seconds past the farm's limit, held to it", job(nil), loose, RecheckSeconds, "900", "farm"},

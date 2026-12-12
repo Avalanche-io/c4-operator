@@ -302,7 +302,9 @@ func Record(uses ...Use) []map[string]any {
 }
 
 // projectValue is key's value for project p: spec.work.policy.values, any
-// key, else spec.work.escalation for the escalation keys.
+// key, else spec.work.escalation for the escalation keys. With both set,
+// policy.values wins. The typed escalation is refused on write and is
+// removed on or after 2027-01-12; until then a stored one is read here.
 func projectValue(p *c4v1.Project, key string) string {
 	if p == nil || p.Spec.Work == nil {
 		return ""

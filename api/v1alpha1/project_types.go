@@ -123,6 +123,7 @@ type Grant struct {
 
 // ProjectSpec defines a project.
 // +kubebuilder:validation:XValidation:rule="!has(self.importers) || self.importers.all(i, i.namespace in self.namespaces)",message="an importer is a service account in one of the project's namespaces"
+// +kubebuilder:validation:XValidation:rule="!has(self.work) || !has(self.work.escalation)",message="spec.work.escalation is refused: set spec.work.policy.values instead (escalation.pressAfter, escalation.pressMargin, escalation.recheck.max, escalation.recheck.minInterval); the field is removed on or after 2027-01-12"
 // +kubebuilder:validation:XValidation:rule="!has(self.isolation) || self.isolation != 'Shared' || (has(self.sharingGroup) && size(self.sharingGroup) > 0)",message="Shared isolation needs a sharingGroup: the group whose caches the project shares (without one it would be Strict)"
 type ProjectSpec struct {
 	// Namespaces whose Materializations belong to this project. A
@@ -250,9 +251,12 @@ type ProjectWork struct {
 	// trackers keep dates): 18:00 UTC when unset.
 	// +optional
 	DueTime *DueTime `json:"dueTime,omitempty"`
-	// Escalation sets, for the project's jobs, when a unit's question to
-	// a person turns pressing and how its block may re-check it (the
-	// farm's defaults otherwise; a job may only tighten them).
+	// Escalation is refused on write and is removed on or after
+	// 2027-01-12: the same four values are set in Policy.Values
+	// (escalation.pressAfter, escalation.pressMargin, escalation.recheck.max,
+	// escalation.recheck.minInterval). A stored one is honoured until then,
+	// where Policy.Values does not set the key, and the queue says so on
+	// the Project once per generation.
 	// +optional
 	Escalation *ProjectEscalation `json:"escalation,omitempty"`
 }

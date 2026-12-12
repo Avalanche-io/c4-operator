@@ -3255,7 +3255,10 @@ and a sweep planner that spawns trials are all generators.
     - **The values are policy** (`internal/work/policy`), read in one
       place: the farm's value, then the Project's
       `spec.work.policy.values` (any key, `asks.max` and `answers`
-      included) or `spec.work.escalation`, then the job's params. The
+      included), then the job's params. A Project's typed
+      `spec.work.escalation` is refused on write and is removed on or after
+      2027-01-12; until then a stored one is read where `policy.values`
+      does not set the key, and the queue says so on the Project. The
       farm sets each key's value and its limit on projects in the
       `c4-policy` ConfigMap (`--policy-file`: `asks.max: {value: "3",
       limit: "10"}`); by default a project may set at most a pressAfter

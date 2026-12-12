@@ -214,6 +214,9 @@ type Queue struct {
 	// projectObjs are the Projects by name at the last tick, for their
 	// policy values (escalate.go).
 	projectObjs map[string]*c4v1.Project
+	// told is the generation of each object a once-per-generation notice
+	// was given for (sayOnce), by "kind/name".
+	told map[string]int64
 }
 
 // NeedLeaderElection makes the queue run on one replica only.
@@ -748,6 +751,7 @@ func (q *Queue) Tick(ctx context.Context) error {
 	for i := range projects.Items {
 		q.projectObjs[projects.Items[i].Name] = &projects.Items[i]
 	}
+	q.noteProjects(ctx, projects.Items, now)
 	for _, p := range projects.Items {
 		if w := p.Spec.Work; w != nil && w.ShareHistory == "aggregate" {
 			q.shareHist[p.Name] = true
