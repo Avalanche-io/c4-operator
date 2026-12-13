@@ -89,11 +89,22 @@ def _sample(root):
     os.symlink("../f.txt", root / "lnk" / "l")
     w("nolink/inner/m", b"m")
     os.symlink("../../f.txt", root / "nolink" / "inner" / "link")
+    # One entry for each other rule of the operator's view projection:
+    w("gx", b"g", 0o614)                      # executable by the group bit alone
+    os.symlink("a", root / "dlink")           # a link to a directory stays a link
+    os.symlink("nowhere", root / "dangling")  # a link whose target is missing
+    os.symlink("host:path", root / "flow")    # a target that reads as a flow link without its l
+    os.symlink("../sp ace[1]", root / "lnk" / "spaced")  # a target that needs escaping
+    w("\u00fcn\u00ef.txt", b"u")             # a printable name outside ASCII
+    w(".hidden", b"h")                        # a hidden file is an entry like any other
+    w("a -> b", b"arrow")                     # a name holding the link operator
+    (root / "hold" / "none").mkdir(parents=True)  # an empty directory inside a directory
 
 
 # The operator's ID for _sample, from `c4-operator tree-id` at c4-operator
-# 06ae785. Recorded so the test holds where the binary is not built.
-SAMPLE_ID = "c43HWnLTuDZzzS4Kuh7VtzCncqUeuTZqRVnLsVHBchALVt8FjE9N5ijuHJevj3omChjWPo9mPpSUY4XqcUugp1fWDh"
+# 9099f085. Recorded so the test holds where the binary is not built; the
+# test against the binary is what keeps it true, and CI runs that one.
+SAMPLE_ID = "c45tdpzSAnBzUzrx5aqjjKVE2NkeqdkLThNhmwxwm7pJ4BpVFoKpFWnrL4fTj6xt5QT24kK9yZPQr6ERM6VeYXHWLB"
 
 
 def test_tree_id_is_the_operators(tmp_path):
@@ -101,8 +112,13 @@ def test_tree_id_is_the_operators(tmp_path):
     assert _scan(tmp_path).id() == SAMPLE_ID
 
 
-@pytest.mark.skipif(not OPERATOR, reason="bin/c4-operator is not built")
 def test_tree_id_against_the_binary(tmp_path):
+    # In CI the binary is built for this job, so a missing one is a failure:
+    # a cross-check that skips quietly is how a month of drift hid.
+    if not OPERATOR:
+        if os.environ.get("CI"):
+            pytest.fail("bin/c4-operator is not built: CI builds it for this job (go build -o bin/c4-operator ./cmd/c4-operator)")
+        pytest.skip("bin/c4-operator is not built here (go build -o bin/c4-operator ./cmd/c4-operator)")
     _sample(tmp_path)
     for extra in ([], ["deep/er/still/1.exr"], ["01", "1", "001.txt"]):
         for rel in extra:
