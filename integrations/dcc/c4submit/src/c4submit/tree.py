@@ -5,7 +5,8 @@ any of it is uploaded.
 A view's ID is the C4 ID of its root record: the one-level canonical c4m
 listing of the directory's children, files first and then directories,
 each in natural order. Timestamps are null everywhere; mode is null except
-on executable files, which record ``-rwxr-xr-x``. A directory's entry
+on executable files, which record ``-rwxr-xr-x``, and on symlinks, which
+record ``lrwxrwxrwx`` with a null size and their target. A directory's entry
 carries the ID of its own record and a size propagated from its children
 as c4m does it. ``c4-operator tree-id DIR`` prints the same ID for the same
 folder on disk, and ``POST /views/{project}`` answers it for the same file
@@ -18,6 +19,9 @@ from typing import Dict, List, Optional, Tuple
 from c4submit.c4id import identify
 
 EXEC_MODE = "-rwxr-xr-x"
+# LINK_MODE is a symlink's: its type character, so a target like
+# host:path never reads as a flow link, and the canonical permissions.
+LINK_MODE = "lrwxrwxrwx"
 
 
 class UnsupportedName(ValueError):
@@ -110,7 +114,7 @@ class _File:
 
     def line(self, name: str) -> str:
         if self.target is not None:
-            return _line("-", -1, name, None, self.target)
+            return _line(LINK_MODE, -1, name, None, self.target)
         return _line(EXEC_MODE if self.exec else "-", self.size, name, self.id)
 
 
@@ -136,12 +140,16 @@ class _Dir:
             nbytes += len(line.encode("utf-8")) + 1
         for n in dirs:
             cid, size = self.dirs[n].identify()
-            lines.append(_line("-", size, n + "/", cid))
-            # c4m's propagation reads a child directory of null size as
-            # empty, so it counts as 0 here, as the operator records it.
-            counted = max(size, 0)
-            total += counted
-            nbytes += len(_line("-", counted, n + "/", cid).encode("utf-8")) + 1
+            line = _line("-", size, n + "/", cid)
+            lines.append(line)
+            # a child directory of null size (one holding a symlink, at any
+            # depth) makes this one's size null too, as the operator's
+            # c4m records it
+            if size < 0:
+                sums_null = True
+            else:
+                total += size
+            nbytes += len(line.encode("utf-8")) + 1
         record = "".join(line + "\n" for line in lines)
         cid = identify(record)
         if not lines:
