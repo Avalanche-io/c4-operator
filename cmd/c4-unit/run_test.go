@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -43,8 +44,27 @@ type toolRun struct {
 	out, errs syncBuffer
 	signals   chan os.Signal
 	minute    time.Duration
-	grace     time.Duration // SIGTERM to SIGKILL
-	oiiotool  string        // a stand-in for the image's oiiotool, when set
+	grace     time.Duration    // SIGTERM to SIGKILL
+	now       func() time.Time // the runner's clock, when a test drives it
+	oiiotool  string           // a stand-in for the image's oiiotool, when set
+}
+
+// clockFrom is a runner clock that holds still until ready() first says
+// true, then runs from that moment. The stall rule measures quiet on it, so
+// a stall can't be measured from before the tool had a chance to speak,
+// however slowly a loaded machine starts the tool.
+func clockFrom(ready func() bool) func() time.Time {
+	start := time.Now()
+	var from atomic.Int64 // when ready() first said true, in UnixNano
+	return func() time.Time {
+		if f := from.Load(); f != 0 {
+			return start.Add(time.Since(time.Unix(0, f)))
+		}
+		if ready() {
+			from.CompareAndSwap(0, time.Now().UnixNano())
+		}
+		return start
+	}
 }
 
 func newToolRun(t *testing.T, toolYAML string) *toolRun {
@@ -76,6 +96,7 @@ func (r *toolRun) env() env {
 		stderr:    &r.errs,
 		signals:   r.signals,
 		minuteLen: r.minute,
+		now:       r.now,
 		stopGrace: r.grace,
 		pollEvery: 20 * time.Millisecond,
 		oiiotool:  r.oiiotool,
@@ -562,6 +583,12 @@ stall: {quietMinutes: 2}
 	r.minute = 500 * time.Millisecond
 	r.vars["C4_FRAME_END"], r.vars["C4_FRAME_STEP"] = "1010", "1"
 	os.MkdirAll(filepath.Join(r.tree, "render"), 0o755)
+	// The quiet is measured from the tool's first marker, not from its
+	// start, so a slow start on a loaded machine isn't read as a stall.
+	r.now = clockFrom(func() bool {
+		_, err := os.Stat(filepath.Join(r.tree, "render", "sm.1001.done"))
+		return err == nil
+	})
 	c := r.run()
 	if o := r.outcome(); o.Stalled || c != 0 {
 		t.Errorf("a tool writing an empty marker every 60 ms, quiet for 1 s at most: exit %d, ended as stalled %v", c, o.Stalled)
@@ -940,6 +967,10 @@ func TestRunFailureOverQuestionAndStall(t *testing.T) {
 
 	r = newToolRun(t, "c4: tool/1\nname: x\nkind: once\nruns: {image: c4/runtime-base, command: [bash, -c, 'echo c4_fail: permanent no such stage; sleep 30']}\nstall: {quietMinutes: 2}\n")
 	r.minute = 100 * time.Millisecond
+	// The quiet is measured from the tool's c4_fail line, not from its
+	// start: the runner writes a line out just before it records the
+	// line's class, so the stall comes 200 ms of quiet after the class.
+	r.now = clockFrom(func() bool { return strings.Contains(r.out.String(), "c4_fail: permanent no such stage") })
 	if c := r.run(); c != stallCode {
 		t.Errorf("stalled: exit %d", c)
 	}
