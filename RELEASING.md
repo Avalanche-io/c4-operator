@@ -143,7 +143,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
   - c4-agent writes its own session's file whole each turn, as before.
 - **#70: ⚑ a unit whose list of signed acts can't be read is refused when it signs,** "nothing was changed". The list is never signed over.
 - **#74: a unit's asks and answers reach its pod only after its signed acts,** so a signed ask or answer can no longer be booked "relayed, unsigned". This applies on the node and on a host runner.
-- **#Q1: the same holds for a safe point that opens a wait:** it is read before the acts and relayed only in a pass whose acts relay held, so a signed wait can no longer be booked "relayed, unsigned".
+- **#84: the same holds for a safe point that opens a wait:** it is read before the acts and relayed only in a pass whose acts relay held, so a signed wait can no longer be booked "relayed, unsigned".
 - **#52: a unit's signed acts reach its pod** (with the policies above), so its controls are seen as signed.
 - **#77: ⚑ a stopped unit that ran is recorded only after its node's capture report, however it ended,** as a succeeded unit always was.
   - "Ran" means its job has a writable input and one of its containers started.
