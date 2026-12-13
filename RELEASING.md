@@ -182,7 +182,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
 - **#90: the DCC submitters name a tree holding a symlink, or a folder holding one, by the farm's own ID.** They had differed since 2026-11-17. No submission met it, since the panels never add a link.
 
 #### No change for an operator
-CI, tests, the simulator and internal moves: #48 (pin-move tests on their own API server), #51 (CI images pinned by digest), #61, #62, #63 (the e2e agent-interface phase prints its answer table on a mismatch), #73 (the e2e fixture decides which training run yields), #81 (comments, docs and test fixtures name roles and example addresses), #85, #91 and #DSW (citations of documents outside the repository, planning codes and wrong section numbers become what they say), and #87 and #88 (the DCC tests run a C4 program only with a home and store of their own, and CI builds `bin/c4-operator` for them in #90).
+CI, tests, the simulator and internal moves: #48 (pin-move tests on their own API server), #51 (CI images pinned by digest), #61, #62, #63 (the e2e agent-interface phase prints its answer table on a mismatch), #73 (the e2e fixture decides which training run yields), #81 (comments, docs and test fixtures name roles and example addresses), #85, #91 and #92 (citations of documents outside the repository, planning codes and wrong section numbers become what they say), and #87 and #88 (the DCC tests run a C4 program only with a home and store of their own, and CI builds `bin/c4-operator` for them in #90).
 
 Nothing in these notes depends on a question held for the maintainer.
 
