@@ -177,7 +177,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
 #### Small changes an operator may notice
 - **#60:** the simulator's Manual baseline state leaves the stored state document and the exported telemetry bundle (`ManualCheck`, `ManualBumped`). Those fields never held anything on a farm.
 - **#64:** one error message is shorter: "this store does not re-file a wrong object" no longer adds ": it repairs its own".
-- **#OWN: the HUD's Owners tab offers Bind and New owner to the farm binding's owner,** which it never did: `GET /api/v1/bindings` now says `mayBind`, by the rule the bind route decides with. A viewer who may not bind is told 403 on a HUD with no signer too, where before it was 503.
+- **#89: the HUD's Owners tab offers Bind and New owner to the farm binding's owner,** which it never did: `GET /api/v1/bindings` now says `mayBind`, by the rule the bind route decides with. A viewer who may not bind is told 403 on a HUD with no signer too, where before it was 503.
 - **#TSW: the "could not be signed" message changes its words,** in c4-unit and the host runner's log: "the farm takes it unsigned (strict accountability, not built, would refuse it)", where it named that planned work by a code, as if it were in force.
 - **#C4S: the DCC submitters name a tree holding a symlink, or a folder holding one, by the farm's own ID.** They had differed since 2026-11-17. No submission met it, since the panels never add a link.
 
