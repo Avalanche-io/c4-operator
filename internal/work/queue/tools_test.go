@@ -754,3 +754,60 @@ func TestEveryUnitHasItsKeyAndStaysSealed(t *testing.T) {
 		}
 	}
 }
+
+// A job may name fewer of its tool's networks than the tool declares, and
+// its units then reach only those: the job's own NetworkPolicy is built
+// from the job's list, checked against the version's declaration.
+func TestAToolJobReachesOnlyTheNetworksItNames(t *testing.T) {
+	ns, q, now, st := graphFarm(t)
+	ctx := context.Background()
+	farmNS := ns + "-farm"
+	if err := k8s.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: farmNS}}); err != nil {
+		t.Fatal(err)
+	}
+	q.Namespace = farmNS
+	for _, o := range []client.Object{
+		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: farmNS, Name: c4v1.NetworksConfigMap},
+			Data: map[string]string{
+				"studio-api": "- {cidr: 10.1.0.0/16, ports: [443]}",
+				"studio-db":  "- {cidr: 10.2.0.0/16, ports: [5432]}",
+			}},
+		&c4v1.Tool{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "fetch"},
+			Spec: c4v1.ToolSpec{Egress: []c4v1.ToolEgress{{CIDR: "0.0.0.0/0"}}}},
+	} {
+		if err := k8s.Create(ctx, o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tree := publishVersion(t, st, ns, "fetch", "v1", "needs: {network: [studio-api, studio-db]}")
+	for name, network := range map[string][]string{"fetch-narrow": {"studio-api"}, "fetch-both": {"studio-api", "studio-db"}} {
+		j := job(ns, name, "render", "cpu-"+ns, map[string]string{"frames": "1-1"}, now.Add(4*time.Hour))
+		j.Spec.Tool = &c4v1.WorkTool{Name: "fetch", Network: network, View: tree}
+		if err := k8s.Create(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tick(t, q)
+	reach := func(job string) map[string]bool {
+		t.Helper()
+		var np networkingv1.NetworkPolicy
+		if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "c4-job-tool-" + job}, &np); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, e := range np.Spec.Egress {
+			for _, to := range e.To {
+				if to.IPBlock != nil {
+					out[to.IPBlock.CIDR] = true
+				}
+			}
+		}
+		return out
+	}
+	if got := reach("fetch-narrow"); !got["10.1.0.0/16"] || got["10.2.0.0/16"] {
+		t.Errorf("a job naming studio-api of studio-api and studio-db reaches %v", got)
+	}
+	if got := reach("fetch-both"); !got["10.1.0.0/16"] || !got["10.2.0.0/16"] {
+		t.Errorf("a job naming both reaches %v", got)
+	}
+}
