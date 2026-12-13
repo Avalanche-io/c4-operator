@@ -168,7 +168,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
 - **#78: a capture that changed something and found its pod gone raises a Warning `CaptureUnrecorded` on the Node,** naming the pod and the output's C4 ID, and counts in `c4_node_capture_total{result="unrecorded"}`, not as a capture. A capture of nothing with its pod gone is logged and counted `empty`.
 - **#80: two notices, neither a refusal.** A Project naming `sharingGroup` without `isolation: Shared` gets a Warning `SharingGroupNotUsed`: the group is not used. A Materialization whose include holds `**` gets a Warning `IncludeDoubleStar`: here `**` matches one path component, like `*`.
 - **#80: a patch writing a sequence is refused,** naming it, where before the range became a file named like it. Nothing the operator writes carries one.
-- **#CE: ⚑ every control the HUD recorded on a cluster-scoped object left no Event, since v0.1.0.**
+- **#83: ⚑ every control the HUD recorded on a cluster-scoped object left no Event, since v0.1.0.**
   - The objects: a Node disabled or enrolled, a Party's changes, a deployment binding, a capacity request.
   - The API server refused the Event, which the HUD had put in its own namespace, so the book's view of a Node or a capacity request never showed the control.
   - The signed farm book was unaffected.
