@@ -585,6 +585,31 @@ sequence of views, base first (`status.layers` keeps the most recent 16 as
 stacking candidates). Chains are not bounded by length; they are re-based
 (section 2.5).
 
+**A description made with `c4 id -S` by a released `c4` is made again
+before it is used as a source.** Every released `c4`, 1.0.0 through 1.0.26,
+can fold frame sequences wrongly in a scan holding more than one folder of
+frames. Two shapes are measured:
+
+- **The shot number in the file name, shots consecutive**
+  (`sh001/sh001_comp.1001.exr`, `sh002/sh002_comp.1001.exr`,
+  `sh003/…`): a released 1.0.26 folds over the shot number, the first run
+  of digits in the name, across the folders. It writes
+  `sh[001-003]_comp.1001.exr` in `sh001/`, holding every shot's frame, and
+  lists `sh002/` and `sh003/` with nothing.
+- **Two shots' folders with the same frame numbers:** through 1.0.19 a
+  shot's frames are missing from the description; from 1.0.20 they carry
+  the other shot's range C4 ID.
+
+Either way the IDs name real lists of frames, so the operator would mount
+frames under another shot's names or in another shot's folder, and nothing
+on the farm can tell. The fix is on core's release line (3e8bf4d), not yet
+in a released version. An affected description shows a range over a shot
+number in one shot's folder with the other shots' folders listed empty, two
+range lines carrying one C4 ID where the frames differ, or a folder listed
+empty beside a range longer than its own frames. Make it again with a scan
+that doesn't fold (`c4 id` without `-S`), or with a `c4` built from core's
+release line.
+
 ### 2.4 Layers
 
 A **layer** is an immutable directory on a node that overlay stacks as a
