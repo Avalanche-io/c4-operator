@@ -300,9 +300,12 @@ delivery is verified:
 - Linear: `Linear-Signature`, hex HMAC-SHA256, with a one-minute timestamp
   window (`webhookTimestamp`), so a captured delivery cannot be replayed.
 
-Deliveries are only hints. c4-sync also polls the tracker (`events.pollSeconds`)
-and reconciles every link (`events.resyncSeconds`), so a lost delivery
-costs time, never correctness. Flow is read from its event log, which it
+Deliveries are only hints. c4-sync also passes over every Tracker on its
+own interval (`--interval`, a minute unless set, at least five seconds; one
+setting for the whole c4-sync, not one per Tracker), and a delivery only
+starts the next pass early. Each Tracker's links are reconciled in full
+every `events.resyncSeconds` (900 unless set), so a lost delivery costs
+time, never correctness. Flow is read from its event log, which it
 can replay from any entry. Kitsu pushes nothing c4-sync can verify or
 replay (its live events are Socket.IO), so c4-sync reads its event log.
 Linear keeps no event log, so c4-sync polls the team's issues by
