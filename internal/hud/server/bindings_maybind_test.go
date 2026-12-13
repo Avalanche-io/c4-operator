@@ -44,3 +44,21 @@ func TestBindingsSayWhoMayBind(t *testing.T) {
 		}
 	}
 }
+
+// A viewer who may not bind is told so (403) on a HUD that has no signer
+// too: the answer is about the viewer, not about this server.
+func TestAViewerWhoMayNotBindHears403WithoutASigner(t *testing.T) {
+	s, g, headers := deploymentFarm(t)
+	s.Signer = nil
+	code, got, _ := g.send(t, http.MethodGet, "/api/v1/bindings?as=artist", nil, "", "show-a", headers)
+	if may, _ := got["mayBind"].(bool); code != http.StatusOK || may {
+		t.Errorf("GET without a signer: %d, mayBind %v", code, got["mayBind"])
+	}
+	body := map[string]any{"owner": "noor", "to": "studio/node/w9"}
+	if code, out, _ := g.send(t, http.MethodPost, "/api/v1/bindings?as=artist", body, "", "show-a", headers); code != http.StatusForbidden {
+		t.Errorf("a viewer who may not write bindings, on a HUD with no signer: %d %v, want 403", code, out)
+	}
+	if code, out, _ := g.send(t, http.MethodPost, "/api/v1/bindings?as=dana", body, "", "show-a", headers); code != http.StatusServiceUnavailable {
+		t.Errorf("the farm owner, on a HUD with no signer: %d %v, want 503", code, out)
+	}
+}
