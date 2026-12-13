@@ -194,7 +194,7 @@ func TestConfirmedIsExactlyTwoSignatures(t *testing.T) {
 	}
 }
 
-// The forbidden kinds (DESIGN 6) are a person's: an agent, a unit or a
+// The forbidden kinds are a person's: an agent, a unit or a
 // relay signing one is refused however well it signed, except that a relay
 // carries a person's decision made in their tracker. The touch list needs
 // confirmed; revoking is a person's and silent.

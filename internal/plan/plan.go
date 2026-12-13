@@ -42,7 +42,7 @@ type Unit struct {
 	Slots   int
 	// Group is the row the block belongs to.
 	Group string
-	// Holds are the paths or keys the block writes (10.4): exclusive
+	// Holds are the paths or keys the block writes: exclusive
 	// claims. Claims are claims with a mode; Gate names the one-slot gate
 	// the block passes.
 	Holds  []string

@@ -1,8 +1,8 @@
 package people_test
 
-// The S2a review's probes of the people's index in the farm book, each kept
-// as a test of what is refused. The attacker writes the book's State and
-// its store, never the issuer's or the queue's key.
+// A review of the people's index in the farm book: its probes, each kept as
+// a test of what is refused. The attacker writes the book's State and its
+// store, never the issuer's or the queue's key.
 
 import (
 	"context"

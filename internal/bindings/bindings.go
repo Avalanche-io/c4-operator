@@ -1,5 +1,5 @@
-// Package bindings finds the deployment binding in force for a signer
-// (accountability DESIGN 3.3, S2b): the issuer certifies a deployment
+// Package bindings finds the deployment binding in force for a signer:
+// the issuer certifies a deployment
 // under it, naming it in the leaf, and a verifier follows a leaf's binding
 // to its owner.
 //

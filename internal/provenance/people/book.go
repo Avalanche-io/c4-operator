@@ -16,7 +16,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// The index kept in the farm book (S2a). The
+// The index kept in the farm book. The
 // issuer writes its entries to the book, pending, each signed as
 // component/issuer (book-entry/v1); the queue checks each with
 // BookChecker, the same checks this process makes, and seals the entry it

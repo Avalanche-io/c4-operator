@@ -1721,7 +1721,7 @@ key type:
 An `act/v1` must be signed by the identity in its `signer` field, for the
 farm it chains to (the C4 ID of the CA certificate), naming the device or
 grant its leaf names, and graded `confirmed` exactly when a touch key
-signed it. The kinds DESIGN 6 forbids an agent (grant, revoke, adopt a
+signed it. The kinds an agent may never take (grant, revoke, adopt a
 violation, accept a binding, change strict accountability, send, decide a
 person's wait) are a person's, whoever else signs them, and the touch list
 needs `confirmed`; `provenance.ActNeeds` is that list, by verb and params.
@@ -1836,7 +1836,7 @@ books an act, every read of the index checks them again at the position
 before the act's entry, and the queue checks them at the seal, so a
 confirmed grade is never sealed on a touch key nobody checked.
 
-**The farm book** (`internal/farmbook`, accountability DESIGN 5.4 and 5.5)
+**The farm book** (`internal/farmbook`)
 is the farm-wide, hash-linked log of farm-level acts, in the installation's
 system store (`--system-store`), never a project's. A farm whose install
 names no system store keeps none, and nothing else changes.
@@ -1845,7 +1845,7 @@ names no system store keeps none, and nothing else changes.
   and its revocation; a tracker login confirmed as a person, and that
   ended; a host node offered and enrolled; a node disabled and enabled,
   now signed too), and the people's index's entries. A change made around
-  C4 isn't booked: slice 2's violations show it (S2c).
+  C4 isn't booked; a violations list would show it, and that is not built.
 - **Who writes it:** the HUD and the people's issuer. A writer stores the
   record an entry cites, then the entry, pending, then lists it in the
   book's State, the Secret `c4-farm-book` in the signing namespace (by
@@ -1886,7 +1886,7 @@ names no system store keeps none, and nothing else changes.
   in the manager (the HUD's, the issuer's) read the sealed book to the
   sealer's head, never to one the State names, so they keep it across
   their restarts too.
-- **The book is the time** (DESIGN 5.4). A record counts from the first
+- **The book is the time**. A record counts from the first
   sealed segment that names it (`Book.PositionOf`), and whether a grant,
   binding, device or membership was in force when it was made is answered
   by sealed position (`Book.InForce`), at the time that position was
@@ -1901,7 +1901,7 @@ names no system store keeps none, and nothing else changes.
   An entry whose record's `signedAt` falls outside its window (from five
   minutes before the queue first saw it pending to five after) is flagged
   in its segment, not refused (`Book.Flags`, reason `window`), and so is one
-  whose record says nothing of when (`no-time`); refusing is slice 3's. The
+  whose record says nothing of when (`no-time`); refusing them is not built. The
   seal interval is how fine that time is.
 - **Pending and sealed.** Before an entry is sealed, the HUD and the
   people's issuer judge a request against the sealed book and the pending
@@ -1961,7 +1961,7 @@ marks `onePerson` (only a local farm's bind request does), part of the
 signed record, and from `--single-person-farm` only on a farm with no
 binding. A shared farm bound to a person leaves stand-in to its policy.
 
-**Bindings for one deployment** (accountability DESIGN 3.3, slice S2b)
+**Bindings for one deployment**
 override the farm binding for that deployment: a node another party owns,
 a person's own Mac as a host runner, a tracker's sync, a project's
 importer, a manager component.
@@ -2008,8 +2008,7 @@ importer, a manager component.
   none is judged `revoked`. A record signed after a binding's early end,
   with a certificate issued before it, goes uncaught until project books
   exist: the window is the rest of that certificate's hour or day. The
-  record's own `signedAt` never closes it, since it is the signer's claim
-  (accountability DESIGN 5.4).
+  record's own `signedAt` never closes it, since it is the signer's claim.
 - **What "ended" means.** Ending a binding early (`end-binding`, by its
   owner silently, or by a farm admin with a touch) stops new certificates
   under it at once. Certificates already issued live out their hour (a
@@ -2017,7 +2016,7 @@ importer, a manager component.
   component's), so the deployment can go on signing until they lapse; what
   it signs after the end is booked after it, and labelled `revoked`. Ended
   never means no more signatures that second. Revoking a key at once is
-  compromise, a revocation dated in the past (accountability DESIGN 5.4),
+  compromise, a revocation dated in the past,
   which comes later.
 
 **Links.** A Materialization may name the record of its source (annotation
@@ -4658,7 +4657,7 @@ speaks MCP 2026-07-28): thirty tools, every one a call to the HUD API.
 | plan    | `c4_suggest_deadline` (the suggestion, its source and band), `c4_deadline_options` (what candidate deadlines would take, section 10.7)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | read-only, closed-world               |
 | act     | `c4_hold_job`, `c4_boost_job`, `c4_set_deadline` (with `mode`: pin, suggested, tracking), `c4_move_to_next_session`, `c4_avoid_node`, `c4_disable_node`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | idempotent, not destructive           |
 | act     | `c4_requeue_units`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | destructive (discards results)        |
-| grant   | `c4_grant` (read-only: plans a grant and returns the `c4 farm grant` command; an agent never performs a grant, and the HUD refuses one through MCP or naming an agent), `c4_list_grants` (read-only; each grant in force says how the person revokes it, `c4 farm revoke ns/name` or the HUD, since revoking is a person's too, DESIGN 6), `c4_list_trackers` (read-only), `c4_list_held_writes` (read-only; each says where in the HUD the person answers it), `c4_list_people_map` (read-only; only the person confirms a login, in the HUD): a person's leave for a tracker to submit work for them, the trackers to choose from (internal/hud/API.md, Grants), and their answer for a tracker write held unconfirmed (docs/c4-sync.md) |                                       |
+| grant   | `c4_grant` (read-only: plans a grant and returns the `c4 farm grant` command; an agent never performs a grant, and the HUD refuses one through MCP or naming an agent), `c4_list_grants` (read-only; each grant in force says how the person revokes it, `c4 farm revoke ns/name` or the HUD, since revoking is a person's too), `c4_list_trackers` (read-only), `c4_list_held_writes` (read-only; each says where in the HUD the person answers it), `c4_list_people_map` (read-only; only the person confirms a login, in the HUD): a person's leave for a tracker to submit work for them, the trackers to choose from (internal/hud/API.md, Grants), and their answer for a tracker write held unconfirmed (docs/c4-sync.md) |                                       |
 | spend   | none: approving paid capacity is the person's, with their touch; `c4_capacity_and_cost` says on each waiting request where in the HUD they approve it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | open-world (provisions paid capacity) |
 
 Errors come back as tool results that say what to do next ("Job names are

@@ -17,7 +17,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// The seal interval (condition 3 of the slice 2 review): a record counts
+// The seal interval: a record counts
 // from the first segment that seals it, so the interval sets how fine "in
 // force" is. It is seconds, never minutes: DefaultSealEvery unless the
 // install says otherwise (--farm-book-seal), and never more than
@@ -48,12 +48,12 @@ type Placement struct {
 	Time time.Time
 }
 
-// Checker checks the entries of some kinds (condition 1 of the slice 2
-// review). It reads an entry strictly (Strict), checks it is its writer's
-// and says what the record it cites says, and builds the entry the sealer
-// seals from what it checked, never from the bytes written. A checker
-// keeps what the entries after need: the sealer gives it every sealed
-// entry in order when it starts, then each pending one.
+// Checker checks the entries of some kinds. It reads an entry strictly
+// (Strict), checks it is its writer's and says what the record it cites
+// says, and builds the entry the sealer seals from what it checked, never
+// from the bytes written. A checker keeps what the entries after need: the
+// sealer gives it every sealed entry in order when it starts, then each
+// pending one.
 type Checker interface {
 	// Kinds are the entry kinds it checks.
 	Kinds() []string

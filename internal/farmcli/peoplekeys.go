@@ -152,7 +152,7 @@ func UpKeys(ctx context.Context, c *Client, st keystore.Store, owner, pinned str
 	return out, nil
 }
 
-// EnrolOwner is c4 farm up's step on a one-person farm (3.3): the owner's
+// EnrolOwner is c4 farm up's step on a one-person farm: the owner's
 // device key and touch key, made here at the terminal if they aren't, and
 // enrolled on the installer token, once; their certificates are kept
 // beside them. A machine that makes no touch key (no Secure Enclave)
@@ -228,7 +228,7 @@ func enrolOwner(ctx context.Context, c *Client, st keystore.Store, owner string,
 	return &out, nil
 }
 
-// A browser enrolled from the CLI (3.3): c4 farm open books a one-time
+// A browser enrolled from the CLI: c4 farm open books a one-time
 // code with the owner's key, the web app it opens enrols its key with the
 // code, and the CLI reads back the key the code enrolled and countersigns
 // it in the farm book. A code someone else used first shows as a key the

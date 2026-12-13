@@ -63,7 +63,7 @@ func TestRepositoryTools(t *testing.T) {
 
 // TestSlice1 keeps fixtures/submit/slice1.yaml whole: every submission it
 // refuses is a passing fixture, every refusal has a path, a message and a
-// fix, and at least one passing submission is left for slice 1 to run.
+// fix, and at least one passing submission is left for the farm to run.
 func TestSlice1(t *testing.T) {
 	b, err := fs.ReadFile(Fixtures(), "submit/slice1.yaml")
 	if err != nil {
@@ -98,7 +98,7 @@ func TestSlice1(t *testing.T) {
 		}
 	}
 	if runs == 0 {
-		t.Error("slice 1 runs none of the passing submissions")
+		t.Error("the farm runs none of the passing submissions")
 	}
 }
 

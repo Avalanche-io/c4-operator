@@ -341,7 +341,7 @@ func TestSubmitTrackerURL(t *testing.T) {
 
 // An agent may plan a grant but never perform one: a grant through MCP, or
 // naming an agent from any client, is refused, and the same grant from the
-// person directly passes. Revoking is a person's too (DESIGN 6: taking
+// person directly passes. Revoking is a person's too (taking
 // authority away is never an agent's): an agent's revoke is refused, and
 // the person's own is signed.
 func TestAgentCannotGrant(t *testing.T) {

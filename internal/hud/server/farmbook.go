@@ -103,8 +103,8 @@ func (s *Server) bookOffer(ctx context.Context, node, record string) {
 
 // bookFarm writes the entry for a farm-level act's control record, kept
 // by keepFarmRecord, for the seal. A failure is logged: the act took
-// effect, and an act missing from the book is slice 2's violation to
-// show (S2c), never a refusal here.
+// effect, and an act missing from the book is for a violations list to
+// show (not built), never a refusal here.
 func (s *Server) bookFarm(ctx context.Context, record string) {
 	if s.FarmBook == nil || record == "" {
 		return

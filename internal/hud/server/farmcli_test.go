@@ -226,7 +226,7 @@ func TestFarmCLISubmitsAFile(t *testing.T) {
 	if err != nil || len(done.Jobs) != 2 {
 		t.Fatalf("submit %+v %v\n%s", done, err, out.String())
 	}
-	if !strings.Contains(out.String(), "uploaded  2 files · 362 B\nqueued    show-a/sm0140-proxies-v001\nqueued    show-a/sm0140-movie-v001\nHUD       ") {
+	if !strings.Contains(out.String(), "uploaded  2 files · 363 B\nqueued    show-a/sm0140-proxies-v001\nqueued    show-a/sm0140-movie-v001\nHUD       ") {
 		t.Errorf("submit output:\n%s", out.String())
 	}
 	var movie c4v1.WorkJob

@@ -78,7 +78,7 @@ type jobCtx struct {
 	T, W, W90, tpath       float64 // seconds, slot-seconds, slot-seconds, seconds
 	R, Rb, A               float64
 	slack                  time.Duration
-	feasible               bool // finishes in time with all attainable slots (DESIGN 9.9)
+	feasible               bool // finishes in time with all attainable slots (DESIGN 10.9)
 	planOK                 bool // on time in the plan; the deadline tier serves these first
 	share                  float64
 	atRisk                 bool

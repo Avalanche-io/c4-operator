@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Deployments (DESIGN 3.3): what a deployment binding names after its
+// Deployments: what a deployment binding names after its
 // farm, node/laptop-1, is its signer's identity under IdentityBase, byte
 // for byte. A binding for one deployment may only narrow what the signer
 // policy (CheckSigner) already lets that deployment sign.
@@ -30,7 +30,7 @@ func IdentityDeployment(identity string) string {
 // HeldBy is the deployment a record's signer is bound through when its
 // leaf names no binding of its own: a host unit's key is held by its host
 // runner (RunnerURN), so the unit's records take runner/<node>'s binding
-// in force (DESIGN 3.3). ok is false for any other signer, bound through
+// in force. ok is false for any other signer, bound through
 // its own identity. Every verifier path asks this one rule, so the farm
 // book's and the chain of custody's can't differ.
 func HeldBy(v *Verified) (identity string, ok bool) {

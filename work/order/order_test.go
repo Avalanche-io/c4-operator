@@ -238,7 +238,7 @@ func TestBinaryProperties(t *testing.T) {
 func roundHalfUp(num, den int) int { return (2*num + den) / (2 * den) }
 
 func TestCoarsePrefix(t *testing.T) {
-	// DESIGN 9.8: after 33 units of a 240-frame shot, every 8th frame exists.
+	// DESIGN 10.8: after 33 units of a 240-frame shot, every 8th frame exists.
 	if got := CoarsePrefix(240, 8); got != 33 {
 		t.Fatalf("CoarsePrefix(240,8) = %d", got)
 	}

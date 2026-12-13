@@ -28,8 +28,8 @@ const ActSkew = 5 * time.Minute
 // ActNeed is what an act kind asks of its signer beyond its own key.
 type ActNeed struct {
 	// Person: only a person may make it. One signed by a unit, an agent,
-	// a CI job or a relay is refused, whatever the HUD allowed (DESIGN 6,
-	// what an agent may never do).
+	// a CI job or a relay is refused, whatever the HUD allowed: what an
+	// agent may never do.
 	Person bool
 	// Touch: it needs the confirmed grade, the person's touch on their
 	// device. A touch-list act is a person's too: no
@@ -50,43 +50,43 @@ var (
 // record share. A verb not here needs neither: approvals of reviews,
 // holds and releases of a hold, boosts, deadlines, submissions, notes and
 // everything else (off the list). An organisation or a
-// project may raise an act class to confirmed (minGrade, DESIGN 4.1); no
+// project may raise an act class to confirmed (minGrade); no
 // one can take a verb off this list.
 var actNeeds = map[string]ActNeed{
-	// Authority given away (4.3), and what DESIGN 6 forbids an agent.
-	"grant":           touched, // DESIGN 6: grant
+	// Authority given away, and what an agent may never do.
+	"grant":           touched,
 	"extend-grant":    touched,
 	"add-member":      touched, // memberships
 	"set-purposes":    touched, // and purposes
 	"make-party":      touched, // a Party, naming an organisation's first admin
 	"accept-admin":    touched, // the first admin accepts, as themselves
-	"bind":            touched, // DESIGN 6: accept a deployment binding
-	"people-confirm":  touched, // a tracker login may speak for the person (6.1)
+	"bind":            touched, // accept a deployment binding
+	"people-confirm":  touched, // a tracker login may speak for the person
 	"stand-in-policy": touched, // decide.by
-	"approve-machine": touched, // a second machine on a one-person farm (7)
+	"approve-machine": touched, // a second machine on a one-person farm
 	"enroll":          touched, // a host runner: a machine that runs the person's work under their sign-in
-	// Who can sign in (3.1).
+	// Who can sign in.
 	"set-sign-in-provider": touched,
 	"set-sign-ins":         touched,
-	// Leaving the farm: DESIGN 6's send.
+	// Leaving the farm.
 	"send":            touched,
-	"approve-egress":  touched, // a standing send approval (D10)
+	"approve-egress":  touched, // a standing send approval
 	"tag":             touched,
 	"publish-release": touched, // a release of work, not a hold's release
 	// Money.
 	"approve-spend":    touched, // spend over a cap
-	"approve-capacity": touched, // a burst approval: spend, which SPEND 4.2 makes approve-spend
+	"approve-capacity": touched, // a burst approval is spend, so it is approve-spend's kind
 	"set-cap":          touched, // raising a cap; the act doesn't show the cap it replaces
-	// Accountability: DESIGN 6's adopt a violation.
+	// Accountability: adopting a violation.
 	"adopt":  touched,
 	"disown": touched,
 	// Taking authority away is never harder than giving it: a person's,
-	// and silent (DESIGN 6: revoke).
+	// and silent.
 	"revoke":        personOnly,
 	"people-revoke": personOnly,
 	"end-member":    personOnly, // a membership ended
 	// A Party's display or legal name, or its per-person views policy: the
-	// party list is people's to keep (DESIGN 6: no agent is a party).
+	// party list is people's to keep (no agent is a party).
 	"change-party": personOnly,
 	// What a person saw in the tracker: a held write happened, or didn't.
 	// A person's attestation, which sends and gives away nothing, so
@@ -122,17 +122,17 @@ func ActNeedsBy(act string, params json.RawMessage, at time.Time, person string)
 		}
 		return touched
 	case "decide":
-		// Deciding a person's wait is a person's (DESIGN 6). An agent may
+		// Deciding a person's wait is a person's. An agent may
 		// decide a wait that names it, when the params say whose wait it
 		// is; the HUD checks they say it truly. A person may decide in their
-		// tracker, and its relay carries the decision (6.1).
+		// tracker, and its relay carries the decision.
 		if w, _ := p["waitsFor"].(string); readable && strings.HasPrefix(w, "agent:") {
 			return ActNeed{}
 		}
 		return ActNeed{Person: true, Relayed: true}
 	case "accountability":
-		// Changing strict accountability is a person's (DESIGN 6), and
-		// turning it down needs a touch (4.3). Without the setting it
+		// Changing strict accountability is a person's, and
+		// turning it down needs a touch. Without the setting it
 		// replaces, only turning it fully on is known not to be down.
 		if readable && strictestAccountability(p) {
 			return personOnly
@@ -141,7 +141,7 @@ func ActNeedsBy(act string, params json.RawMessage, at time.Time, person string)
 	case "remove-device":
 		// Removing a device takes a key's authority away, a revocation, so
 		// it is a person's; removing it from a time before the act
-		// disowns what it signed since, so that needs a touch (4.3).
+		// disowns what it signed since, so that needs a touch.
 		from, _ := p["from"].(string)
 		if t, err := time.Parse(time.RFC3339, from); readable && (from == "" || err == nil && !t.Before(at)) {
 			return personOnly

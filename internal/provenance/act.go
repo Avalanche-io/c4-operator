@@ -78,7 +78,7 @@ const (
 	RunnerURN = "urn:c4:runner:"
 	// BindingURN names, on a deployment's leaf, the deployment binding in
 	// force for it when it was certified, by the C4 ID of the binding's
-	// record (DESIGN 3.3): a verifier follows it to the binding's owner.
+	// record: a verifier follows it to the binding's owner.
 	BindingURN = "urn:c4:binding:"
 	// RelayURN names, on a tracker sync's leaf, each Tracker that names it
 	// as its sync (<namespace>/<tracker>) when it was certified: it signs

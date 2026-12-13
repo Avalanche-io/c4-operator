@@ -185,7 +185,7 @@ type Bound struct {
 type BindFunc func(ctx context.Context, identity string) (Bound, error)
 
 // IssueBound certifies a farm part's Ed25519 key as identity under the
-// binding in force for it (DESIGN 3.3): the leaf names the binding
+// binding in force for it: the leaf names the binding
 // (BindingURN) and never outlives its end. An unbound identity (the zero
 // Bound) is certified as Issue does, naming none, so its records are
 // labelled, not refused, until strict accountability (not built).

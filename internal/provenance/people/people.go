@@ -60,7 +60,7 @@ type Issuer struct {
 	// issuer's own key (component/issuer).
 	CA *provenance.CA
 	// Bind, when set, is the deployment binding in force for the issuer's
-	// own key (DESIGN 3.3): its leaf names it, and it re-certifies when
+	// own key: its leaf names it, and it re-certifies when
 	// Stale says the binding in force changed.
 	Bind  provenance.BindFunc
 	Stale func(leaf *x509.Certificate) bool

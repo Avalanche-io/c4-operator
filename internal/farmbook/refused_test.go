@@ -1,9 +1,9 @@
 package farmbook_test
 
-// The S2a review's probes, each kept as a test of what the book refuses,
-// and the tests of the sealer's own head, time and limits. The attacker
-// throughout can write the book's State and its store, never the queue's
-// key or the sealer's own head.
+// A review of the farm book: its probes, each kept as a test of what the
+// book refuses, and the tests of the sealer's own head, time and limits.
+// The attacker throughout can write the book's State and its store, never
+// the queue's key or the sealer's own head.
 
 import (
 	"context"

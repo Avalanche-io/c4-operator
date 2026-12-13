@@ -56,8 +56,10 @@ const (
 	masked    = "********"
 )
 
-// outcome is .c4/outcome, which the node daemon relays and the queue acts
-// on (slice 3): succeeded, or failed with a class and a reason.
+// outcome is .c4/outcome: succeeded, or failed with a class and a reason.
+// c4 farm's local runner reads it for its error message. On a farm
+// nothing reads it: the node relaying it and the queue acting on it are
+// not built.
 type outcome struct {
 	Result   string `json:"result"`
 	Class    string `json:"class,omitempty"`

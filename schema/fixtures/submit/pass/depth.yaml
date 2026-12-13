@@ -1,4 +1,4 @@
-# The tool design's section 7.3, as a submission. Slice 1 runs it.
+# A depth job over a shot's plates, as a submission. The farm runs it.
 c4: submit/1
 project: saltmarsh
 shot: sm0140

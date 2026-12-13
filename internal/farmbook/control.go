@@ -13,7 +13,7 @@ import (
 )
 
 // ControlActs are the farm-level acts the HUD signs as control records and
-// books (DESIGN 5.5), and the field of each record's change that names the
+// books, and the field of each record's change that names the
 // person it is about:
 //   - bind: a deployment binding, the farm's or one deployment's, to its
 //     owner, and a binding that follows another (an owner change);
@@ -32,8 +32,8 @@ import (
 //     changed, and ended. A group's record names no
 //     person.
 //
-// Only signed acts are booked. A change made around C4 isn't, and comes
-// in slice 2's violations as one (S2c). Tool publishing and Project, Pool
+// Only signed acts are booked. A change made around C4 isn't; a violations
+// list would show it, and that is not built. Tool publishing and Project, Pool
 // and Tracker changes join as each gets its signed path.
 var ControlActs = map[string]string{
 	"bind":           "owner",

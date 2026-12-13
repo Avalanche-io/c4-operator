@@ -124,7 +124,7 @@ func (a *Acts) header(ctx context.Context, c *Client, act string, on *api.ActOn,
 			return "", err
 		}
 		// what the touch confirms, shown by the CLI, the display a HUD
-		// doesn't control, and in the system's own prompt (4.3)
+		// doesn't control, and in the system's own prompt
 		what := ActReason(act, on.Name, body)
 		if a.Say != nil {
 			a.Say("touch     %s: your Mac asks for your touch to confirm it\n", what)

@@ -99,7 +99,7 @@ type BindingsResponse struct {
 	MayBind bool `json:"mayBind"`
 }
 
-// SignerBinding is a record's signer followed to its owner (DESIGN 3.3):
+// SignerBinding is a record's signer followed to its owner:
 // the binding its certificate names, that binding's owner and deployment,
 // and a label where it doesn't lead to one. Label is
 // "unattributed: deployment has no owner" for a signer certified with no

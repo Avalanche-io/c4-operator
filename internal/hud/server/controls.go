@@ -921,7 +921,7 @@ func (s *Server) handleDecide(w http.ResponseWriter, r *http.Request) {
 		memberNote = memberWords(wait.Server, d)
 		d.OwnJob = v.Unit != nil && v.Unit.Namespace == rec.job.Namespace && v.Unit.Job == rec.job.Name
 		if s.AgentGrants != nil && v.Unit == nil && d.Agent != "" && r.Header.Get(ActHeader) == "" && strings.HasPrefix(wait.Server, "agent:") {
-			// DESIGN 6, since agents sign as themselves: on a farm that
+			// Since agents sign as themselves: on a farm that
 			// keeps agents' grants, an agent:<name> wait is decided by that
 			// agent's own key under a grant (X-C4-Act), or by a unit of the
 			// job running it; a client's X-C4-Agent alone no longer does.

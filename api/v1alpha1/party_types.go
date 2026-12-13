@@ -71,7 +71,7 @@ type PartySpec struct {
 	// +optional
 	SignIns []PartySignIn `json:"signIns,omitempty"`
 	// PerPersonViews, for an organisation, is its policy on per-person
-	// spend views (SPEND 5): off, the default, leaves the view-people
+	// spend views: off, the default, leaves the view-people
 	// purpose held but not in effect.
 	// +optional
 	PerPersonViews bool `json:"perPersonViews,omitempty"`

@@ -250,7 +250,7 @@ func TestAgentDecidesNoOtherOwnersAgentWait(t *testing.T) {
 // Probe (a review of workload keys): on a farm that keeps agents' grants,
 // an agent:<name> wait isn't decided by X-C4-Agent alone, with no act:
 // since agents sign as themselves, only the agent's own key under a grant
-// decides it (DESIGN 6). A farm without them decides as before, the agent
+// decides it. A farm without them decides as before, the agent
 // graded claimed.
 func TestHeaderOnlyDecisionOfAnAgentWaitRefused(t *testing.T) {
 	a := newAgentDecide(t, "agent:assistant")

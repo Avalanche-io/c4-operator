@@ -11,8 +11,8 @@ import (
 )
 
 // Labels a record's signer gets where its binding leads to no owner
-// (accountability DESIGN 3.3, 4.3, 5.4). Every slice before strict
-// accountability labels; none refuses.
+// Until strict accountability, which is not built, a signer is
+// labelled, never refused.
 const (
 	// LabelUnattributed: the signer's certificate names no binding, or
 	// one that wasn't in force for it at the record's book position.
@@ -25,7 +25,7 @@ const (
 )
 
 // Signer follows the record the entry at pos books to its deployment
-// binding and owner, as a verifier does (DESIGN 3.3): certificate (the
+// binding and owner, as a verifier does: certificate (the
 // binding its leaf names, Verified.Binding), binding (booked before pos,
 // naming the signer's deployment exactly or as the farm binding, and in
 // force at pos by the one rule, at the time pos counts from), owner. A

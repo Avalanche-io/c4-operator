@@ -346,7 +346,7 @@ func ManagerArgs(o Options) []string {
 	if o.SoftwareTouchKeys {
 		args = append(args, "--software-touch-keys")
 	}
-	// the farm book (S2a), which an agent's grant needs: kept in the
+	// the farm book, which an agent's grant needs: kept in the
 	// same bucket, under system/
 	args = append(args, "--system-store="+SystemStore)
 	return args

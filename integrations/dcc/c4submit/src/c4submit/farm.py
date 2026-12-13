@@ -44,7 +44,7 @@ class FarmError(Exception):
 
 
 class NotOnFarm(FarmError):
-    """The farm has no such route yet (404 or 501 for a route of slice 1)."""
+    """The farm has no such route yet (404, or 501 for a route it doesn't serve yet)."""
 
 
 def q(s: str) -> str:

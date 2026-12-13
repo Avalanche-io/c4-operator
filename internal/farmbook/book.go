@@ -1,4 +1,4 @@
-// Package farmbook is the farm book (accountability DESIGN 5.5, DESIGN.md
+// Package farmbook is the farm book (DESIGN.md
 // section 9.2): the farm-wide, hash-linked log of farm-level acts, kept in
 // the installation's system store rather than any project's.
 //

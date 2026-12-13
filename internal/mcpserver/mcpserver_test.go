@@ -633,7 +633,7 @@ func TestGrantTools(t *testing.T) {
 		t.Fatalf("list: %v %q", out, text(res))
 	}
 	// No tool revokes, or plans a revoke: the grant says how the person
-	// takes it back (DESIGN 6), and the HUD refuses an agent's.
+	// takes it back, and the HUD refuses an agent's.
 	if g := out["grants"].([]any)[0].(map[string]any); g["howAPersonActs"] != "your person runs: c4 farm revoke show-a/github-ab12, or revokes it in the HUD" {
 		t.Fatalf("the grant says %v", g["howAPersonActs"])
 	}

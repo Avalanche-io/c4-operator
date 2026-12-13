@@ -166,7 +166,7 @@ func (b *Book) Entries(since int64) []*Sealed {
 }
 
 // PositionOf is the first sealed position of an entry booking record: the
-// position the record counts from (DESIGN 5.4).
+// position the record counts from.
 func (b *Book) PositionOf(record string) (int64, bool) {
 	p, ok := b.first[record]
 	return p, ok
@@ -182,8 +182,8 @@ func (b *Book) SealedAt(pos int64) (time.Time, error) {
 }
 
 // Flags are the sealed entries whose record's signedAt fell outside the
-// window their position allows (DESIGN 5.4): flagged, not refused. The
-// violations list reads them (slice 2's S2c).
+// window their position allows: flagged, not refused. A
+// violations list would read them; it is not built.
 func (b *Book) Flags() []schema.BookFlag {
 	var out []schema.BookFlag
 	for _, s := range b.segments {
@@ -457,7 +457,7 @@ func (v *View) Position() int64 {
 	return v.Book.Head().Position
 }
 
-// What "in force" is asked of (DESIGN 5.4).
+// What "in force" is asked of.
 const (
 	// ForceGrant is a person's submit grant to a tracker: opened by a grant
 	// control record, closed by its revoke, and ending at its until.

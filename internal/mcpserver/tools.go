@@ -546,7 +546,7 @@ const capacityPendingApproval = "PendingApproval"
 
 // CapacityItem is a capacity request, and, while it waits for approval,
 // how the person approves it: paid capacity is spend, a person's, never an
-// agent's (DESIGN 6).
+// agent's.
 type CapacityItem struct {
 	api.Capacity
 	HowAPersonActs string `json:"howAPersonActs,omitempty"`

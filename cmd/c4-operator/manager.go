@@ -198,8 +198,8 @@ func runManager(args []string) error {
 		return err
 	}
 	if sig.ca != nil {
-		// Deployments are certified under the binding in force for them
-		// (DESIGN 3.3), read uncached so an end counts at once, and judged
+		// Deployments are certified under the binding in force for them,
+		// read uncached so an end counts at once, and judged
 		// by the farm book where the farm keeps one.
 		r := &bindings.Resolver{Client: mgr.GetAPIReader()}
 		if book != nil {

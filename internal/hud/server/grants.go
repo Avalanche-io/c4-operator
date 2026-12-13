@@ -84,7 +84,7 @@ func grantView(g *c4v1.SubmitGrant, project string, now time.Time, act func(reco
 const errAgentGrants = "an agent cannot grant for you: ask the person to grant it in the HUD or with c4 farm grant"
 
 // errAgentRevokes is the refusal of a revoke an agent asks for: taking
-// authority away is a person's too, never an agent's (DESIGN 6).
+// authority away is a person's too, never an agent's.
 const errAgentRevokes = "an agent cannot revoke for you: ask the person to revoke it in the HUD or with c4 farm revoke"
 
 // errUnitRevokes is the refusal of a revoke a unit's own token asks for.
@@ -285,7 +285,7 @@ func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if agentActs(r) || actAgent(r) != "" {
-		// Revoking is a person's (DESIGN 6): an agent may plan it, and the
+		// Revoking is a person's: an agent may plan it, and the
 		// person revokes, as they grant.
 		fail(w, http.StatusForbidden, errAgentRevokes)
 		return

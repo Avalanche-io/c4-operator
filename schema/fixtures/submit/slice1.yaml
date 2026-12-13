@@ -1,6 +1,6 @@
-# What slice 1 of the farm cannot lower yet: for each passing submission
+# What the farm cannot lower yet: for each passing submission
 # it must refuse, the exact errors, sorted by path. A submission not listed
-# here is one slice 1 runs. Each refusal leaves this file when the operator
+# here is one the farm runs. Each refusal leaves this file when the operator
 # change it waits on lands.
 refusals:
   after-all:

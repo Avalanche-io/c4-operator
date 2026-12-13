@@ -68,7 +68,7 @@ const (
 	// PurposeViewSpend: see its spend by show, project and team (SPEND).
 	PurposeViewSpend = "view-spend"
 	// PurposeViewPeople: see spend per person, where its policy turns
-	// per-person views on (SPEND 5).
+	// per-person views on.
 	PurposeViewPeople = "view-people"
 	// PurposeApproveEgress: sign a project's standing approval to send
 	// content off the farm (PROVIDERS 3.5, DESIGN D10).
@@ -81,7 +81,7 @@ var Purposes = []string{PurposeMember, PurposeAdmin, PurposeApproveSpend, Purpos
 // The options for how Parties work, each one switch, each built as the
 // default it was recommended to have.
 var (
-	// MembersByGroup (9.1): a member may hold purposes by a group of the
+	// MembersByGroup: a member may hold purposes by a group of the
 	// studio's own sign-in, through a group rule an admin signed. Membership
 	// is issuance (the maintainer, 11-03): the signed rule issues it, and the group
 	// is only the evidence that a sign-in falls under it. Off, every member
@@ -90,7 +90,7 @@ var (
 	// Party the farm keeps; it speaks only for a party the farm keeps none
 	// of, as before the farm book.
 	MembersByGroup = true
-	// ViewPeopleNeedsPolicy (9.3): view-people is its own purpose, which
+	// ViewPeopleNeedsPolicy: view-people is its own purpose, which
 	// view-spend does not imply, and it is in effect only where the
 	// organisation's policy turns per-person views on (perPersonViews).
 	// Off, a granted view-people is in effect at once.

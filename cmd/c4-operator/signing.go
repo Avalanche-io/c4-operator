@@ -64,7 +64,7 @@ type signing struct {
 
 // bind is the deployment binding in force for identity, or none before
 // the manager reads them: what the workload issuer and the components'
-// own certificates are issued under (DESIGN 3.3).
+// own certificates are issued under.
 func (s *signing) bind(ctx context.Context, identity string) (provenance.Bound, error) {
 	r := s.bindings.Load()
 	if r == nil {

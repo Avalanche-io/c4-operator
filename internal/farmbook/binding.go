@@ -12,7 +12,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
 
-// Deployment bindings at the seal (DESIGN 3.3, S2b). The HUD checks each
+// Deployment bindings at the seal. The HUD checks each
 // bind and end-binding before it signs one; the queue checks them again
 // here, against the bindings the book holds, so a binding the HUD should
 // have refused is never sealed:

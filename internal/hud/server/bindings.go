@@ -21,7 +21,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
 
-// Bindings for one deployment (accountability DESIGN 3.3, S2b): a farm
+// Bindings for one deployment: a farm
 // admin binds a node, a host runner, a tracker's sync, a project's
 // importer or one of the manager's components to its owner, overriding
 // the farm binding for that deployment. Each is a signed bind act (on the

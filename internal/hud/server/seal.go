@@ -13,7 +13,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/egress"
 )
 
-// sealed checks a job's networks at submit (TOOL 5): every network its
+// sealed checks a job's networks at submit: every network its
 // tool names is one the farm defines, refused here rather than left
 // waiting at admission; and a job a unit submits reaches no network its
 // own job does not, so a unit cannot widen itself by submitting. own is
