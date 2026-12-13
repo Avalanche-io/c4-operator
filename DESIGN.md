@@ -2055,11 +2055,15 @@ source ingested with signing off) is reported as a gap, not a failure.
 book anchors it where the farm keeps one: a record counts from its sealed
 position, and a `signedAt` outside its window is flagged. An RFC 3161
 timestamp authority or a private Rekor makes it independent. Revocation is
-by short lifetimes, with no revocation list. People still act through the
-HUD (the HUD signs that it authenticated and authorized them). The people's
-issuer certifies their keys on the studio's OIDC provider, but the web app
-and the CLI don't make or use those keys yet. Node disable and
-enable are signed control records, booked in the farm book where the farm
+by short lifetimes, with no revocation list. People act with keys of their
+own, which the people's issuer certifies on the studio's OIDC provider: the
+web app makes a browser key and signs a person's acts with it
+(`internal/hud/web/js/enrol.js`, `act.js`), and the CLI keeps a device key
+and a touch key (`internal/keystore`) and approves another machine with the
+touch (`c4 farm device approve`). The HUD signs the control record it
+carries out, citing the person's signed act; a request without an act is
+still taken and graded, since strict accountability is not built. Node
+disable and enable are signed control records, booked in the farm book where the farm
 keeps one, and Events beside it.
 Records are not yet batched at chain checkpoints (section 2.5).
 
