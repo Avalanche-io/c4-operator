@@ -8,9 +8,10 @@
 // A symlink keeps its type character because a null mode leaves `->`
 // open: under one, a target like host:path or C:foo reads as a flow link
 // (core ruling, 2026-11-13: a writer never nulls a symlink's l). A
-// directory's type is its trailing "/", so its mode stays null. A tree
-// without executable files or symlinks therefore has the ID `c4 id`
-// reports in content mode.
+// directory's type is its trailing "/", so its mode stays null. No scan
+// of the c4 CLI gives this projection (its full scan records every mode
+// and time), so a view's ID is computed here, and `c4-operator tree-id`
+// prints it.
 //
 // A record is the one-level canonical c4m listing of one directory's
 // children under that projection. Its bytes hash to the directory's ID,

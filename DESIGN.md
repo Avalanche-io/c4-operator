@@ -298,13 +298,14 @@ C4 ID of its root record (section 2.2) under one projection:
 
 - names, sizes, content IDs and symlink targets are real;
 - timestamps are null everywhere;
-- mode is null everywhere except on executable files, which record
-  `-rwxr-xr-x`.
+- mode is null everywhere except on executable regular files, which record
+  `-rwxr-xr-x`, and symlinks, which record `lrwxrwxrwx` (a null mode would
+  leave a target like `host:path` reading as a flow link).
 
-The c4 scanner's content mode nulls every mode. This projection differs only
-for executable files, so **a tree without executable files has the same ID
-as `c4 id` in content mode**, which is what media trees are. Source trees
-need the executable bit, or a checkout of a repository would lose it and
+No scan of the `c4` CLI gives this projection: its full scan records every
+entry's mode and time, so the same tree has a different ID there, and
+nothing in the operator compares the two. The executable bit is kept because
+source trees need it, or a checkout of a repository would lose it and
 `./configure` would fail. `c4-operator tree-id DIR` computes the projection
 from a directory, and every e2e pod runs it against its own mount.
 
