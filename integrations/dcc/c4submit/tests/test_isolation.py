@@ -39,3 +39,34 @@ def test_a_c4_program_outside_the_scratch_folder_fails_the_test(prog, unset):
 def test_other_programs_run_as_before():
     out = subprocess.run([sys.executable, "-c", "print('ok')"], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "ok"
+
+
+def _outside(tmp_path):
+    # a folder outside the scratch folder and tmp_path, standing in for a real home
+    d = tmp_path.parent / (tmp_path.name + "-outside")
+    d.mkdir(exist_ok=True)
+    return str(d)
+
+
+@pytest.mark.parametrize("var", ["HOME", "USERPROFILE", "C4_STORE"])
+def test_any_program_given_an_outside_home_or_store_fails_the_test(tmp_path, var):
+    # a shell could start c4 and is not c4 by name, so the env= it is given is
+    # what's checked; the command here does nothing, so a missing guard harms nothing
+    assert getattr(subprocess.Popen, "c4_guard", False), "c4scratch's guard is not installed for this test"
+    env = dict(os.environ, **{var: _outside(tmp_path)})
+    with pytest.raises(pytest.fail.Exception, match="outside this test's scratch folder"):
+        subprocess.run(["sh", "-c", "exit 0"], env=env, capture_output=True)
+
+
+def test_a_program_given_its_own_home_in_tmp_path_runs(tmp_path):
+    # as the DCC tool tests give a fake application's home
+    env = dict(os.environ, HOME=str(tmp_path))
+    out = subprocess.run([sys.executable, "-c", "import os; print(os.environ['HOME'])"], env=env,
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == str(tmp_path)
+
+
+def test_a_program_given_no_home_runs():
+    out = subprocess.run([sys.executable, "-c", "print('ok')"], env={"PATH": os.environ.get("PATH", "")},
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "ok"
