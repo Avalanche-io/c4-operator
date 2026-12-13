@@ -142,6 +142,13 @@ jobs:
         python-version: ["3.9", "3.11", "3.13"]
     steps:
     - uses: actions/checkout@v7
+    # bin/c4-operator, so c4submit's tree IDs are checked against the
+    # operator's own (test_tree_id_against_the_binary fails in CI without it)
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+    # only the operator: `make build` would also build c4-farm, c4-agent and c4-sync
+    - run: CGO_ENABLED=0 go build -trimpath -o bin/c4-operator ./cmd/c4-operator
     - uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
