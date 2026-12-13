@@ -55,7 +55,7 @@ type Shard interface {
 func Open(raw string, creds Credentials) (Shard, error) {
 	var src CredentialSource
 	if keyed(creds) {
-		src = store.Static(creds)
+		src = Static(creds)
 	}
 	return OpenWith(raw, src)
 }
@@ -127,7 +127,7 @@ type Sharded struct {
 func OpenSharded(specs []Spec, creds Credentials) (*Sharded, error) {
 	var src CredentialSource
 	if keyed(creds) {
-		src = store.Static(creds)
+		src = Static(creds)
 	}
 	return OpenShardedWith(specs, src)
 }

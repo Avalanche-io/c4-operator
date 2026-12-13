@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Avalanche-io/c4"
-	"github.com/Avalanche-io/c4/store"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -79,7 +78,7 @@ func runMigratePin(args []string) error {
 			if len(specs) != len(p.Spec.Store.Shards) {
 				return nil, fmt.Errorf("project %s has %d shards, and --shard names %d", p.Name, len(p.Spec.Store.Shards), len(specs))
 			}
-			return storeurl.OpenShardedWith(specs, store.Ambient(false))
+			return storeurl.OpenShardedWith(specs, storeurl.Ambient(false))
 		}
 	}
 	return pinmove.Migrate(ctx, pinmove.Options{

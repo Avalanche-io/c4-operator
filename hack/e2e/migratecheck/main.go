@@ -26,7 +26,6 @@ import (
 
 	"github.com/Avalanche-io/c4"
 	"github.com/Avalanche-io/c4/c4m"
-	"github.com/Avalanche-io/c4/store"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -73,7 +72,7 @@ func main() {
 	for _, s := range shards {
 		specs = append(specs, storeurl.ParseSpec(s))
 	}
-	st, err := storeurl.OpenShardedWith(specs, store.Ambient(false))
+	st, err := storeurl.OpenShardedWith(specs, storeurl.Ambient(false))
 	if err != nil {
 		panic(err)
 	}

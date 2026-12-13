@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/Avalanche-io/c4"
-	"github.com/Avalanche-io/c4/store"
 )
 
 const reviewToken = "FwoGZXIvYXdzEXAMPLESESSIONTOKEN-probe-secret-value"
@@ -329,7 +328,7 @@ func TestInstanceRoleOnlyWhenAsked(t *testing.T) {
 	var asked atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked.Add(1) }))
 	defer srv.Close()
-	c := &store.Chain{Getenv: env(nil), IMDSEndpoint: srv.URL}
+	c := &Chain{Getenv: env(nil), IMDSEndpoint: srv.URL}
 	if _, err := c.Retrieve(context.Background()); err == nil || asked.Load() != 0 {
 		t.Fatalf("without the flag: %v, metadata asked %d times", err, asked.Load())
 	}

@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/Avalanche-io/c4"
-	"github.com/Avalanche-io/c4/store"
 )
 
 // AWS's Signature Version 4 test suite (botocore's copy of aws4_testsuite,
@@ -217,7 +216,7 @@ func TestS3StoreSurvivesExpiryMidRun(t *testing.T) {
 	defer s3Srv.Close()
 	tokFile := filepath.Join(t.TempDir(), "token")
 	os.WriteFile(tokFile, []byte("jwt"), 0o600)
-	chain := &store.Chain{
+	chain := &Chain{
 		Getenv:      env(map[string]string{"AWS_WEB_IDENTITY_TOKEN_FILE": tokFile, "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/c4"}),
 		STSEndpoint: stsSrv.URL,
 		Now:         clk.Now,

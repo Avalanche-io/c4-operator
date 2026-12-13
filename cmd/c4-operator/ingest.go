@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/Avalanche-io/c4"
-	"github.com/Avalanche-io/c4/store"
 
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
@@ -51,7 +50,7 @@ func runIngest(args []string) error {
 	for _, sh := range shards {
 		specs = append(specs, storeurl.ParseSpec(sh))
 	}
-	st, err := storeurl.OpenShardedWith(specs, store.Ambient(*instanceRole))
+	st, err := storeurl.OpenShardedWith(specs, storeurl.Ambient(*instanceRole))
 	if err != nil {
 		return err
 	}
