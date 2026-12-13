@@ -144,3 +144,18 @@ func TestASafepointReadIsCoveredByTheActsReadAfterIt(t *testing.T) {
 		t.Fatalf("the second wait was relayed without its act: acts %q, safepoint %q", acts, sp)
 	}
 }
+
+// Only a safe point that opens a wait is a control. A plain checkpoint is
+// relayed whatever the acts relay did, as it always was: a farm whose acts
+// relay keeps failing (its admission policies not re-applied) still shows
+// its units' checkpoints.
+func TestACheckpointGoesWhateverTheActsRelayDid(t *testing.T) {
+	d, c, dot, failActs := relayDaemon(t)
+	os.WriteFile(filepath.Join(dot, "acts"), []byte(`[{"mediaType":"ask-1"}]`), 0o644)
+	os.WriteFile(filepath.Join(dot, "safepoint"), []byte("seq 1\nat 2026-12-12T10:00:00Z\ncheckpoint s#3:c4abc\n"), 0o644)
+	*failActs = true
+	d.safepointsOnce(context.Background(), map[string]*spRelay{})
+	if got := annotation(t, c, c4v1.AnnotationSafepoint); !strings.Contains(got, `"seq":1`) {
+		t.Fatalf("a plain checkpoint was held back in a pass whose acts were not relayed: %q", got)
+	}
+}
