@@ -826,7 +826,7 @@ answers `404`.
   no owner` for a signer certified with no binding, or one not in force
   for it there, and `revoked` for a record booked after its binding ended
   early. It is served beside the entry, never in it, and never refuses an
-  entry before strict accountability (K8).
+  entry before strict accountability (not built).
 - A segment's `refused` lists each entry it refused by its C4 ID and a
   `reason`: `missing`, `malformed`, `not-pending`, `other-farm`,
   `unknown-kind`, `unsigned`, `booked`, `record-missing`, `unverified`,
@@ -1122,7 +1122,7 @@ the updated JobSummary; `node` the updated node. Errors are `4xx` with
 `{ error }`. Every job control, `/ack` and `/decide` included, answers
 `{ ok: true, message, job }`.
 
-**Signed acts** (PEOPLE-KEYS-2, `act/v1`). Every request that is a person's
+**Signed acts** (`act/v1`). Every request that is a person's
 act may carry it, signed by the actor's own key, as the base64 of its bundle
 in `X-C4-Act`: each job control, and the endpoints below.
 - **The act must match the request:** it is on the subject the HUD serves
@@ -1162,7 +1162,7 @@ in `X-C4-Act`: each job control, and the endpoints below.
   its certificate lives on.
 - **Touch-list acts are confirmed:** `grant`, `bind`, `people-confirm`,
   `enroll` and `approve-capacity` are signed with the person's touch key
-  too (PEOPLE-KEYS-2 4.3). One refused only for want of the touch answers
+  too. One refused only for want of the touch answers
   `403` with `needs: confirmed`, for the client to ask for it and sign
   again.
 - **`GET /api/v1/acts/needs`** serves what each kind needs, the product's
@@ -1172,7 +1172,7 @@ in `X-C4-Act`: each job control, and the endpoints below.
 - **A submit's record is signed once its job is made,** so an attempt
   numbered past a name taken meanwhile never cites the act twice; it
   answers in `record`. A plan (`dryRun`, `explain`) takes no act.
-- **An agent's act** (K5) is signed by the MCP server's own key, certified as
+- **An agent's act** is signed by the MCP server's own key, certified as
   `agent/<name>` under a person's grant (The people's issuer, Agents' keys
   and grants). It is taken only while that grant is in force, for the
   person who sent it, and for that person (`chain.for`). `X-C4-Agent`, when
@@ -2248,7 +2248,7 @@ person has confirmed (People); for one nobody has confirmed it is
 `unattributed`, the chain saying what is missing. A decision made in the
 HUD is `direct`.
 
-The sync signs the decision it relays (PEOPLE-KEYS-2 6.1) when the Tracker
+The sync signs the decision it relays when the Tracker
 names it as its `sync`: an `act/v1` in `X-C4-Act`, on the job
 (`workjob:<ns>/<name>@<uid>` at its `specDigest`), `decide`, with the
 request body as its params, `chain.by` the tracker and user, `chain.for`
@@ -2423,8 +2423,8 @@ It is in force from its booked position (the one rule, `InForceAt`).
   or `<farm>/component/{hud,queue,controller}` (`400` for anything else,
   the whole farm included: that is `POST /farm/binding`). A `sync/` or
   `import/` binding may be made now and matches no certificate yet: it
-  takes effect once K6 and the importer follow-up give a tracker's sync
-  and a project's importer those identities (today they are certified as
+  takes effect once a tracker's sync and a project's importer are
+  certified as those deployments, which is not built (today they are certified as
   their service accounts, under the farm binding).
 - **`for` only narrows** what the signer policy lets that deployment sign:
   a node `task/v1`; a host runner `task/v1`, `request/v1`; a tracker's sync
@@ -2475,7 +2475,7 @@ a restart, within the farm book's seal interval (`--farm-book-seal`, 2
 seconds by default). An identity no binding covers is still certified,
 naming none, and so is any identity while the bindings can't be read: its
 records are labelled, never attributed to a binding that may have ended.
-Both are certified unbound only until strict accountability (K8), which
+Both are certified unbound only until strict accountability (not built), which
 refuses them.
 Where the farm keeps a farm book, a binding is in force only while the
 book says so too; one made before the farm kept a book is judged by its
@@ -2504,7 +2504,7 @@ served, never part of the record:
   none.
 - The label is `unattributed: deployment has no owner` (a leaf naming no
   binding, one not in force for it, not booked, or another deployment's)
-  or `revoked`. Before strict accountability (K8) a label never refuses a
+  or `revoked`. Before strict accountability (not built) a label never refuses a
   record.
 ## Parties
 
@@ -2522,7 +2522,7 @@ book: on a farm that keeps none, every party route is `501`, the reads
 and `party:` waits keep taking the `c4:party:<name>` group, as before. The
 HUD shows its Parties tab only where `HEAD /parties` answers.
 
-**Who is who** (PEOPLE-KEYS-2 10.4 item 27):
+**Who is who**:
 - A viewer is a person Party's person only through a sign-in that Party
   lists by name. Nothing falls back to the user name, or to whom the
   viewer's work belongs to.
@@ -2742,7 +2742,7 @@ confirmed it.
 
 ## The people's issuer
 
-The people's issuer (PEOPLE-KEYS-2 3, slice K2) certifies a person's device
+The people's issuer certifies a person's device
 key, ECDSA P-256, as `user/<name>` naming the device, for at most 12 hours.
 It certifies only on evidence a verifier can check later without the HUD's
 word: an ID token from the farm's sign-in provider, or on a one-person farm
@@ -2764,7 +2764,7 @@ app's key lives in the HUD's storage, so it enrols without leaving the
 origin. The HUD certifies nothing: it tells the issuer only whom a read is
 for, and where a request came from. The issuer runs only where the install names its store
 (`--people-store`); otherwise no farm changes. Nothing refuses an act for
-want of it until slice K8.
+want of it until strict accountability (not built).
 
 **Limits.** Both issuer routes answer anyone who reaches them, so each
 takes a burst from one client address, then a steady pace, and a pace from
@@ -2837,21 +2837,21 @@ position, order, chain, expires }`.
 
 | route                                | body                                               | answer                                                                                                                                                                                                                                                                                                                                                                                                                            | caller                                          |
 | ------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `GET /v1/people/config`              |                                                    | `{ farm, order, position, provider?: { issuer, clientID, grade, position }, nonce, stepUp: { maxAge, acr, amr }, webauthn?: { id, origin }, owner?, ownerEnrolled, leafTTL, lapse, softwareTouchKeys?, touchKeyUntil?, touchKeyReopened? }`: where to send the person and how. The one read anyone may make                                                                                                                       | the web app (K3), the CLI (K4)                  |
-| `POST /v1/people/enroll`             | `Enrolment` with `idToken`, or with `approval`     | `Certified`. On a token: from the provider in force, for the farm's client ID, issued in the last 10 minutes, its nonce the device ID, its subject the person's sign-in. A touch key needs a step-up. On `approval`: a booked approval naming this key, unexpired; on a farm with a sign-in provider, for a touch key only, since a new device enrols by signing in. `409` for a key seen before, `403` for anything refused      | the web app (K3), `c4 farm login` (K4)          |
-| `POST /v1/people/whoami`             | `{ idToken }`                                      | `{ person }`: whose sign-in the token is, so a client names them in the request its key signs and no one types a name. Checked as an enrolment's token is, but not its nonce: it certifies nothing. `403` when no person's `signIns` hold the subject, `409` when more than one person's do (refused so at enrolment too)                                                                                                         | `c4 farm login` (K4)                            |
-| `POST /v1/people/renew`              | `Enrolment` with a fresh `idToken`, the same nonce | `Certified` for a device in force: a device record of its own naming the one it renews. On a farm with a sign-in provider every device renews on a fresh token for its person, whatever it was enrolled on, so a leaver's last leaf ends. A farm with no provider renews on the device's own proof. `403` once removed or lapsed: make a new key                                                                                  | the web app (K3), the CLI (K4)                  |
-| `POST /v1/people/owner`              | `{ owner: Enrolment, touch?: Enrolment }`          | `{ owner: Certified, touch? }`: a one-person farm's owner key and touch key, evidence `installer`, on `X-C4-Installer`. `409` once an owner key exists                                                                                                                                                                                                                                                                            | `c4 farm up` (K4, K7)                           |
-| `POST /v1/people/owner/touch`        | `Enrolment`, `touchFor` the owner key              | `Certified`: a one-person farm owner's first touch key, evidence `installer`, on `X-C4-Installer`, from the farm's own machine, for an owner `up` enrolled with no one at the terminal, within 24h of the owner's enrolment or the last reopening (`touchKeyUntil` in the config). `409` after that, or once a touch key was ever enrolled for the owner key                                                                      | `c4 farm touch-key` (K4)                        |
-| `POST /v1/people/owner/touch/reopen` | `{}`                                               | `{ until }`: one fresh 24h window for the owner's first touch key, booked (`touch-window`, `touchKeyReopened` in the config), on the installer token, from the farm's own machine, after the CLI rotated it. `409` once the owner key has a touch key                                                                                                                                                                             | `c4 farm touch-key --reopen` (K4)               |
-| `POST /v1/people/browser`            | `Enrolment` with `code`, kind `browser`            | `Certified`, evidence `owner`: the code the owner's key booked, within a minute, once. A device key only: `403` for any `touchFor`                                                                                                                                                                                                                                                                                                | the web app opened by `c4 farm open` (K3)       |
-| `GET /v1/people/codes/{hash}`        |                                                    | `{ state: waiting \| enrolled \| lapsed, expires, device?, record?, position?, key?, label? }` for the SHA-256 of a code: the key the code enrolled, for the CLI to compare with the one it saw made. Signed in, or on `X-C4-Installer`                                                                                                                                                                                           | `c4 farm open` (K4)                             |
-| `POST /v1/people/acts`               | an `act/v1` bundle                                 | `{ record, position, grade, entry }`: the act booked in the index (below)                                                                                                                                                                                                                                                                                                                                                         | the HUD's device page (K3), the CLI (K4)        |
-| `GET /v1/people/index`               | `?from={position}`                                 | `{ farm, order, position, head?, signed?, entries: [{ id, entry, private?, redacted? }] }`: the entries after `from`, in order, to `position`, and the head as the issuer signed it, which a client keeps so it can refuse a head that goes back. `from` past the end, or before the start, is read as the end or the start: `position` is always the index's end (with a farm book, its sealed head), never the `from` asked for | the CLI's new-device notices (K4), verifiers    |
+| `GET /v1/people/config`              |                                                    | `{ farm, order, position, provider?: { issuer, clientID, grade, position }, nonce, stepUp: { maxAge, acr, amr }, webauthn?: { id, origin }, owner?, ownerEnrolled, leafTTL, lapse, softwareTouchKeys?, touchKeyUntil?, touchKeyReopened? }`: where to send the person and how. The one read anyone may make                                                                                                                       | the web app, the CLI                  |
+| `POST /v1/people/enroll`             | `Enrolment` with `idToken`, or with `approval`     | `Certified`. On a token: from the provider in force, for the farm's client ID, issued in the last 10 minutes, its nonce the device ID, its subject the person's sign-in. A touch key needs a step-up. On `approval`: a booked approval naming this key, unexpired; on a farm with a sign-in provider, for a touch key only, since a new device enrols by signing in. `409` for a key seen before, `403` for anything refused      | the web app, `c4 farm login`          |
+| `POST /v1/people/whoami`             | `{ idToken }`                                      | `{ person }`: whose sign-in the token is, so a client names them in the request its key signs and no one types a name. Checked as an enrolment's token is, but not its nonce: it certifies nothing. `403` when no person's `signIns` hold the subject, `409` when more than one person's do (refused so at enrolment too)                                                                                                         | `c4 farm login`                            |
+| `POST /v1/people/renew`              | `Enrolment` with a fresh `idToken`, the same nonce | `Certified` for a device in force: a device record of its own naming the one it renews. On a farm with a sign-in provider every device renews on a fresh token for its person, whatever it was enrolled on, so a leaver's last leaf ends. A farm with no provider renews on the device's own proof. `403` once removed or lapsed: make a new key                                                                                  | the web app, the CLI                  |
+| `POST /v1/people/owner`              | `{ owner: Enrolment, touch?: Enrolment }`          | `{ owner: Certified, touch? }`: a one-person farm's owner key and touch key, evidence `installer`, on `X-C4-Installer`. `409` once an owner key exists                                                                                                                                                                                                                                                                            | `c4 farm up`                           |
+| `POST /v1/people/owner/touch`        | `Enrolment`, `touchFor` the owner key              | `Certified`: a one-person farm owner's first touch key, evidence `installer`, on `X-C4-Installer`, from the farm's own machine, for an owner `up` enrolled with no one at the terminal, within 24h of the owner's enrolment or the last reopening (`touchKeyUntil` in the config). `409` after that, or once a touch key was ever enrolled for the owner key                                                                      | `c4 farm touch-key`                        |
+| `POST /v1/people/owner/touch/reopen` | `{}`                                               | `{ until }`: one fresh 24h window for the owner's first touch key, booked (`touch-window`, `touchKeyReopened` in the config), on the installer token, from the farm's own machine, after the CLI rotated it. `409` once the owner key has a touch key                                                                                                                                                                             | `c4 farm touch-key --reopen`               |
+| `POST /v1/people/browser`            | `Enrolment` with `code`, kind `browser`            | `Certified`, evidence `owner`: the code the owner's key booked, within a minute, once. A device key only: `403` for any `touchFor`                                                                                                                                                                                                                                                                                                | the web app opened by `c4 farm open`       |
+| `GET /v1/people/codes/{hash}`        |                                                    | `{ state: waiting \| enrolled \| lapsed, expires, device?, record?, position?, key?, label? }` for the SHA-256 of a code: the key the code enrolled, for the CLI to compare with the one it saw made. Signed in, or on `X-C4-Installer`                                                                                                                                                                                           | `c4 farm open`                             |
+| `POST /v1/people/acts`               | an `act/v1` bundle                                 | `{ record, position, grade, entry }`: the act booked in the index (below)                                                                                                                                                                                                                                                                                                                                                         | the HUD's device page, the CLI        |
+| `GET /v1/people/index`               | `?from={position}`                                 | `{ farm, order, position, head?, signed?, entries: [{ id, entry, private?, redacted? }] }`: the entries after `from`, in order, to `position`, and the head as the issuer signed it, which a client keeps so it can refuse a head that goes back. `from` past the end, or before the start, is read as the end or the start: `position` is always the index's end (with a farm book, its sealed head), never the `from` asked for | the CLI's new-device notices, verifiers    |
 | `GET /v1/people/records/{id}`        |                                                    | a record or entry the index books, by C4 ID, as stored; or `{ record, redacted, device? \| entry? }` without what the caller may not read                                                                                                                                                                                                                                                                                         | verifiers                                       |
-| `POST /v1/people/agent`              | `AgentEnrolment`                                   | `AgentCertified`: an agent's own key certified as `agent/<name>`, naming the key's device ID and the grant, while a person's grant of that key to that agent is in force; at most 12 hours and never past the grant's lapse. `403` with no grant in force (never granted, removed or lapsed), on another key's proof, or for another agent's name. `501` on a farm with no farm book                                              | the MCP server (K5)                             |
-| `GET /v1/people/agents`              | `?person={name}`, or `*` for an admin              | `{ farm, position, grants: [{ grant, agent, device, person, granted, grantedAt, inForce, lapses?, lastUse?, end?, ended?, endedBy? }] }`: a person's agents' grants, in force or ended, and why (`removed`, `lapsed`)                                                                                                                                                                                                             | the HUD's agents lane, `c4 farm integrate` (K5) |
-| `GET /v1/people/devices`             | `?person={name}`                                   | `{ farm, position, devices: [{ device, record, person, kind, label?, protection, evidence, touchFor?, enrolled, renewed, renewedAt, countersigned?, flags? }] }`: the devices in force now                                                                                                                                                                                                                                        | each person's device page (K3)                  |
+| `POST /v1/people/agent`              | `AgentEnrolment`                                   | `AgentCertified`: an agent's own key certified as `agent/<name>`, naming the key's device ID and the grant, while a person's grant of that key to that agent is in force; at most 12 hours and never past the grant's lapse. `403` with no grant in force (never granted, removed or lapsed), on another key's proof, or for another agent's name. `501` on a farm with no farm book                                              | the MCP server                             |
+| `GET /v1/people/agents`              | `?person={name}`, or `*` for an admin              | `{ farm, position, grants: [{ grant, agent, device, person, granted, grantedAt, inForce, lapses?, lastUse?, end?, ended?, endedBy? }] }`: a person's agents' grants, in force or ended, and why (`removed`, `lapsed`)                                                                                                                                                                                                             | the HUD's agents lane, `c4 farm integrate` |
+| `GET /v1/people/devices`             | `?person={name}`                                   | `{ farm, position, devices: [{ device, record, person, kind, label?, protection, evidence, touchFor?, enrolled, renewed, renewedAt, countersigned?, flags? }] }`: the devices in force now                                                                                                                                                                                                                                        | each person's device page                  |
 
 **Reads need a caller.** The index, its records, the device lists and a
 code's state are read signed in at the HUD, as yourself: `401` otherwise.
@@ -2884,7 +2884,7 @@ the index already books is `409` at any replica, after any restart.
 | `approve-machine`    | `device:<ID>` of the key to enrol  | `{}`                 | the person, confirmed with a touch key; works for 10 minutes  |
 | `browser-code`       | `farm:<farm ID>`                   | `code`: its SHA-256  | a one-person farm's owner, with the key `up` enrolled         |
 | `countersign-device` | `device:<ID>`                      | `record`             | the same                                                      |
-| `grant`              | `device:<the agent key's ID>`      | `agent`, `device`    | the person, confirmed with a touch key: an agent's grant (K5) |
+| `grant`              | `device:<the agent key's ID>`      | `agent`, `device`    | the person, confirmed with a touch key: an agent's grant |
 | `revoke`             | `grant:<grant ID>`                 | `{}`                 | the grant's person, or an admin: the integration removed      |
 
 - **A removal on `farm:<farm ID>`** removes all of that person's devices
@@ -2899,10 +2899,10 @@ the index already books is `409` at any replica, after any restart.
   owner, as before Parties. Parties or a book that can't be read make no
   one an admin. The same admins read others' ID tokens and addresses.
 - **`set-sign-in-provider` is refused** (`403`) until a touch can confirm
-  it (K9). Until then the provider changes only by redeploying the farm
+  it. Until then the provider changes only by redeploying the farm
   with `--sign-in-provider` and `--sign-in-client-id`.
 
-**Agents' keys and grants** (PEOPLE-KEYS-2 5.2, slice K5). An agent outside
+**Agents' keys and grants**. An agent outside
 a job reaches the farm through the MCP server, which makes a P-256 key of its
 own on its first connection, under the agent's name; the agent never holds
 the person's key.

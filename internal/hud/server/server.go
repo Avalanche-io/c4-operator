@@ -168,15 +168,15 @@ type Server struct {
 	// nil serves none. It trusts the HUD for nothing: it certifies on an
 	// ID token, or a one-person farm's installer token or code.
 	People http.Handler
-	// StandInSignIns are K2's stand-in sign-ins, the c4-sign-ins Secret,
-	// which a person with no person Party yet still signs in by: a Party
-	// write naming a provider subject they hold is refused, so one subject
-	// stays one person's across both. nil on a farm with no people's
-	// issuer.
+	// StandInSignIns are the people's issuer's stand-in sign-ins, the
+	// c4-sign-ins Secret, which a person with no person Party yet still
+	// signs in by: a Party write naming a provider subject they hold is
+	// refused, so one subject stays one person's across both. nil on a farm
+	// with no people's issuer.
 	StandInSignIns people.SignIns
 	// ProveSignIn checks an ID token as the people's issuer's whoami does
 	// and answers the sign-in it proves: a provider subject goes on a
-	// person's Party only so (PEOPLE-KEYS-2 10.4 item 27 R2). nil on a
+	// person's Party only so. nil on a
 	// farm with no people's issuer, which adds no provider subject.
 	ProveSignIn func(ctx context.Context, idToken string) (people.SignIn, error)
 	// partyMemo keeps what reading Parties' memberships costs (parties.go).
@@ -197,7 +197,7 @@ type Server struct {
 	// PeopleIndex is the people's index, on a farm that keeps one
 	// (--people-store): a person's act is taken only from a device in
 	// force at its current position, a confirmed one's touch key that
-	// device's (PEOPLE-KEYS-2 10.4 item 21).
+	// device's.
 	PeopleIndex ActIndex
 	// FarmBook writes the farm book's entries for the farm-level acts the
 	// HUD signs, and FarmBookReader reads it for GET /book/farm
@@ -394,8 +394,7 @@ func (s *Server) Handler() http.Handler {
 // noReferrer keeps the HUD's addresses out of every Referer it would send:
 // a page can carry a secret in its address for a moment (the one-time
 // browser code, the provider's sign-in answer, /installer's code), and a
-// link or a fetch to another site must not take it along (PEOPLE-KEYS-2
-// K3).
+// link or a fetch to another site must not take it along.
 func noReferrer(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -589,7 +588,7 @@ func fail(w http.ResponseWriter, code int, format string, args ...any) {
 	out := map[string]string{"error": fmt.Sprintf(format, args...)}
 	for _, a := range args {
 		// an act refused only for want of the person's touch: a client
-		// asks for it and signs again (PEOPLE-KEYS-2 4.3)
+		// asks for it and signs again
 		if err, ok := a.(error); ok && errors.Is(err, provenance.ErrNeedsTouch) {
 			out["needs"] = schema.GradeConfirmed
 		}

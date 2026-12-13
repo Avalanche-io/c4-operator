@@ -22,7 +22,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// Agents outside a job (PEOPLE-KEYS-2 5.2, slice K5). An agent reaches the
+// Agents outside a job. An agent reaches the
 // farm through the MCP server, which makes a P-256 key of its own under the
 // agent's name; the agent never holds the person's key. The person grants
 // the agent that key with a touched act, which the issuer books in the farm

@@ -188,7 +188,7 @@ type BindFunc func(ctx context.Context, identity string) (Bound, error)
 // binding in force for it (DESIGN 3.3): the leaf names the binding
 // (BindingURN) and never outlives its end. An unbound identity (the zero
 // Bound) is certified as Issue does, naming none, so its records are
-// labelled, not refused, until strict accountability (K8).
+// labelled, not refused, until strict accountability (not built).
 func (ca *CA) IssueBound(pub ed25519.PublicKey, identity string, b Bound, ttl time.Duration, now time.Time) (*x509.Certificate, error) {
 	return ca.IssueBoundRelay(pub, identity, b, nil, ttl, now)
 }

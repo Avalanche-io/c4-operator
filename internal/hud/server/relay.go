@@ -39,7 +39,7 @@ const (
 // for the person the people map names, under that person's confirmation
 // of the login (people.go). An unconfirmed login's decision still goes
 // through, graded unattributed, and the record says what is missing
-// (PEOPLE-KEYS-2 6.1; refused from K8).
+// (to be refused under strict accountability, not built).
 func (s *Server) relayed(ctx context.Context, v *api.Viewer, rec *jobRec, wait *c4v1.WorkWait, via *api.Relay) (string, string, *schema.Chain, *relayCheck, error) {
 	refuse := func(format string, a ...any) error { return &errGrant{http.StatusForbidden, fmt.Sprintf(format, a...)} }
 	if !s.isSync(v) {
@@ -109,7 +109,7 @@ func (s *Server) relayed(ctx context.Context, v *api.Viewer, rec *jobRec, wait *
 }
 
 // relayCheck is what a relay's signed act must say to be taken for the
-// decision it carries (PEOPLE-KEYS-2 2.2, 6.1): signed by the sync its
+// decision it carries: signed by the sync its
 // Tracker names (spec.sync), which is the caller, by the tracker user,
 // for the person the people map names, under that person's confirmation
 // of the login when there is one. relayed() makes it; citeAct takes a

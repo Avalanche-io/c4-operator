@@ -12,8 +12,8 @@ import (
 )
 
 // deviceCommand is `c4 farm device approve DEVICE`: the person approves
-// another machine's key to enrol as them, with their touch (PEOPLE-KEYS-2
-// 7). Only a person at a terminal approves; never an agent.
+// another machine's key to enrol as them, with their touch. Only a person
+// at a terminal approves; never an agent.
 func deviceCommand(ctx context.Context, fs *flag.FlagSet, args []string, stdout io.Writer, terminal bool, keys keystore.Store, connect connectFunc) error {
 	const use = "usage: c4 farm device approve DEVICE (the device ID the other machine shows, c4…)"
 	if len(args) == 0 || args[0] != "approve" {

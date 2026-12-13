@@ -30,7 +30,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
 )
 
-// The people's issuer (PEOPLE-KEYS-2 3, internal/provenance/people), beside
+// The people's issuer (internal/provenance/people), beside
 // the workload issuer on the same listener. It runs only where the
 // install names its store (--people-store), so no existing farm changes.
 // Its records and index entries go to that object store by C4 ID; the
@@ -49,7 +49,8 @@ type peopleOptions struct {
 	// store is the people's store, shards as name=url, comma-separated.
 	store string
 	// provider and clientID are the install's sign-in provider, booked as
-	// the setting in force; until K9 it changes only by redeploying.
+	// the setting in force; until a touch can confirm that act, it changes
+	// only by redeploying.
 	provider, clientID string
 	// stepUpACR are acr values that mean multi-factor at the provider.
 	stepUpACR []string
@@ -70,8 +71,7 @@ type peopleOptions struct {
 //
 // With a farm book, the index is kept in the book: its records go to the
 // system store, and the people's store holds only the index kept before
-// the book, which the book's first seal adopts (PEOPLE-KEYS-2 10.4 item
-// 11).
+// the book, which the book's first seal adopts.
 func newPeopleIssuer(ctx context.Context, s *signing, kube kubernetes.Interface, reader client.Reader, signingNS string, o peopleOptions, book *farmBook) (*people.Issuer, error) {
 	if o.store == "" || s.ca == nil {
 		return nil, nil
@@ -247,14 +247,14 @@ func farmParties(ctx context.Context, reader client.Reader) ([]c4v1.Party, error
 	return l.Items, nil
 }
 
-// partySignIns are the people's sign-ins (PEOPLE-KEYS-2 3.1), person by
-// person: a person who has a person Party signs in by that Party's
-// signIns that name a provider, and nothing else; a person who has none
-// yet keeps K2's stand-in, their lines in the c4-sign-ins Secret, which so
-// drops out as people get Parties (O2 makes them at up). A subject both
-// sources give, to two people, is held by both, so it signs in neither
-// (one subject, one person: holder, 409). Parties that can't be read
-// sign no one in.
+// partySignIns are the people's sign-ins, person by person: a person who
+// has a person Party signs in by that Party's signIns that name a provider,
+// and nothing else; a person who has none yet keeps the people's issuer's
+// stand-in, their lines in the c4-sign-ins Secret, which so drops out as
+// people get Parties (making them at `c4 farm up` is not built). A subject
+// both sources give, to two people, is held by both, so it signs in neither
+// (one subject, one person: holder, 409). Parties that can't be read sign
+// no one in.
 type partySignIns struct {
 	reader client.Reader
 	secret people.SignIns

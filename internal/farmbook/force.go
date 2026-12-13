@@ -78,7 +78,7 @@ func DevicesInForce(devs map[string]*DeviceState, at time.Time) map[string]*Devi
 	return out
 }
 
-// Agents' grants in force (PEOPLE-KEYS-2 5.2, P5): one rule, which the farm
+// Agents' grants in force: one rule, which the farm
 // book (InForceAt, ForceAgentGrant) and the people's index both use. A
 // grant is open from its entry until its end is booked, and lapses
 // AgentLapse after its last use, or after the grant itself where the agent

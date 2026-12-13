@@ -11,7 +11,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// An agent's side of an act (PEOPLE-KEYS-2 5.2, K5): the agent signs with
+// An agent's side of an act: the agent signs with
 // its own key, certified as agent/<name> under a person's grant, never the
 // person's. The act's chain names the agent as by, the grant's person as
 // for, and the grant as under, which is what the verifier holds an agent's

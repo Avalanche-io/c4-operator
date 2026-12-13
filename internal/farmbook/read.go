@@ -40,7 +40,7 @@ type Sealed struct {
 }
 
 // LastHead is the last head a reader accepted. A client keeps it between
-// reads (K4's CLI on disk) and gives it back (Reader.Keep), so a head that
+// reads (the CLI on disk) and gives it back (Reader.Keep), so a head that
 // goes back to an older segment the queue signed, or forks from it, is
 // refused (ErrRollback): signing alone shows a rewrite, not a rollback.
 type LastHead struct {
@@ -489,7 +489,7 @@ const (
 	// renewal was sealed. A touch key's rules beside its device key are
 	// the people's issuer's (people.Index.DevicesAt).
 	ForceDevice = "device"
-	// ForceAgentGrant is an agent's grant (PEOPLE-KEYS-2 5.2), by its ID:
+	// ForceAgentGrant is an agent's grant, by its ID:
 	// opened by a person's confirmed grant naming the agent and its key,
 	// closed by its end (the integration removed, or its lapse booked), and
 	// lapsing AgentLapse after the agent's last booked use of it, or the
@@ -497,8 +497,8 @@ const (
 	ForceAgentGrant = "agent-grant"
 )
 
-// The people's issuer's entries for an agent's grant (PEOPLE-KEYS-2 5.2,
-// 10.4 item 14): the grant, an agent's act under it, and its end.
+// The people's issuer's entries for an agent's grant: the grant, an agent's
+// act under it, and its end.
 const (
 	// KindAgentGrant books a person's grant act: the grant's ID is its
 	// record's C4 ID.
@@ -521,7 +521,7 @@ const AgentLapse = 90 * 24 * time.Hour
 const AgentUseEvery = 24 * time.Hour
 
 // DeviceLapse is how long a device may go without renewing before it
-// lapses (PEOPLE-KEYS-2 7).
+// lapses.
 const DeviceLapse = 90 * 24 * time.Hour
 
 // opens and closes are the control acts that open and close each kind.

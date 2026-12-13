@@ -154,8 +154,8 @@ type HUD struct {
 	HTTP   *http.Client
 	// Signer is c4-sync's own key and certificate, from the farm's issuer
 	// while a Tracker names it as its sync (spec.sync): each decision it
-	// relays is signed as an act/v1 naming the person (PEOPLE-KEYS-2
-	// 6.1). Nil, it signs nothing, as before.
+	// relays is signed as an act/v1 naming the person. Nil, it signs
+	// nothing, as before.
 	Signer *provenance.Signer
 }
 
@@ -378,14 +378,14 @@ func (h *HUD) Decide(ctx context.Context, j JobRef, r Relay) error {
 // ActHeader carries a request's signed act (the HUD's X-C4-Act).
 const ActHeader = "X-C4-Act"
 
-// relayAct signs the decision c4-sync relays as an act/v1 (PEOPLE-KEYS-2
-// 6.1): on the job by UID at its spec's digest, with the request's body
-// as its params, by the tracker user, for the person the people map
-// names, under their confirmation of the login when there is one, and
-// signed by c4-sync's own key. No signer, a job the HUD has not served
-// by UID, a Tracker that names another sync, or no certificate from the
-// issuer, and the decision goes unsigned, as before (the HUD grades it
-// as it did; K8 refuses it).
+// relayAct signs the decision c4-sync relays as an act/v1: on the job by
+// UID at its spec's digest, with the request's body as its params, by the
+// tracker user, for the person the people map names, under their
+// confirmation of the login when there is one, and signed by c4-sync's own
+// key. No signer, a job the HUD has not served by UID, a Tracker that names
+// another sync, or no certificate from the issuer, and the decision goes
+// unsigned, as before (the HUD grades it as it did; strict accountability,
+// not built, would refuse it).
 func (h *HUD) relayAct(ctx context.Context, j JobRef, r Relay, body []byte) (http.Header, error) {
 	if h.Signer == nil || r.JobUID == "" || r.SpecDigest == "" || r.SyncIdentity == "" {
 		return nil, nil

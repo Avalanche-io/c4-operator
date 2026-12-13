@@ -13,7 +13,7 @@ import (
 	"math/big"
 )
 
-// A browser's touch is a passkey (PEOPLE-KEYS-2 4.2, 10.4 item 20). A
+// A browser's touch is a passkey. A
 // passkey never signs a payload as given: it signs a WebAuthn assertion,
 // authenticatorData || SHA-256(clientDataJSON), in DER, where the client
 // data carries a challenge the caller chose. So a passkey signs for a

@@ -82,7 +82,7 @@ const (
 	BindingURN = "urn:c4:binding:"
 	// RelayURN names, on a tracker sync's leaf, each Tracker that names it
 	// as its sync (<namespace>/<tracker>) when it was certified: it signs
-	// only the decisions it relays for those (PEOPLE-KEYS-2 6.1), never an
+	// only the decisions it relays for those, never an
 	// import or an ingest, and a deployment binding for sync/<tracker>
 	// matches it.
 	RelayURN = "urn:c4:relay:"

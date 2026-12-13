@@ -21,9 +21,9 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// Signed acts (PEOPLE-KEYS-2 2): a request may carry its act, signed by
+// Signed acts: a request may carry its act, signed by
 // its actor's own key, and the control record that carries it out cites
-// it. Until every client signs (K8), a request without one is taken as
+// it. Until every client signs, a request without one is taken as
 // before and graded as today; one with an act that doesn't verify, or
 // that is for another job, spec, action or params, is refused.
 
@@ -212,7 +212,7 @@ func (s *Server) citeOnProject(ctx context.Context, r *http.Request, v *api.View
 	return s.citeAct(ctx, r, v, projectSubject(p), action)
 }
 
-// The subjects acts are on (PEOPLE-KEYS-2 2.1), served with what a client
+// The subjects acts are on, served with what a client
 // can act on (api.ActOn) so it signs exactly what the HUD checks: an
 // object by ActSubject, with the digest the HUD computes of it; an act
 // that makes something, on the project it is made in, or on the farm.

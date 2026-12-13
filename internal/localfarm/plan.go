@@ -338,7 +338,7 @@ func ManagerArgs(o Options) []string {
 	}
 	// development viewers only with the installer's token
 	args = append(args, "--hud-installer-token-file="+installerMount+"/token")
-	// the people's issuer (PEOPLE-KEYS-2 3.3): up enrols the owner's keys
+	// the people's issuer: up enrols the owner's keys
 	// there on the installer token, then binds the farm with them
 	args = append(args, "--people-store="+PeopleStore)
 	// a machine with no Secure Enclave keeps its touch key in a file, which
@@ -346,7 +346,7 @@ func ManagerArgs(o Options) []string {
 	if o.SoftwareTouchKeys {
 		args = append(args, "--software-touch-keys")
 	}
-	// the farm book (S2a), which an agent's grant needs (K5): kept in the
+	// the farm book (S2a), which an agent's grant needs: kept in the
 	// same bucket, under system/
 	args = append(args, "--system-store="+SystemStore)
 	return args

@@ -87,7 +87,7 @@ type Party struct {
 	FirstAdmin *FirstAdmin `json:"firstAdmin,omitempty"`
 	// Yours are the purposes the viewer holds for it, in effect.
 	Yours []string `json:"yours,omitempty"`
-	// ActOn is what an act changing it is on (PEOPLE-KEYS-2 2.1).
+	// ActOn is what an act changing it is on.
 	ActOn *ActOn `json:"actOn,omitempty"`
 }
 

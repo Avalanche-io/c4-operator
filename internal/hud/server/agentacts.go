@@ -18,7 +18,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// An agent's act (PEOPLE-KEYS-2 5.2, K5): the MCP server signs with a key
+// An agent's act: the MCP server signs with a key
 // of its own, certified as agent/<name> under a person's grant, and the
 // HUD takes the act only while that grant is in force, for the person who
 // sent it. The agent's use of the grant is booked, which is what keeps it

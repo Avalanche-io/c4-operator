@@ -15,7 +15,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance/people"
 )
 
-// An agent's grant (PEOPLE-KEYS-2 5.2, K5): a touched c4 farm integrate
+// An agent's grant: a touched c4 farm integrate
 // makes the agent's own key on this machine (the keystore's
 // workload-<agent>), and the person grants it, a confirmed grant act on
 // device:<its ID>. The people's issuer certifies the key as agent/<name>

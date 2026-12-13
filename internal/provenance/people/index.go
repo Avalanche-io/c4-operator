@@ -20,7 +20,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// The index (PEOPLE-KEYS-2 10.4 item 11): the farm's device records, the
+// The index: the farm's device records, the
 // provider keys their ID tokens were signed with, and the acts that change
 // who may sign (removals, the sign-in provider setting, a one-person
 // farm's browser codes and countersignatures, a second device's
@@ -92,7 +92,7 @@ const FlagTwoPlaces = "two-places"
 
 // Grades of a sign-in provider setting: install, the install's (the
 // cluster administrator's word, as installing the farm is), the only one
-// until a touch can confirm an admin's act (K9); then confirmed. Signed is
+// until a touch can confirm an admin's act; then confirmed. Signed is
 // an act's grade with no touch, which a setting never has.
 const (
 	GradeInstall   = "install"
@@ -833,8 +833,8 @@ type device struct {
 
 func (d *device) person() string { return d.rec.Predicate.Person }
 
-// Lapse is how long a device may go without renewing before it lapses
-// (PEOPLE-KEYS-2 7): it makes a new key on its next sign-in.
+// Lapse is how long a device may go without renewing before it lapses:
+// it makes a new key on its next sign-in.
 const Lapse = farmbook.DeviceLapse
 
 // at is every device the index books up to position pos, as of then, by
@@ -928,8 +928,7 @@ func (x *Index) DevicesAt(ctx context.Context, pos int64, at time.Time) ([]*sche
 
 // ErrNotInForce means a person's act is signed by a device that isn't in
 // force at its position: never enrolled, removed or lapsed. A certificate
-// for user/<name> with no device record behind it is a forgery
-// (PEOPLE-KEYS-2 3.1).
+// for user/<name> with no device record behind it is a forgery.
 var ErrNotInForce = errors.New("no device record in force")
 
 // CheckAct checks a person's act against the device records in force at

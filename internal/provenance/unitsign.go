@@ -13,7 +13,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// UnitAct is an act a unit makes as itself (PEOPLE-KEYS 5.1): on Subject
+// UnitAct is an act a unit makes as itself: on Subject
 // (an object by UID and digest, ActSubject), for the job's owner Owner,
 // whom the unit acts for under the job's ownership.
 type UnitAct struct {

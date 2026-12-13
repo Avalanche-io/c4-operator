@@ -21,7 +21,7 @@ import (
 )
 
 // On a one-person farm the browser's passkey is approved at the farm's
-// machine (PEOPLE-KEYS-2 7, K4 item 5: c4 farm device approve): the HUD the
+// machine (c4 farm device approve): the HUD the
 // manager embeds makes the passkey, shows the command with its device ID,
 // watches the people's index, and once the owner's CLI books a confirmed
 // approve-machine for it, the passkey signs its enrolment citing that

@@ -17,7 +17,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// The K5 review's probes, each kept
+// A review of workload keys: its probes, each kept
 // as a test that must refuse.
 
 // studioBook is a studio farm with a farm book: dana (an admin) and noor

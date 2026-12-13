@@ -72,7 +72,7 @@ type UnitViewer struct {
 	// queue's), "" for none.
 	Agent string `json:"agent,omitempty"`
 	// Attempt is the attempt the unit's pod runs, from the queue's
-	// annotation on it: a unit signs as that attempt (PEOPLE-KEYS 5.1).
+	// annotation on it: a unit signs as that attempt.
 	Attempt int `json:"attempt,omitempty"`
 }
 
@@ -1304,7 +1304,7 @@ type UnitQuestion struct {
 	For string `json:"for,omitempty"`
 }
 
-// ActOn is what a client signs an act on (PEOPLE-KEYS-2 2.1): the object
+// ActOn is what a client signs an act on: the object
 // by UID and the digest the HUD checks, or the project or the farm for an
 // act that makes something. A client signs exactly this subject, and the
 // HUD refuses an act on any other (X-C4-Act, internal/hud/API.md).

@@ -26,7 +26,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// New-device notices from outside the HUD (PEOPLE-KEYS-2 7, K4 item 6): a
+// New-device notices from outside the HUD: a
 // compromised HUD could enrol a device and hide it from its own pages, so
 // on each run the CLI reads the people's index itself, from where it last
 // stopped, checks each new device record of its person's, its ID token

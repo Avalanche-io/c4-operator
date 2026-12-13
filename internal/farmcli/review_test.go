@@ -1,7 +1,7 @@
 package farmcli
 
-// The K4 review's probes, kept as tests that must refuse: each was a way
-// a compromised HUD, or a local process, got past the CLI.
+// A review of the CLI's keys: its probes, kept as tests that must refuse:
+// each was a way a compromised HUD, or a local process, got past the CLI.
 
 import (
 	"context"

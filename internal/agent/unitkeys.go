@@ -27,7 +27,7 @@ import (
 )
 
 // A host unit signs what it reports about itself as itself, as a pod's
-// unit does (PEOPLE-KEYS 5.1), with a key its runner holds: on a host, the
+// unit does, with a key its runner holds: on a host, the
 // runner is where the unit runs, as c4-unit is in a pod. For each unit pod
 // it runs, the runner makes a key, has it certified at the HUD on a
 // request it signs as itself (the leaf names the runner), renews it at
@@ -197,7 +197,7 @@ func (r *Runner) signHostReport(ctx context.Context, p *corev1.Pod, u UnitDirs, 
 		return
 	}
 	if _, err := unit.Sign(u.Out, act, params); err != nil {
-		r.logf("%s/%s: this %s could not be signed (%v): the farm gets it unsigned, and from K8 refuses it", p.Namespace, p.Name, act, err)
+		r.logf("%s/%s: this %s could not be signed (%v): the farm takes it unsigned (strict accountability, not built, would refuse it)", p.Namespace, p.Name, act, err)
 		return
 	}
 	b, _, ok := node.ReadUnitActs(u.Out)

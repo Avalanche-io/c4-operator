@@ -341,7 +341,7 @@ func (i *Issuer) handleWhoami(w http.ResponseWriter, r *http.Request) {
 // farm's audience and azp, its freshness and signature) and answers the
 // sign-in it proves, its issuer in its one spelling: what the HUD takes
 // as a person's proof that a provider subject is theirs before it goes on
-// their Party (PEOPLE-KEYS-2 10.4 item 27 R2). It certifies nothing, so
+// their Party. It certifies nothing, so
 // it takes no nonce.
 func (i *Issuer) ProveSignIn(ctx context.Context, raw string) (SignIn, error) {
 	set, err := i.setting(ctx)
@@ -367,8 +367,8 @@ func (i *Issuer) enrollApproved(r *http.Request, e *Enrolment) (*Certified, erro
 	if err != nil {
 		return nil, err
 	}
-	// On a farm with a sign-in provider a new device enrols by signing in
-	// (PEOPLE-KEYS-2 7); an approval enrols only a touch key there.
+	// On a farm with a sign-in provider a new device enrols by signing in;
+	// an approval enrols only a touch key there.
 	if e.Request.TouchFor == "" {
 		set, err := i.setting(ctx)
 		if err != nil {
@@ -499,7 +499,7 @@ func (i *Issuer) renew(r *http.Request, e *Enrolment) (*Certified, error) {
 		ps = append(ps, pending{entry: &Entry{Kind: KindDevice, Device: device, Person: q.Person, Addr: addr}, record: rec})
 		// The same device from two places at once: renewals hours apart
 		// are the rule, so two within TwoPlaces from different addresses
-		// are flagged, and the person is told (PEOPLE-KEYS-2 7).
+		// are flagged, and the person is told.
 		if d.addr != "" && addr != d.addr && now.Sub(d.lastAt) < TwoPlaces {
 			ps = append(ps, pending{entry: &Entry{Kind: KindFlag, Flag: FlagTwoPlaces, Device: device, Person: q.Person,
 				Seen: []string{d.addr + " at " + d.lastAt.UTC().Format(time.RFC3339), addr + " at " + now.UTC().Format(time.RFC3339)}}})
@@ -603,7 +603,7 @@ func (x *Index) settingAt(pos int64) *Setting {
 
 // setting is the sign-in provider in force now: the install's, booked the
 // first time it is read and again when a redeploy changes it. Until a
-// touch can confirm one (K9), no act sets the provider; when K9 opens it,
+// touch can confirm one, no act sets the provider; when the touch opens it,
 // the act's setting stands, whatever the install says, as the farm
 // admin's telemetry setting does.
 func (i *Issuer) setting(ctx context.Context) (*Setting, error) {

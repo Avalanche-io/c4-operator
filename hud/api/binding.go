@@ -105,7 +105,7 @@ type BindingsResponse struct {
 // "unattributed: deployment has no owner" for a signer certified with no
 // binding, or one not in force at the record's book position, and
 // "revoked" for a record booked after its binding ended early. Before
-// strict accountability (K8) a label never refuses a record.
+// strict accountability (not built) a label never refuses a record.
 type SignerBinding struct {
 	Binding    string `json:"id,omitempty"`
 	Owner      string `json:"owner,omitempty"`

@@ -186,7 +186,7 @@ func run(args []string, stdout io.Writer, stdin io.Reader) error {
 		if err != nil {
 			return nil, f, farmcli.Out{}, "", err
 		}
-		// One signer per agent (PEOPLE-KEYS-2 5.2, K5): inside an agent the
+		// One signer per agent: inside an agent the
 		// CLI never reads the installer token, which the agent's sandbox
 		// denies it; the agent reaches the farm through its tools, whose
 		// server signs as the agent with its own key. c4 farm mcp is that
@@ -1554,8 +1554,8 @@ func signInBlocks(e localfarm.Enrolled, stdin io.Reader, stdout io.Writer) error
 	return nil
 }
 
-// loginKey enrols this machine's key at a studio farm's people's issuer
-// (PEOPLE-KEYS-2 3.2): the person signs in at the farm's sign-in provider
+// loginKey enrols this machine's key at a studio farm's people's issuer:
+// the person signs in at the farm's sign-in provider
 // in their browser, and the ID token, whose nonce is the key's device ID,
 // certifies the key. Only a person at a terminal signs in; a farm with no
 // provider, or none, enrols nothing here. It never fails login: reads ride

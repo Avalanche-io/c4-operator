@@ -24,7 +24,7 @@ import (
 )
 
 // The HUD the manager embeds enrols its browser key at the farm's people's
-// issuer (web/js/enrol.js, PEOPLE-KEYS-2 K3), and what the issuer
+// issuer (web/js/enrol.js), and what the issuer
 // certifies signs acts the farm takes. The browser's own code runs in
 // Node against the real issuer (peopletest); Node stands in only for
 // IndexedDB, the address bar and the provider's redirect:

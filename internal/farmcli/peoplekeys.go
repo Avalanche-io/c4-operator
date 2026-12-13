@@ -23,8 +23,8 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// A person's keys on this machine, as the CLI enrols and uses them
-// (PEOPLE-KEYS-2 3, K4): its keys are internal/keystore's; their
+// A person's keys on this machine, as the CLI enrols and uses them:
+// its keys are internal/keystore's; their
 // certificates, which the people's issuer gives, are kept beside them.
 
 // PeopleConfig is the people's issuer's config: the farm's ID, its sign-in
@@ -354,7 +354,7 @@ func Countersign(ctx context.Context, c *Client, st keystore.Store, farm, owner 
 	return nil
 }
 
-// Approving a machine with a touch (7, K4 item 5): a one-person farm
+// Approving a machine with a touch: a one-person farm
 // reached from a second machine has no sign-in provider to vouch for it,
 // so the person approves its key from this machine, with their touch. The
 // device ID binds the approval: the other screen shows it, the person
@@ -440,7 +440,7 @@ func sameFarm(cert *people.Certified, said string) (string, error) {
 }
 
 // KeysFor is a farm's keys on this machine: ~/.c4/<farm>/keys, which an
-// integrated agent's sandbox denies (K5). C4_KEYS=file keeps key files and
+// integrated agent's sandbox denies. C4_KEYS=file keeps key files and
 // makes no touch key, for a test or a scratch walk, which must never ask
 // for a touch.
 func KeysFor(farm string) keystore.Store {
@@ -474,7 +474,7 @@ type OpenArgs struct {
 // enrols browsers, the address carries a one-time code the owner's key
 // booked: the web app enrols its key with it, and the CLI reads back the
 // key the code enrolled, countersigns it, and prints it, so the person can
-// see it is the one the HUD shows (PEOPLE-KEYS-2 3.3). A browser whose key
+// see it is the one the HUD shows. A browser whose key
 // is certified already ignores the code; the wait is short when the owner
 // has a browser countersigned. Anywhere else the page opens as before.
 func OpenBrowser(ctx context.Context, c *Client, a OpenArgs) error {

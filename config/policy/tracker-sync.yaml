@@ -1,7 +1,7 @@
 # A Tracker's sync (spec.sync) names the service account that relays its
 # decisions: while a Tracker names it, the farm's certificate issuer
 # certifies that account to sign relayed decisions for the Tracker
-# (docs/c4-sync.md, PEOPLE-KEYS-2 6.1). So naming it hands an account a
+# (docs/c4-sync.md). So naming it hands an account a
 # signing identity, and only the manager or someone allowed the verb sync
 # on Trackers (a cluster admin at install, c4 farm up --tracker) may set,
 # change or clear it; anyone else who may edit a Tracker leaves it as it

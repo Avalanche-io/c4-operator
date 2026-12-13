@@ -12,7 +12,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/keystore"
 )
 
-// The agent's sandbox (PEOPLE-KEYS-2 P6, K5 item 7): an integrated agent is
+// The agent's sandbox: an integrated agent is
 // denied the farm's directory on this machine (~/.c4/<farm>/: its keys and
 // its installer token), so the agent reaches the farm only through its
 // tools, whose server, outside the sandbox, signs as the agent with its

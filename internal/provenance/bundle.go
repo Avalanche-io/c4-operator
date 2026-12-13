@@ -228,7 +228,7 @@ var ErrChain = errors.New("the signer's certificate does not chain to a trusted 
 // touch key's chain, has exactly two: the device key's, then the touch
 // key's, each keyed by its leaf's fingerprint. An extra, missing or
 // unknown signature, or two in the other order, refuses the record; it
-// is never skipped (PEOPLE-KEYS-2 10.4 item 5). A passkey's touch is a
+// is never skipped. A passkey's touch is a
 // WebAuthn assertion over the PAE's challenge (TouchWebAuthn,
 // VerifyWebAuthn), never a raw signature.
 func VerifyBundle(data []byte, roots *x509.CertPool) (*Verified, error) {
@@ -423,7 +423,7 @@ func signedByPasskey(leaf *x509.Certificate, s Signature, msg []byte, w WebAuthn
 
 // FarmID is a farm's ID: the C4 ID of its CA's certificate (DER), the CA
 // that issues its leaves. It differs per farm, and an act names the farm
-// it was made for by it (PEOPLE-KEYS-2 10.4 item 7).
+// it was made for by it.
 func FarmID(ca *x509.Certificate) string { return c4.Identify(bytes.NewReader(ca.Raw)).String() }
 
 // CheckSigner applies the farm's policy: who may sign each kind of record.

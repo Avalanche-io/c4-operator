@@ -20,7 +20,7 @@ import (
 )
 
 // A unit signs what it asks, answers, needs, withdraws and waits on as
-// itself (PEOPLE-KEYS 5.1, c4-unit's acts), and its node daemon or host
+// itself (c4-unit's acts), and its node daemon or host
 // runner relays those acts to its pod (AnnotationUnitActs) ahead of the
 // controls themselves. Where the queue reads a unit's control, it looks
 // for the act of that kind and number among its pod's acts and holds it
@@ -30,7 +30,8 @@ import (
 // there and doesn't hold is not carried out, and is reported once as a
 // Warning event on the job, as a HUD control that doesn't hold is. One
 // with no act is carried out on its node's word, as before, and booked
-// "relayed, unsigned"; from K8, it is refused. On a farm that doesn't
+// "relayed, unsigned"; under strict accountability (not built) it
+// would be refused. On a farm that doesn't
 // sign (no Roots), nothing is checked.
 
 // Custodies a unit's control is booked with.

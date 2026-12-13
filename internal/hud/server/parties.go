@@ -10,7 +10,7 @@ package server
 // ForceMembership). So a farm without a farm book has no Parties, and its
 // party: waits take the c4:party:<name> group, as before.
 //
-// Who is who (PEOPLE-KEYS-2 10.4 item 27):
+// Who is who:
 //   - a viewer is a person Party's person only through a sign-in the Party
 //     lists by name: nothing falls back to the user name (R1);
 //   - a sign-in goes on a Party only by signing in with it: the name the
@@ -868,9 +868,9 @@ func sortSignIns(ins []c4v1.PartySignIn) {
 	})
 }
 
-// standInHolder is who else the c4-sign-ins Secret (K2's stand-in) gives
-// one of a person Party's provider subjects: a person with no person
-// Party of their own, who so still signs in by it. "" for no one.
+// standInHolder is who else the c4-sign-ins Secret (the people's issuer's
+// stand-in) gives one of a person Party's provider subjects: a person with
+// no person Party of their own, who so still signs in by it. "" for no one.
 func (s *Server) standInHolder(ctx context.Context, ps []c4v1.Party, party string, signIns []c4v1.PartySignIn) (string, string, error) {
 	if s.StandInSignIns == nil {
 		return "", "", nil

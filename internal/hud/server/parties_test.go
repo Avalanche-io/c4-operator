@@ -783,7 +783,7 @@ func TestPartySignIns(t *testing.T) {
 	p.seal(t)
 }
 
-// P1 of the O1 review: a user name is no hidden sign-in. A viewer signed
+// From a review of Parties: a user name is no hidden sign-in. A viewer signed
 // in as dana, though dana's Party lists only dana@studio.example and her
 // provider subject, is not dana: holds none of her purposes, and can't
 // rewrite her sign-ins or drop her provider subject (R1).
@@ -806,7 +806,7 @@ func TestPartyNameIsNoSignIn(t *testing.T) {
 	}
 }
 
-// P2 of the O1 review: an admin can't grant herself purposes under a
+// From a review of Parties: an admin can't grant herself purposes under a
 // second name. A membership names a Party, never a bare sign-in name, so
 // her sign-in's name is refused as a member; and a purpose she holds only
 // by a group is never copied into her named membership (R3).
@@ -863,7 +863,7 @@ func (b *barrierStore) Get(ctx context.Context, id string) ([]byte, error) {
 	return b.Store.Get(ctx, id)
 }
 
-// P3 of the O1 review: two admins ending each other at once leave one.
+// From a review of Parties: two admins ending each other at once leave one.
 // The last-admin check runs inside the book's append, on the book as it
 // stands, so the second is judged after the first and refused (R5).
 func TestPartyLastAdminRaceRefused(t *testing.T) {
@@ -901,7 +901,7 @@ func TestPartyLastAdminRaceRefused(t *testing.T) {
 	p.seal(t)
 }
 
-// P4 of the O1 review: a Party person's own signed act is taken when it
+// From a review of Parties: a Party person's own signed act is taken when it
 // is sent by a sign-in their Party lists, not only by their Party's name
 // (R7); nobody else's is.
 func TestPartyPersonsOwnActTaken(t *testing.T) {
@@ -920,7 +920,7 @@ func TestPartyPersonsOwnActTaken(t *testing.T) {
 	}
 }
 
-// P5 of the O1 review, the HUD's half: a person who signs in by the
+// From a review of Parties, the HUD's half: a person who signs in by the
 // c4-sign-ins Secret makes their own Party only carrying one of its
 // subjects, proved, since the Secret's lines for them are ignored once it
 // exists: so their Party never locks them out of the people's issuer

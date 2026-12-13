@@ -265,8 +265,8 @@ func TestCustodyFailsOnAForgedLink(t *testing.T) {
 // The chain of custody follows each record's signer to its binding and
 // owner, by the farm's bindings: a signer certified unbound, or under a
 // binding this farm doesn't have, is labelled unattributed, and the chain
-// still verifies (a label never refuses before K8); under the farm
-// binding, each names its owner.
+// still verifies (a label never refuses: strict accountability is not
+// built); under the farm binding, each names its owner.
 func TestCustodyFollowsSignersToTheirOwner(t *testing.T) {
 	check := func(f *custodyFarm, owner, label string) {
 		t.Helper()

@@ -66,9 +66,9 @@ func TestControlRecordCitesTheSignedAct(t *testing.T) {
 	}
 	stale := on
 	stale.Digest = map[string]string{"sha256": strings.Repeat("0", 64)}
-	// Until K5 and K6 check their callers, only a person's own act is
-	// taken: a relay's key would otherwise grade the record relayed
-	// around relayed()'s checks, whoever sent it.
+	// On a person's request only that person's own act is taken: units and
+	// relays sign on their own routes, and a relay's key here would otherwise
+	// grade the record relayed around relayed()'s checks, whoever sent it.
 	relay := f.Relay(t, "c4-system", "importer", "flow", "dana")
 	agent := f.Agent(t, "assistant", "")
 	unit := f.Unit(t, "show-a", "sh040-light-v007", "8", provtest.JobUID, 1)
@@ -104,8 +104,8 @@ func TestJobSummaryNamesWhatAnActSigns(t *testing.T) {
 	}
 }
 
-// A unit's act is taken only from that unit (PEOPLE-KEYS 5.1, 10.4 item
-// 18): sent with its own pod's token, signed by exactly its attempt's key,
+// A unit's act is taken only from that unit:
+// sent with its own pod's token, signed by exactly its attempt's key,
 // for its job's owner. The same unit's earlier attempt, another unit, a
 // person sending a unit's act, and an act for someone else are refused;
 // a unit's request with no act is taken as before.

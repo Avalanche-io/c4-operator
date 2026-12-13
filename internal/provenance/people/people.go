@@ -1,4 +1,4 @@
-// Package people is the people's issuer (PEOPLE-KEYS-2 3, slice K2),
+// Package people is the people's issuer,
 // beside the workload issuer (provenance.Issuer). It certifies a person's
 // device key, a P-256 key that never leaves the device, as user/<name>
 // with the device's ID, for at most 12 hours, and only on evidence a
@@ -16,8 +16,8 @@
 // the issuer as component/issuer, with the device's own signature over its
 // request and the evidence; the index books it (index.go). Removals, the
 // sign-in provider setting and a one-person farm's codes are signed acts
-// the index books too. Until slice K8 nothing refuses an act for want of
-// any of this: the issuer is additive.
+// the index books too. Until strict accountability (not built) nothing
+// refuses an act for want of any of this: the issuer is additive.
 package people
 
 import (
@@ -40,13 +40,13 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// LeafTTL is how long a person's leaf lives (PEOPLE-KEYS-2 2.1): a
+// LeafTTL is how long a person's leaf lives: a
 // device renews through the provider before it ends, and a leaver's last
 // one ends within it.
 const LeafTTL = 12 * time.Hour
 
 // TwoPlaces is how close together two renewals of one device from
-// different addresses are flagged (PEOPLE-KEYS-2 7). A device renews at
+// different addresses are flagged. A device renews at
 // about half its leaf's life, hours apart.
 const TwoPlaces = time.Hour
 
@@ -67,8 +67,8 @@ type Issuer struct {
 	// Index is the farm's index of device records.
 	Index *Index
 	// Provider is the install's sign-in provider (--sign-in-provider,
-	// --sign-in-client-id), booked as the setting in force. Until K9 it
-	// changes only by redeploying.
+	// --sign-in-client-id), booked as the setting in force. Until a touch
+	// can confirm that act, it changes only by redeploying.
 	Provider Provider
 	// SignIns finds the person a provider subject is.
 	SignIns SignIns
@@ -82,8 +82,8 @@ type Issuer struct {
 	// (software-file, or a browser key that isn't a passkey): a test or
 	// file-key farm, set at install (--software-touch-keys). Otherwise a
 	// touch key states hardware, or is a passkey, so a key file planted on
-	// the person's machine can't be enrolled as their touch (PEOPLE-KEYS-2
-	// 4.3). It is stated, not attested.
+	// the person's machine can't be enrolled as their touch. It is stated,
+	// not attested.
 	SoftwareTouchKeys bool
 	// Owner is a one-person farm's person, from its farm binding or
 	// --single-person-farm; nil or "" on a studio farm.
@@ -100,7 +100,8 @@ type Issuer struct {
 	// then need the machine's own.
 	LocalOnly bool
 	// Acts takes each act once, by its payload hash; nil keeps them in
-	// this process's memory. K8 gives it a shared, lasting store.
+	// this process's memory. Strict accountability (not built) would give it a
+	// shared, lasting store.
 	Acts provenance.SeenSet
 	// HTTPClient reaches the sign-in provider; nil is a default client.
 	HTTPClient *http.Client
@@ -346,9 +347,9 @@ type StepUpConfig struct {
 // Setting is the sign-in provider in force, as the index books it.
 type Setting struct {
 	Provider
-	// Grade: install, signed or confirmed. Until the touch (K9) an
-	// admin's setting is signed, not confirmed, and K8 can't be switched
-	// on while it is.
+	// Grade: install, signed or confirmed. Until the touch an
+	// admin's setting is signed, not confirmed, and strict accountability
+	// (not built) couldn't be switched on while it is.
 	Grade    string `json:"grade"`
 	Position int64  `json:"position"`
 	Record   string `json:"record,omitempty"`
@@ -381,7 +382,7 @@ func (i *Issuer) handleConfig(w http.ResponseWriter, r *http.Request) {
 		Owner:  i.owner(r.Context()), OwnerEnrolled: enrolled, TouchKeyUntil: until, TouchKeyReopened: reopened, LeafTTL: LeafTTL.String(), Lapse: Lapse.String(), SoftwareTouchKeys: i.SoftwareTouchKeys})
 }
 
-// Reads need a caller (PEOPLE-KEYS-2 7): the person the HUD signed in,
+// Reads need a caller: the person the HUD signed in,
 // which it puts in the request's context (WithCaller). A device record's
 // ID token and every address the issuer saw go only to that device's
 // person and the farm's admins; anyone else gets the record without them,

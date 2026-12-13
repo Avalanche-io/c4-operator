@@ -15,12 +15,12 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// Verifying an act (PEOPLE-KEYS-2 2): who may sign it, which kinds need a
+// Verifying an act: who may sign it, which kinds need a
 // person or a touch, its clock, taking it once, and the control record
 // that cites it. VerifyBundle has checked the signatures and the chain;
 // whether a device, a grant or a relay's binding is in force at the act's
-// book position is the farm book's, from the device records (K2), the
-// grants (K5) and the people map (K6).
+// book position is the farm book's, from the device records, the
+// grants and the people map.
 
 // ActSkew is how far an act's signedAt may be from the verifier's clock.
 const ActSkew = 5 * time.Minute
@@ -29,14 +29,14 @@ const ActSkew = 5 * time.Minute
 type ActNeed struct {
 	// Person: only a person may make it. One signed by a unit, an agent,
 	// a CI job or a relay is refused, whatever the HUD allowed (DESIGN 6,
-	// what an agent may never do; PEOPLE-KEYS-2 2.2).
+	// what an agent may never do).
 	Person bool
 	// Touch: it needs the confirmed grade, the person's touch on their
-	// device (PEOPLE-KEYS-2 4.3). A touch-list act is a person's too: no
+	// device. A touch-list act is a person's too: no
 	// agent, CI job or relay does one, with or without a touch.
 	Touch bool
 	// Relayed: a person's act that a tracker's relay may carry, naming the
-	// person (PEOPLE-KEYS-2 6.1): a decision made in the tracker. No other
+	// person: a decision made in the tracker. No other
 	// person's act is relayed.
 	Relayed bool
 }
@@ -49,7 +49,7 @@ var (
 // actNeeds is the product's list, by the verb an act and its control
 // record share. A verb not here needs neither: approvals of reviews,
 // holds and releases of a hold, boosts, deadlines, submissions, notes and
-// everything else (PEOPLE-KEYS-2 4.3, off the list). An organisation or a
+// everything else (off the list). An organisation or a
 // project may raise an act class to confirmed (minGrade, DESIGN 4.1); no
 // one can take a verb off this list.
 var actNeeds = map[string]ActNeed{
@@ -181,7 +181,7 @@ func strictestAccountability(p map[string]any) bool {
 	return true
 }
 
-// checkAct is CheckSigner's rule for act/v1 (PEOPLE-KEYS-2 2.2): the act
+// checkAct is CheckSigner's rule for act/v1: the act
 // is signed by the identity in its signer field, which follows chain.by;
 // a person's names the device its leaf names, an agent's acts under the
 // grant its leaf names; it is graded confirmed exactly when a touch key
@@ -292,7 +292,7 @@ func underGrant(under []schema.Delegation, grant string) bool {
 var ErrSeen = errors.New("seen already")
 
 // SeenSet takes each key once. The HUD keeps one of payload hashes, so
-// each act is carried out once (PEOPLE-KEYS-2 2.1, replay), and a book's
+// each act is carried out once (replay), and a book's
 // verifier one of the acts its control records cite, so none is cited
 // twice. MemorySeen keeps one in memory; the people's issuer's index and
 // the farm book back one with a store.
@@ -372,8 +372,7 @@ func VerifyAct(data []byte, roots *x509.CertPool, now time.Time, seen SeenSet) (
 }
 
 // ErrUnattributed means a control record cites no act, or one it doesn't
-// match: unattributed, a violation in every accountability mode
-// (PEOPLE-KEYS-2 2.2).
+// match: unattributed, a violation in every accountability mode.
 var ErrUnattributed = errors.New("unattributed")
 
 // controlCitation is what a control record says of the act it carried
@@ -385,8 +384,8 @@ type controlCitation struct {
 	Params json.RawMessage     `json:"params"`
 }
 
-// CheckCitation checks a control record against the act it cites
-// (PEOPLE-KEYS-2 10.4 item 9): the act's payload hash and record, read by
+// CheckCitation checks a control record against the act it cites:
+// the act's payload hash and record, read by
 // actRecord, its C4 ID; the same subject, by UID and digest; the same
 // action; and the same params by ParamsID. cited takes each act once, so
 // a second citation of one act is refused. Both records have verified,
@@ -447,7 +446,7 @@ func sameSubjects(a, b []Subject) bool {
 
 // CheckTouchKey checks a confirmed act's touch key against the device
 // records in force at the act's book position, which the people's issuer
-// keeps (K2): the touch key's record is the same person's, on the same
+// keeps: the touch key's record is the same person's, on the same
 // farm, and names the device key that signed first as the one it
 // confirms for (touchFor); a passkey's touch was made at the relying
 // party and origin its record names. An act that isn't confirmed passes.

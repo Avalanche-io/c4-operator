@@ -1,5 +1,5 @@
-// Package provtest makes scratch keys for tests of personal keys
-// (PEOPLE-KEYS-2 10.4 item 16): a farm CA, a person's P-256 device key
+// Package provtest makes scratch keys for tests of personal keys:
+// a farm CA, a person's P-256 device key
 // with its leaf, and a touch key; an agent's, a unit's and a relay's
 // leaves; and act/v1 bundles they sign, signed or confirmed. Every key is
 // made when the test runs and lives only in memory, so no test needs a

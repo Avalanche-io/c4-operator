@@ -24,7 +24,7 @@ import (
 )
 
 // The HUD the manager embeds makes the browser's touch key, a passkey
-// (web/js/touch.js, PEOPLE-KEYS-2 K9), and confirms an act with it. The
+// (web/js/touch.js), and confirms an act with it. The
 // browser's own code runs in Node against the real issuer and the decide
 // control; Node stands in for the authenticator (a P-256 key answering
 // as a platform authenticator does, with user verification), IndexedDB,

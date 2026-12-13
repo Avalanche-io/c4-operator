@@ -70,7 +70,8 @@ func TestAgentKeyMadeOnceInItsFile(t *testing.T) {
 			t.Errorf("key %q is made", bad)
 		}
 	}
-	// The keystore's file form: PKCS#8 P-256 in PEM, so K4's store reads it.
+	// The keystore's file form: PKCS#8 P-256 in PEM, so the CLI's keystore
+	// reads it.
 	b, _ := os.ReadFile(path)
 	block, _ := pem.Decode(b)
 	if block == nil || block.Type != "PRIVATE KEY" {
@@ -294,11 +295,11 @@ func TestServeConnectsTheAgentKey(t *testing.T) {
 	t.Error("serving, the server made no key, or didn't ask for its certificate")
 }
 
-// Probe (K5 review): a key file planted before the server's first run is
-// refused, never used: a symlink to another file, one others can read, or
-// one in a directory others can read. A file cut short by a crash is kept
-// aside and a new key made, which needs a new grant, and the server says
-// so.
+// Probe (a review of workload keys): a key file planted before the server's
+// first run is refused, never used: a symlink to another file, one others
+// can read, or one in a directory others can read. A file cut short by a
+// crash is kept aside and a new key made, which needs a new grant, and the
+// server says so.
 func TestPlantedOrBrokenKeyFileRefused(t *testing.T) {
 	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	der, _ := x509.MarshalPKCS8PrivateKey(k)

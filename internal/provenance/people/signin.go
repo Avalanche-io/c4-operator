@@ -20,7 +20,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// Checking an ID token (PEOPLE-KEYS-2 3.1). The issuer certifies a
+// Checking an ID token. The issuer certifies a
 // person's device key only on an ID token from the farm's one sign-in
 // provider, pinned four ways: the provider (iss), the audience (the
 // farm's own client ID), the nonce (the device ID, so the provider's "this
@@ -139,7 +139,7 @@ const TokenAge = 10 * time.Minute
 // auth_time may be.
 const tokenSkew = time.Minute
 
-// StepUp is what a touch key's ID token must show (PEOPLE-KEYS-2 4.3): a
+// StepUp is what a touch key's ID token must show: a
 // recent sign-in, with more than one factor.
 type StepUp struct {
 	// MaxAge is how long before the token the person signed in
@@ -434,7 +434,7 @@ func parseJWK(b []byte) (*jose.JSONWebKey, error) {
 }
 
 // CheckBookedToken checks a device record's ID token as a verifier reading
-// the index later does (PEOPLE-KEYS-2 3.1, 7): its signature against the
+// the index later does: its signature against the
 // provider key the index booked for it, since the provider may have
 // rotated the key away and the booked copy is what the verifier trusts,
 // the farm's word; its issuer and audience against the provider setting

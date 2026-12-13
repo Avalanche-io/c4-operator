@@ -224,10 +224,10 @@ func TestAgentDecidesOnlyItsOwnWait(t *testing.T) {
 	}
 }
 
-// Probe (K5 review): dana's agent "assistant" decides an agent:assistant
-// wait on a job kestrel owns. Refused: an agent decides only its own
-// person's waits, as a unit decides only its own job's; a job naming no
-// owner is no one's agent's to decide.
+// Probe (a review of workload keys): dana's agent "assistant" decides an
+// agent:assistant wait on a job kestrel owns. Refused: an agent decides
+// only its own person's waits, as a unit decides only its own job's; a job
+// naming no owner is no one's agent's to decide.
 func TestAgentDecidesNoOtherOwnersAgentWait(t *testing.T) {
 	for _, owner := range []string{"kestrel", ""} {
 		a := newAgentDecide(t, "agent:assistant")
@@ -247,10 +247,11 @@ func TestAgentDecidesNoOtherOwnersAgentWait(t *testing.T) {
 	}
 }
 
-// Probe (K5 review): on a farm that keeps agents' grants, an agent:<name>
-// wait isn't decided by X-C4-Agent alone, with no act: from K5 only the
-// agent's own key under a grant decides it (DESIGN 6). A farm without
-// them decides as before, the agent graded claimed.
+// Probe (a review of workload keys): on a farm that keeps agents' grants,
+// an agent:<name> wait isn't decided by X-C4-Agent alone, with no act:
+// since agents sign as themselves, only the agent's own key under a grant
+// decides it (DESIGN 6). A farm without them decides as before, the agent
+// graded claimed.
 func TestHeaderOnlyDecisionOfAnAgentWaitRefused(t *testing.T) {
 	a := newAgentDecide(t, "agent:assistant")
 	if code, _ := a.decide(agentRequest(ownWait, map[string]string{"X-C4-Agent": "assistant"})); code != http.StatusForbidden {

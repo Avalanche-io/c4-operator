@@ -135,7 +135,7 @@ func TestOpenEnrolsAndCountersignsTheBrowser(t *testing.T) {
 		t.Fatalf("before the browser: %v %+v", err, s)
 	}
 
-	// the web app (K3), as it enrols with the code
+	// the web app, as it enrols with the code
 	browser, err := keystore.Store{Dir: filepath.Join(t.TempDir(), "browser"), FileOnly: true}.Key(keystore.Device)
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +248,7 @@ func TestOpenBrowserCountersignsWhatEnrolled(t *testing.T) {
 		t.Fatal(err)
 	}
 	enrolled := false
-	// the web app (K3): the code out of the fragment's query, its key
+	// the web app: the code out of the fragment's query, its key
 	// enrolled with it, once
 	web := func(u string) error {
 		_, frag, _ := strings.Cut(u, "#")

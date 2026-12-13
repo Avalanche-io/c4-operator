@@ -270,7 +270,7 @@ func TestRelayNamesTheConfirmedLogin(t *testing.T) {
 	if c == nil || c.Accountable || !strings.Contains(c.Gap, "dana has not yet confirmed that the login dana") || c.By.User != "dana" ||
 		c.By.Tracker != "github" || c.For.Party != "dana" || len(c.Under) != 0 || p.Custody != CustodyUnattributed {
 		// the tracker's word alone names dana: no one the farm knows
-		// decided (PEOPLE-KEYS-2 6.1; refused from K8)
+		// decided (to be refused under strict accountability, not built)
 		t.Fatalf("an unconfirmed login: %+v %+v", p, c)
 	}
 	valid(c)

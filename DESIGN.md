@@ -1705,7 +1705,7 @@ project whose store holds the content. A record that verifies but fails the
 policy is reported as such, so a node cannot speak for another node or for
 the queue.
 
-**Acts signed with the actor's own key** (PEOPLE-KEYS-2, slice K1). A
+**Acts signed with the actor's own key**. A
 person's device key is ECDSA P-256, since no Secure Enclave or TPM makes
 Ed25519 keys; the CA, still Ed25519, certifies it with the device's ID
 (`urn:c4:device:<C4 ID of its key>`) in the leaf, and an agent's leaf names
@@ -1731,12 +1731,11 @@ clock (`VerifyAct`). A control record that carries an act out cites it
 (`act`: payload hash and record) and is on the act's own subject, the job
 by UID with its spec's digest before the change (`queue.SpecDigest`, which
 the HUD serves as each job's `specDigest`), with the act's params;
-`CheckCitation` compares them and refuses a second citation. Until slice
-K8, a request without an act is still taken and graded as before. A device
+`CheckCitation` compares them and refuses a second citation. Until strict accountability (not built), a
+request without an act is still taken and graded as before. A device
 record (`device/v1`) is the people's issuer's (`component/issuer`).
 
-**The people's issuer** (PEOPLE-KEYS-2 3, slice K2;
-`internal/provenance/people`). It runs in the manager beside the workload
+**The people's issuer** (`internal/provenance/people`). It runs in the manager beside the workload
 issuer, and is served only at the HUD's own origin (`/issuer/v1/people/`,
 internal/hud/API.md). The workload issuer's listener stays the workloads'.
 It runs where the install names its store (`--people-store`).
@@ -1779,7 +1778,7 @@ enrolled on, so a leaver's last leaf ends within 12 hours. Only a farm
 with no provider renews on the device's own proof.
 
 **The sign-in provider is the install's** (`--sign-in-provider`,
-`--sign-in-client-id`). Until a touch can confirm it (K9), an admin's
+`--sign-in-client-id`). Until a touch can confirm it, an admin's
 `set-sign-in-provider` act is refused, and changing the provider means
 redeploying, a cluster administrator's act.
 
@@ -1822,7 +1821,7 @@ payload hash the index already books is refused at any replica.
   - **A compromised manager,** which holds the issuer's key.
   - **A rollback to an older head** the issuer signed.
 
-  K4's CLI keeps the last head it saw and refuses one that goes back. On
+  the CLI keeps the last head it saw and refuses one that goes back. On
   a farm with a farm book, the index is kept in the book, and the book's
   head stops neither by signing alone either (below).
 
@@ -1915,12 +1914,12 @@ names no system store keeps none, and nothing else changes.
   can write the State can point it back at an older segment the queue
   signed, and that segment verifies by itself. What stops it is the
   reader's last head, and the sealer's own. `Reader.Last` and `LastHead` are the last head a
-  reader accepted; a client keeps it (K4's CLI, on disk) and checks each
+  reader accepted; a client keeps it (the CLI, on disk) and checks each
   page against it (`CheckPage`), refusing a head that goes back or forks
   (`ErrRollback`). The HUD's own reader does the same. Nor does signing
   stop a compromised manager, which holds the queue's key: a client that
   kept its head still sees a rewrite of what it read.
-- **The people's index in the book** (PEOPLE-KEYS-2 10.4 item 11). With a
+- **The people's index in the book**. With a
   farm book the issuer writes its entries to the book, pending, instead of
   to its own head, and its positions are the book's. **Migration:** the
   book's first seal adopts an index the issuer kept before it, once, as
@@ -1945,9 +1944,9 @@ names no system store keeps none, and nothing else changes.
   with its address in it, is withheld whole from anyone else.
 - **Not yet:** a client can't tell a withheld head from a quiet farm, so a
   compromised HUD could hide a revocation. A signed "head as of" each
-  interval, and clients refusing a stale one, comes with K8.
-- **Beside it:** K8's shared replay store can live in the same system store
-  (PEOPLE-KEYS-2 10.4 item 17); nothing in the book stands in its way.
+  interval, and clients refusing a stale one, comes with strict accountability, which is not built.
+- **Beside it:** strict accountability's shared replay store (not built) can
+  live in the same system store; nothing in the book stands in its way.
 
 **The farm binding.** `c4 farm up --owner` names a local farm's one
 person; the farm binding, a signed record, follows when the installer
@@ -1989,17 +1988,18 @@ importer, a manager component.
   names it (`urn:c4:binding:<C4 ID of its record>`, `Verified.Binding`) and
   never outlives its `end`. An identity no binding covers is still
   certified, naming none, and so is any identity while the bindings can't
-  be read, until strict accountability (K8), which refuses both. The farm
+  be read, until strict accountability (not built), which refuses both. The farm
   binding covers `<farm>/*`, so every identity certified today stays bound.
   In-process components re-certify within the farm book's seal interval
   when their binding changes, on every replica. `sync/` and `import/`
-  bindings take effect once K6 and the importer follow-up give those
-  deployments their identities.
+  bindings take effect once a tracker's sync and a project's importer are
+  certified as those deployments, which is not built: today they are
+  certified as their service accounts, under the farm binding.
 - **Verifiers** follow certificate, binding, owner: a farm book entry by
   book order, a record no book names yet by the farm's bindings. A signer
   with no binding, or one not in force for it there, is labelled
   `unattributed: deployment has no owner`; a record booked after its
-  binding ended early, `revoked`. Before K8 a label never refuses. A host
+  binding ended early, `revoked`. Before strict accountability (not built) a label never refuses. A host
   unit's leaf names its runner and no binding, so its record takes
   `runner/<node>`'s binding in force at the record's position
   (`provenance.HeldBy`, one rule for both paths).
@@ -2058,7 +2058,7 @@ timestamp authority or a private Rekor makes it independent. Revocation is
 by short lifetimes, with no revocation list. People still act through the
 HUD (the HUD signs that it authenticated and authorized them). The people's
 issuer certifies their keys on the studio's OIDC provider, but the web app
-and the CLI don't make or use those keys yet (slices K3 and K4). Node disable and
+and the CLI don't make or use those keys yet. Node disable and
 enable are signed control records, booked in the farm book where the farm
 keeps one, and Events beside it.
 Records are not yet batched at chain checkpoints (section 2.5).
@@ -3338,14 +3338,14 @@ and a sweep planner that spawns trials are all generators.
       unit's `.c4/` (`asks`, `answers`), which the node daemon or host
       runner relays as pod annotations.
     - **Signed as the unit:** where the farm has a workload issuer, every
-      unit has a key of its own (PEOPLE-KEYS 5.1). c4-unit signs each
+      unit has a key of its own. c4-unit signs each
       question, answer, needs, withdrawal and wait as the unit, in
       `.c4/acts`, before the control itself, and the relay carries the acts
       first. The queue carries out a control only if its act is that pod's
       own (its attempt, for the job's owner, the same params). One whose
       act doesn't hold is refused and reported on the job; one with no act
       is carried out on the node's word and booked "relayed, unsigned",
-      until K8. A safe point that opens no wait stays a report.
+      until strict accountability (not built). A safe point that opens no wait stays a report.
     - **Routing:** the queue routes each question, once, as a steering
       message marked `ask: {id, from}` to the answerer, and each answer
       back marked `answer: {id, from, cannot?}`. The answerer is the

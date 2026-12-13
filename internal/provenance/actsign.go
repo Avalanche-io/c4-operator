@@ -12,7 +12,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// A client's side of an act (PEOPLE-KEYS-2 2.1): a person's act, signed
+// A client's side of an act: a person's act, signed
 // with their device key on this machine and, for a touch-list act, their
 // touch key too, as the bundle X-C4-Act carries.
 

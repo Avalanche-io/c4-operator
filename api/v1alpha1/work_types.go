@@ -210,7 +210,7 @@ const (
 	AnnotationAsks    = "c4.avalanche.io/asks"
 	AnnotationAnswers = "c4.avalanche.io/answers"
 	// AnnotationUnitActs on a unit pod is the acts its unit signed as
-	// itself (PEOPLE-KEYS 5.1) for what it asked, answered, needed,
+	// itself for what it asked, answered, needed,
 	// withdrew or waited on: a JSON list of act/v1 bundles relayed by the
 	// node daemon (or the host runner) from the unit's .c4/acts. The queue
 	// checks each control against its act.

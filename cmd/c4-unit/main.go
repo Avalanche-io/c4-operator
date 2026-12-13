@@ -398,7 +398,7 @@ func run(args []string, stdout io.Writer, e env) (int, error) {
 		if out, err := output(e, *dir); err == nil {
 			signReport(e, out, "needs", map[string]any{"what": w, "why": y, "about": ab}, e.errw())
 		} else if unitSigns(e) {
-			fmt.Fprintf(e.errw(), "c4-unit: this needs could not be signed (%v): the farm gets it unsigned, and from K8 refuses it\n", err)
+			fmt.Fprintf(e.errw(), "c4-unit: this needs could not be signed (%v): the farm takes it unsigned (strict accountability, not built, would refuse it)\n", err)
 		}
 		// The container's termination message is how the farm learns it.
 		if err := os.WriteFile(terminationLog(e), []byte(msg), 0o644); err != nil {

@@ -47,7 +47,7 @@ rules:
   resources: [secrets]
   resourceNames: [c4-signing-ca]
   verbs: [get]
-# The people's issuer (PEOPLE-KEYS-2 3.1, --people-store): its index's head,
+# The people's issuer (--people-store): its index's head,
 # which it moves by resourceVersion; its store's credentials; and the
 # people's sign-ins, which a cluster administrator writes on a farm whose
 # Parties don't carry them.

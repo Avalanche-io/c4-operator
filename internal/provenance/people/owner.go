@@ -11,7 +11,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// A one-person farm (PEOPLE-KEYS-2 3.3, 10.4 item 13). There is no sign-in
+// A one-person farm. There is no sign-in
 // provider: the person is the farm's owner, and their acts rest on their
 // own machine. c4 farm up enrols the owner's key and touch key once, with
 // the installer token as evidence; the issuer refuses that path once an
@@ -367,7 +367,7 @@ func (i *Issuer) handleBrowser(w http.ResponseWriter, r *http.Request) {
 	}
 	// A code enrols the browser's device key, never a touch key: a touch
 	// key comes only from a step-up sign-in, c4 farm up, or a touch on
-	// another of the person's touch keys (PEOPLE-KEYS-2 4.3), or anything
+	// another of the person's touch keys, or anything
 	// that can use the browser key could enrol a second key that never
 	// asks, and sign confirmed acts with the two.
 	if e.Request.TouchFor != "" {

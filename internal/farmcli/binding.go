@@ -13,7 +13,7 @@ import (
 // nothing; one bound to someone else is refused, with how an owner
 // changes.
 //
-// The binding is the owner's first act (PEOPLE-KEYS-2 3.3), on the farm
+// The binding is the owner's first act, on the farm
 // itself, which takes a touch: signed when c.Acts can sign it.
 // The same binding again is read, not signed, so up run again asks for
 // no touch.

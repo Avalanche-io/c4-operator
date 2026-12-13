@@ -222,7 +222,7 @@ func runManager(args []string) error {
 		}
 		if iss != nil && book != nil {
 			// An agent's grant that has gone unused for 90 days is booked as
-			// lapsed (PEOPLE-KEYS-2 10.4 item 14), once, by the leader; the
+			// lapsed, once, by the leader; the
 			// issuer also books one as it refuses it.
 			if err := mgr.Add(manager.RunnableFunc(func(ctx context.Context) error {
 				t := time.NewTicker(time.Hour)
@@ -539,7 +539,7 @@ func addHUD(mgr ctrl.Manager, kube kubernetes.Interface, q *queue.Queue, stores 
 			srv.PeopleIndex = iss.Index
 		}
 		// The HUD takes an agent's own act under its grant, which the
-		// issuer books (PEOPLE-KEYS-2 5.2).
+		// issuer books.
 		srv.AgentGrants = iss
 		if ps, ok := iss.SignIns.(*partySignIns); ok {
 			srv.StandInSignIns = ps.secret

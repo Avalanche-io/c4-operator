@@ -9,7 +9,7 @@ import (
 	"math/big"
 )
 
-// A person's device keys are ECDSA P-256 (PEOPLE-KEYS-2 3): no Secure
+// A person's device keys are ECDSA P-256: no Secure
 // Enclave or TPM makes Ed25519 keys, and every browser has P-256. Farm
 // parts and the farm CA stay Ed25519. A device's signature is raw r||s,
 // 64 bytes, over the SHA-256 of what it signs, with a low S: WebCrypto

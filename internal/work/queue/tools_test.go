@@ -232,7 +232,7 @@ func TestToolGrantsC4(t *testing.T) {
 // Where the farm has its workload issuer, a unit whose tool grants c4 also
 // gets a token for its pod alone with the issuer's audience, the issuer's
 // address, and a route to it, so it can have its own key certified as
-// itself (PEOPLE-KEYS 5.1). A farm that names an issuer it does not have
+// itself. A farm that names an issuer it does not have
 // gives its units neither, as before.
 func TestToolGrantsC4AndItsOwnKey(t *testing.T) {
 	ns, q, now, st := graphFarm(t)

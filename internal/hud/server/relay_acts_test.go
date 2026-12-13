@@ -30,7 +30,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// A relay signs each decision it carries (PEOPLE-KEYS-2 6.1): an act/v1
+// A relay signs each decision it carries: an act/v1
 // by the tracker user, for the person the people map names, under their
 // confirmation of the login, signed by the sync its Tracker names
 // (spec.sync). The HUD takes it only with the relayed decision, and the

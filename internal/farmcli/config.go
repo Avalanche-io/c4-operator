@@ -31,8 +31,7 @@ type Farm struct {
 	InstallerTokenFile string `json:"installerTokenFile,omitempty"`
 	// OwnerKey, on a local farm, is the device ID of the owner's key up
 	// enrolled there: pinned here, outside the cluster, so a key the
-	// cluster later claims as the owner's that doesn't match is refused
-	// (PEOPLE-KEYS-2 3.3).
+	// cluster later claims as the owner's that doesn't match is refused.
 	OwnerKey string `json:"ownerKey,omitempty"`
 }
 

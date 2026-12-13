@@ -24,7 +24,7 @@ import (
 
 // A host unit has no pod-bound token: it runs on its owner's machine, under
 // the host runner, which makes its key and asks the workload issuer, at
-// the HUD's address, to certify it (PEOPLE-KEYS 5.1, K5 item 2). The
+// the HUD's address, to certify it. The
 // runner signs the request with its own runner/<node> key (request/v1),
 // so no token stands in for its key. The issuer certifies only a unit pod
 // bound to that runner's Node, of a job whose owner is among the Node's

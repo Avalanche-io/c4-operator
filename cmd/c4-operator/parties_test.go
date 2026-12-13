@@ -112,7 +112,7 @@ func organisation(name string) *c4v1.Party {
 		Made: c4v1.PartyAct{By: "ines", At: metav1.Now()}}}
 }
 
-// Before Parties, the people's issuer reads K2's stand-ins as it always
+// Before Parties, the people's issuer reads its stand-ins as it always
 // has: the c4-sign-ins Secret, and the farm binding's owner as its admin.
 func TestIssuerBeforeParties(t *testing.T) {
 	r := newIssuerFarm(t, "noor")
@@ -222,7 +222,7 @@ func TestIssuerAdminsFromTheOwnersParty(t *testing.T) {
 	}
 }
 
-// P6 of the O1 review: a farm admin who makes the organisation named as
+// From a review of Parties: a farm admin who makes the organisation named as
 // the binding's owner, naming herself or anyone its first admin, is not
 // thereby the farm owner's admin at the people's issuer; the binding's
 // owner stays it until the first admin accepts (R4).
@@ -236,7 +236,7 @@ func TestIssuerMakingTheOwnersPartyMakesNoAdmin(t *testing.T) {
 	}
 }
 
-// P5 of the O1 review, the issuer's half: the owner's own Party, as the
+// From a review of Parties, the issuer's half: the owner's own Party, as the
 // HUD now lets her make it (her provider subject proved), keeps her
 // signed in at the people's issuer (R6); the HUD refuses one without it
 // (TestPartyLeavingTheSecretKeepsTheSubject).

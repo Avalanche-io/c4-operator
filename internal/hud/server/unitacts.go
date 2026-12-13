@@ -14,7 +14,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// A unit signs its acts as itself (PEOPLE-KEYS 5.1): a key that never
+// A unit signs its acts as itself: a key that never
 // leaves its pod, certified by the workload issuer on the pod's own token
 // as unit/<ns>/<job>/<unit>@<job UID>/<attempt>. The HUD takes a unit's
 // act only from that unit (10.4 item 18): the request comes with the

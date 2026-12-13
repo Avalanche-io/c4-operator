@@ -90,9 +90,10 @@ func (i *Issuer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var bound Bound
 	if i.Bind != nil {
-		// Bindings that can't be read certify it unbound, as an identity
-		// no binding covers: its records are labelled, never attributed
-		// to a binding that may have ended (label mode, before K8).
+		// Bindings that can't be read certify it unbound, as an identity no
+		// binding covers: its records are labelled, never attributed to a
+		// binding that may have ended (label mode: strict accountability is
+		// not built).
 		if bound, err = i.Bind(r.Context(), identity); err != nil {
 			bound = Bound{}
 		}

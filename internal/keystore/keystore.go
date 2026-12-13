@@ -1,4 +1,4 @@
-// Package keystore keeps this machine's keys for a farm (PEOPLE-KEYS-2 3):
+// Package keystore keeps this machine's keys for a farm:
 // a person's device key, made the first time the CLI acts, without asking,
 // and their touch key, which needs their presence for each signature. Each
 // lives in the best place the platform has, and says which: the Secure
@@ -43,7 +43,7 @@ const (
 )
 
 // Workload is a key of a workload's own (an agent's, a cron job's): any
-// kind but Device and Touch, named for what it signs as (K5). It is
+// kind but Device and Touch, named for what it signs as. It is
 // silent, and works behind a locked screen: in the Secure Enclave, usable
 // after the Mac's first unlock.
 func Workload(name string) Kind { return Kind("workload-" + name) }

@@ -279,7 +279,7 @@ type link struct {
 	Problem string `json:"problem,omitempty"`
 	// Binding is the signer followed to its deployment binding and owner
 	// (DESIGN 3.3), labelled where it leads to none; never a refusal
-	// before strict accountability (K8).
+	// before strict accountability (not built).
 	Binding *api.SignerBinding `json:"binding,omitempty"`
 }
 

@@ -17,14 +17,15 @@ import (
 )
 
 // A client that isn't a browser may sign each request it sends (request/v1,
-// X-C4-Request) with its own key, in place of a bearer token (PEOPLE-KEYS
-// 2.4). The HUD verifies it, holds it to the request it came with (method,
-// target and body, byte for byte), and takes it once. Until K8 a request
-// with no signature is read as before, and only a host runner's signed
-// request is taken: its runner/<node> certificate, which the workload
-// issuer gave it on its own account's token, makes it that account,
-// c4-hosts/<node>, as its bearer token does. A person's, an agent's or a
-// unit's signed request comes with K8.
+// X-C4-Request) with its own key, in place of a bearer token. The HUD
+// verifies it, holds it to the request it came with (method, target and
+// body, byte for byte), and takes it once. Until strict accountability (not
+// built) a request with no signature is read as before, and only a host
+// runner's signed request is taken: its runner/<node> certificate, which
+// the workload issuer gave it on its own account's token, makes it that
+// account, c4-hosts/<node>, as its bearer token does. A person's, an
+// agent's or a unit's signed request comes with strict accountability,
+// which is not built.
 
 // maxSignedBody bounds the body the HUD reads to check a signed request.
 const maxSignedBody = 32 << 20

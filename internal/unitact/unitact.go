@@ -1,5 +1,5 @@
 // Package unitact is how a unit signs what it reports about itself as
-// itself (PEOPLE-KEYS 5.1), for c4-unit and for c4-agent's pod blocks.
+// itself, for c4-unit and for c4-agent's pod blocks.
 package unitact
 
 import (
@@ -19,7 +19,7 @@ import (
 )
 
 // A unit signs what it asks, answers, needs, withdraws and waits on as
-// itself (PEOPLE-KEYS 5.1): for each, c4-unit makes a key, has the farm's
+// itself: for each, c4-unit makes a key, has the farm's
 // workload issuer certify it on the pod's own token as this attempt
 // (unit/<ns>/<job>/<unit>@<job UID>/<attempt>), signs the act with it and
 // drops it. The key is never written anywhere. The act names the unit's
@@ -190,7 +190,7 @@ func (u Unit) Report(out, act string, params map[string]any, w io.Writer) {
 	n, err := u.Sign(out, act, params)
 	switch {
 	case err != nil:
-		fmt.Fprintf(w, "c4-unit: this %s could not be signed (%v): the farm gets it unsigned, and from K8 refuses it\n", act, err)
+		fmt.Fprintf(w, "c4-unit: this %s could not be signed (%v): the farm takes it unsigned (strict accountability, not built, would refuse it)\n", act, err)
 	case n == 0:
 	case !u.AwaitSeen(n, SeenWait):
 		fmt.Fprintf(w, "c4-unit: this %s was signed, and the farm did not confirm having it within %s: if it never arrives, the farm treats it as unsigned\n", act, SeenWait)
@@ -203,7 +203,7 @@ func (u Unit) Report(out, act string, params map[string]any, w io.Writer) {
 // be signed goes unsigned, said on w.
 func (u Unit) Note(out, act string, params map[string]any, w io.Writer) {
 	if _, err := u.Sign(out, act, params); err != nil {
-		fmt.Fprintf(w, "c4-unit: this %s could not be signed (%v): the farm gets it unsigned, and from K8 refuses it\n", act, err)
+		fmt.Fprintf(w, "c4-unit: this %s could not be signed (%v): the farm takes it unsigned (strict accountability, not built, would refuse it)\n", act, err)
 	}
 }
 

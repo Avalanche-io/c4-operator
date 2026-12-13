@@ -15,12 +15,12 @@ import (
 )
 
 // A host runner signs each call it makes to the HUD with its own key
-// (request/v1, X-C4-Request; PEOPLE-KEYS 2.4): a key made on this machine,
+// (request/v1, X-C4-Request): a key made on this machine,
 // certified as runner/<node> by the farm's workload issuer on the
 // machine's own token (audience c4-signer), which the HUD serves to host
 // runners at its own address (/workload/v1/certificate). The key never
 // leaves the runner's memory and is renewed past half its hour. Until
-// every client signs (K8) the call also carries its token, so a HUD that
+// every client signs the call also carries its token, so a HUD that
 // takes no signed request yet reads it as before.
 
 // keyRetry is how long a runner whose key could not be certified waits

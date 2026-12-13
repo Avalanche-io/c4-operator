@@ -48,7 +48,7 @@ var deploymentKinds = map[string][]string{
 	// a host runner signs its units' task records, and its own requests
 	"runner": {RecordKind(PredicateTask), RecordKind(PredicateRequest)},
 	// a tracker's sync relays the decisions made in the tracker, and signs
-	// its requests (K6 certifies it as its Tracker's)
+	// its requests (relay signing certifies it as its Tracker's)
 	"sync": {RecordKind(PredicateAct), RecordKind(PredicateRequest)},
 	// an importer signs a project's imports and ingests
 	"import":               {RecordKind(PredicateImport), RecordKind(PredicateIngest)},

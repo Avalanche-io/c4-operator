@@ -15,7 +15,7 @@ import (
 // would fail every control in a browser opened with c4 farm open, while
 // every read still worked. Writes go through web/js/api.js alone, and
 // each one there carries the header, but the sign-in provider's token
-// exchange (providerToken, PEOPLE-KEYS-2 K3): a write to another origin,
+// exchange (providerToken): a write to another origin,
 // not the farm's, where a header of the HUD's own would fail the
 // provider's CORS.
 func TestEmbeddedHUDMarksItsWrites(t *testing.T) {

@@ -17,17 +17,17 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 )
 
-// Signed acts from the CLI (PEOPLE-KEYS-2 2, K4): a request that is a
+// Signed acts from the CLI: a request that is a
 // person's act carries it, signed with this machine's device key, and with
 // the touch key too where the farm's list says the act takes a touch, in
 // X-C4-Act. The act is on the subject the HUD serves for it (api.ActOn)
 // and its params are the request's body, byte for byte.
 //
-// Only a person signs: at a terminal, never inside an agent and never
-// under --yes. Anywhere else the request goes as before, unsigned, until
-// the agent's own key (K5); K8 then refuses it. A machine whose key isn't
-// enrolled at the farm, or a HUD from before signed acts, sends it
-// unsigned too.
+// Only a person signs: at a terminal, never inside an agent and never under
+// --yes. Anywhere else the request goes as before, unsigned, until the
+// agent's own key; strict accountability (not built) would then refuse it.
+// A machine whose key isn't enrolled at the farm, or a HUD from before
+// signed acts, sends it unsigned too.
 
 // ActHeader carries a request's signed act, as the HUD reads it.
 const ActHeader = "X-C4-Act"
@@ -114,8 +114,9 @@ func (a *Acts) header(ctx context.Context, c *Client, act string, on *api.ActOn,
 			return "", err
 		}
 		if tc == nil || !a.Store.Has(keystore.Touch) {
-			// until a touch key is enrolled the act goes as before; K8
-			// refuses it then, and c4 farm touch-key enrols one
+			// until a touch key is enrolled the act goes as before; strict
+			// accountability (not built) would refuse it then, and c4 farm
+			// touch-key enrols one
 			a.once(act, "%s takes your touch, and this machine has no touch key at the farm: it goes unsigned for now (c4 farm touch-key enrols one)\n", act)
 			return "", errNotSigned
 		}

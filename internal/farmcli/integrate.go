@@ -73,10 +73,10 @@ type Integration struct {
 	// start the agent service. Nil leaves runners alone.
 	Runner func(ctx context.Context, o Out) error
 	// Agent grants the agent its own key at the farm (on) or ends the
-	// grant (off), when set (K5).
+	// grant (off), when set.
 	Agent func(ctx context.Context, o Out, on bool)
 	// SandboxFarm, when set, is the farm whose directory the agent's
-	// sandbox denies it (K5 item 7); AskSandbox asks the person whether to
+	// sandbox denies it; AskSandbox asks the person whether to
 	// turn Claude Code's sandbox on as well: nil where no one is at a
 	// terminal, and then it is no.
 	SandboxFarm string
@@ -147,7 +147,7 @@ func (in *Integration) On(ctx context.Context, o Out) error {
 func (in *Integration) mcpOn(ctx context.Context, o Out) {
 	add := func() ([]byte, error) {
 		// the server signs as the agent with its own key, under the
-		// person's grant (K5): --agent names it
+		// person's grant: --agent names it
 		args := append([]string{"mcp", "add", "--scope", "user", mcpName, "--", in.FarmBin}, mcpArgs...)
 		return exec.CommandContext(ctx, in.ClaudeBin, args...).CombinedOutput()
 	}

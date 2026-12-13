@@ -720,12 +720,12 @@ func applyTools(pod *corev1.Pod, job string, p *c4v1.Tool, jobTool bool, proxy, 
 	}
 }
 
-// addSignerToken gives a unit pod its way to its own key (PEOPLE-KEYS
-// 5.1): a token for this pod alone and the workload issuer alone, renewed
-// by the kubelet, on which the issuer certifies the unit's key as this
-// attempt, and the issuer's address. Every unit has one, whatever its
-// tools, since every unit signs what it asks, answers and needs. It is
-// added after the template's tokens were dropped, so no template adds one.
+// addSignerToken gives a unit pod its way to its own key: a token for this
+// pod alone and the workload issuer alone, renewed by the kubelet, on which
+// the issuer certifies the unit's key as this attempt, and the issuer's
+// address. Every unit has one, whatever its tools, since every unit signs
+// what it asks, answers and needs. It is added after the template's tokens
+// were dropped, so no template adds one.
 func addSignerToken(pod *corev1.Pod, signer string) {
 	if signer == "" {
 		return

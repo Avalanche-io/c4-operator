@@ -86,7 +86,7 @@ type PartySpec struct {
 type PartySignIn struct {
 	// Issuer is the sign-in provider's issuer URL, for a provider's
 	// subject ID: the people's issuer matches an ID token's iss and sub
-	// against it (PEOPLE-KEYS-2 3.1), never the email. Empty for a name
+	// against it, never the email. Empty for a name
 	// the HUD signs the person in as.
 	// +kubebuilder:validation:MaxLength=253
 	// +optional

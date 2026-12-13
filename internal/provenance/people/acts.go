@@ -21,11 +21,12 @@ import (
 //     certificates are no longer in force. params.from, a time before the
 //     act, needs a touch (ActNeeds).
 //   - set-sign-in-provider is refused. It is on the touch list, and until
-//     the touch is built (K9) a page served by a compromised HUD could
+//     the touch is built a page served by a compromised HUD could
 //     sign it with an admin's browser key and point the farm at another
 //     client. The provider changes only by redeploying the farm with
 //     --sign-in-provider and --sign-in-client-id, a cluster
-//     administrator's act; K9 opens it, confirmed.
+//     administrator's act. The touch is meant to open it, confirmed; it does
+//     not yet.
 //   - approve-machine: on device:<ID> of a key not yet enrolled, confirmed
 //     with the person's touch key: that key may enrol as the person's
 //     within ApprovalTTL (evidence approval), as a second machine on a
@@ -161,7 +162,7 @@ func (i *Issuer) takeAct(r *http.Request, data []byte) (*Booked, error) {
 		}
 		// The index is shared and lasting, so an act it books is refused a
 		// second time at any replica, after any restart, by its payload
-		// hash (PEOPLE-KEYS-2 2.1, replay).
+		// hash (replay).
 		if x.acts[hash] {
 			return nil, refuse(http.StatusConflict, "the act is booked already (payload %.16s)", hash)
 		}

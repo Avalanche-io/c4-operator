@@ -90,7 +90,7 @@ type TrackerSpec struct {
 	// Tracker's decisions (config/sync: c4-system/c4-sync). While a
 	// Tracker names it, the farm's certificate issuer certifies that
 	// account, and it signs each decision it relays as itself, naming the
-	// person (PEOPLE-KEYS-2 6.1); the HUD takes a relay's signed act only
+	// person; the HUD takes a relay's signed act only
 	// from the account its Tracker names. Unset, the relay signs nothing,
 	// as before.
 	// +optional

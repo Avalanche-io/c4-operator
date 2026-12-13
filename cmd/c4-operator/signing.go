@@ -331,7 +331,7 @@ const hostsNamespace = "c4-hosts"
 // hour; a unit, on its own pod's token, as that unit's attempt for an
 // hour (unitIdentity); a workload as itself for an hour, and only if a
 // project names it among its importers or a Tracker names it as its sync
-// (the relay that signs the decisions it carries, PEOPLE-KEYS-2 6.1).
+// (the relay that signs the decisions it carries).
 // Anything else is refused.
 func signerIdentity(ctx context.Context, projects client.Reader, id *auth.Identity, namespace string) (string, time.Duration, error) {
 	switch {
@@ -390,7 +390,7 @@ func signerIdentity(ctx context.Context, projects client.Reader, id *auth.Identi
 }
 
 // unitIdentity is the identity of the unit whose pod a reviewed token is
-// bound to, unit/<ns>/<job>/<unit>@<job UID>/<attempt> (PEOPLE-KEYS 5.1),
+// bound to, unit/<ns>/<job>/<unit>@<job UID>/<attempt>,
 // for its act/v1 records only: CheckSigner gives a unit/ leaf no other
 // kind. ok is false for a pod that is no unit's, which is judged as its
 // account is. The pod is read now, so a token outliving its pod, or one

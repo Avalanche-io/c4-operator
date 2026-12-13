@@ -133,8 +133,7 @@ func (s *Server) bookFarm(ctx context.Context, record string) {
 // segments after since, the entries they seal and the entries pending the
 // seal. A device entry's addresses are in its private part, which goes
 // only to its person and the farm's admins; anyone else gets the entry
-// without it, labelled, and it still checks against its ID (PEOPLE-KEYS-2
-// 10.4 item 19).
+// without it, labelled, and it still checks against its ID.
 func (s *Server) handleFarmBook(w http.ResponseWriter, r *http.Request) {
 	v := s.withViewer(w, r)
 	if v == nil {

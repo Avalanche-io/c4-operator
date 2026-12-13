@@ -20,7 +20,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance/people"
 )
 
-// c4 farm login (PEOPLE-KEYS-2 3.2, K4): the person signs in at the
+// c4 farm login: the person signs in at the
 // studio's sign-in provider in their browser, as they would anyway, and
 // this machine's key is certified on the ID token. The CLI makes its key
 // first and sends the provider its device ID as the nonce, so the token
@@ -272,7 +272,7 @@ func NeedsRenewal(cert *people.Certified, now time.Time) bool {
 // renews on its own proof, the touch key with it. On a farm with one,
 // every device renews on a fresh ID token for its person, from the
 // provider's silent round trip, so a leaver's last certificate ends: the
-// device key here; a touch key there takes a step-up sign-in (K9).
+// device key here; a touch key there takes a step-up sign-in.
 func Renew(ctx context.Context, c *Client, a LoginArgs) (*people.Certified, error) {
 	mine, err := LoadCert(a.Store, keystore.Device)
 	if err != nil {

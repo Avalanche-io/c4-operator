@@ -26,8 +26,8 @@ type KeepArgs struct {
 // KeepKeys is what each run of the CLI does for this machine's keys at a
 // farm, when a person runs it at a terminal: it renews a key whose
 // certificate ends within RenewWithin, and tells the person of each device
-// enrolled as them since the last run, from the people's index
-// (PEOPLE-KEYS-2 7). A machine with no key there does nothing; nothing it
+// enrolled as them since the last run, from the people's index.
+// A machine with no key there does nothing; nothing it
 // does stops the command, and what didn't work is said.
 func KeepKeys(ctx context.Context, c *Client, a KeepArgs) {
 	say := a.Say
@@ -75,7 +75,7 @@ func KeepKeys(ctx context.Context, c *Client, a KeepArgs) {
 		}
 	}
 	// a one-person farm whose owner has no touch key: its window, or that
-	// it has closed (PEOPLE-KEYS-2 3.3)
+	// it has closed
 	if until, err := time.Parse(time.RFC3339, cfg.TouchKeyUntil); err == nil && touchCertless(a.Store) {
 		if at, err := time.Parse(time.RFC3339, cfg.TouchKeyReopened); err == nil {
 			say("touch key the window to make your touch key was reopened at %s, with the installer token\n", at.Local().Format("Jan 2 15:04"))

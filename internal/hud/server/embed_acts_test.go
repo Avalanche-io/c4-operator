@@ -24,7 +24,7 @@ import (
 )
 
 // The HUD the manager embeds signs a person's act in the browser
-// (web/js/act.js, PEOPLE-KEYS-2 K3), and the farm takes it: the browser's
+// (web/js/act.js), and the farm takes it: the browser's
 // own WebCrypto code, run in Node, signs a decision with a scratch
 // person's P-256 device key, and the decide control verifies it, takes it
 // once and cites it, graded signed. A HUD whose act.js drifts from the

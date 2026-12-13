@@ -149,7 +149,7 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/c4-sync ./cmd/c4-sync
 
 # c4-farm on a Mac keeps a person's keys in the Secure Enclave
-# (internal/keystore, PEOPLE-KEYS-2 10.4 item 15): CryptoKit through a Swift
+# (internal/keystore): CryptoKit through a Swift
 # static library, linked by cgo with -tags c4se, so c4-farm stays one binary
 # linking only the Swift runtime macOS ships. Built for GOARCH (arm64 or
 # amd64), for macOS $(MACOS_MIN) and later. A build without the tag keeps

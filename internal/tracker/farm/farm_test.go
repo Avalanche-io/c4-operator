@@ -346,7 +346,7 @@ func TestSubmitNeverAdoptsAStranger(t *testing.T) {
 }
 
 // With its own key, c4-sync signs the decision it relays for a Tracker
-// that names it as its sync (PEOPLE-KEYS-2 6.1): an act/v1 on the job by
+// that names it as its sync: an act/v1 on the job by
 // UID at its spec's digest, with the body it sends as its params, by the
 // tracker user, for the person, under their confirmation. For a Tracker
 // that names another sync, or a job served without its UID, it signs

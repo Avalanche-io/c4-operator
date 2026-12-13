@@ -1,5 +1,5 @@
-// c4se is the Secure Enclave behind a C ABI, for the keystore's cgo build
-// (PEOPLE-KEYS-2 3.4, 10.4 item 15): CryptoKit, public API only, built as a
+// c4se is the Secure Enclave behind a C ABI, for the keystore's cgo build:
+// CryptoKit, public API only, built as a
 // static library (make keystore-se) and linked into c4-farm with -tags
 // c4se. A key never leaves the chip: what the keystore keeps is its sealed
 // blob, which only this Mac's Secure Enclave can use, and which any
@@ -85,7 +85,7 @@ public func c4se_sign(_ blob: UnsafePointer<UInt8>, _ blen: Int32, _ msg: Unsafe
 
 // c4se_sign_for is c4se_sign with the reason the person is asked for
 // their presence: the act itself, as the CLI shows it, so the prompt says
-// what the touch confirms (PEOPLE-KEYS-2 4.3), not only that one is asked.
+// what the touch confirms, not only that one is asked.
 @_cdecl("c4se_sign_for")
 public func c4se_sign_for(_ blob: UnsafePointer<UInt8>, _ blen: Int32, _ msg: UnsafePointer<UInt8>, _ mlen: Int32,
                           _ reason: UnsafePointer<CChar>,

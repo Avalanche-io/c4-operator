@@ -12,7 +12,7 @@ import (
 
 // Labels a record's signer gets where its binding leads to no owner
 // (accountability DESIGN 3.3, 4.3, 5.4). Every slice before strict
-// accountability (K8) labels; none refuses.
+// accountability labels; none refuses.
 const (
 	// LabelUnattributed: the signer's certificate names no binding, or
 	// one that wasn't in force for it at the record's book position.

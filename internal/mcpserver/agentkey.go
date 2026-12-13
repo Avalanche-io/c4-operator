@@ -22,7 +22,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
-// The MCP server's own key (PEOPLE-KEYS-2 5.2, K5): on its first
+// The MCP server's own key: on its first
 // connection it makes a P-256 key under the agent's name, separate from
 // the person's, and asks the people's issuer to certify it as
 // agent/<name>. The issuer does only while a person's touched grant of that
@@ -31,7 +31,7 @@ import (
 // sends them as before, on the person's token, and the HUD records the
 // agent as the client's claim.
 
-// AgentKeys keeps keys on this machine: the keystore's Store (K4), in the
+// AgentKeys keeps keys on this machine: the keystore's Store, in the
 // farm's key directory (~/.c4/<farm>/keys), which an integrated agent's
 // sandbox denies to the agent itself (P6). Key(keystore.Workload(name))
 // makes the agent's key the first time it is asked for, and loads it

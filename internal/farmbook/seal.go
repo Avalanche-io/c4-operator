@@ -67,10 +67,9 @@ type Checker interface {
 	Admit(ctx context.Context, raw []byte, p Placement) (sealed []byte, signedAt time.Time, err error)
 }
 
-// Adoption is a people's index kept before the book (PEOPLE-KEYS-2 10.4
-// item 11): its entries as booked, in order, each naming the one before
-// it, and the records they book by C4 ID. The book takes them unchanged,
-// once, as its first entries.
+// Adoption is a people's index kept before the book: its entries as booked,
+// in order, each naming the one before it, and the records they book by C4
+// ID. The book takes them unchanged, once, as its first entries.
 type Adoption struct {
 	Head     string
 	Position int64
