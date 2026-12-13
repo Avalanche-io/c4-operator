@@ -530,7 +530,7 @@ func TestARefThatRemovedARenamedDirectoryIsServedAsItsReadersReadIt(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := c4m.NewDecoder(bytes.NewReader(full)).Decode()
+			got, err := c4m.DecodeResolved(bytes.NewReader(full), ram)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -638,7 +638,7 @@ func TestAMappingRenamedBeforeCarryingIsCarried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := c4m.NewDecoder(bytes.NewReader(full)).Decode()
+	got, err := c4m.DecodeResolved(bytes.NewReader(full), ram)
 	if err != nil {
 		t.Fatal(err)
 	}

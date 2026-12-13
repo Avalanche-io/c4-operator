@@ -249,7 +249,7 @@ func servedIsHead(ctx context.Context, st view.Store, p string, m []gitimport.Co
 	if err != nil {
 		return err
 	}
-	got, err := c4m.NewDecoder(bytes.NewReader(full)).Decode()
+	got, err := c4m.DecodeResolved(bytes.NewReader(full), st)
 	if err != nil {
 		return fmt.Errorf("the c4m library does not read it: %w", err)
 	}
