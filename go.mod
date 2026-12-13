@@ -3,7 +3,7 @@ module github.com/Avalanche-io/c4-operator
 go 1.26.7
 
 require (
-	github.com/Avalanche-io/c4 v1.0.17-0.20261117130123-f1bbcda26bc4
+	github.com/Avalanche-io/c4 v1.0.27-0.20261213112625-3e8bf4dffb1f
 	github.com/container-storage-interface/spec v1.13.0
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/go-jose/go-jose/v4 v4.1.4
