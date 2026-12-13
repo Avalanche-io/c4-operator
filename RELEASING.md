@@ -89,10 +89,10 @@ What changed for a farm operator, one line per pull request, grouped by what the
   - `--store` was import-git's first name for the shard; use `--shard`.
   - A command still passing one stops with `flag provided but not defined`.
   - `--insecure-no-auth` started the node's peer server and the regional store with no authorizer.
-- **#82 and #ESC: ⚑ a stored Shared Project with no `sharingGroup` (#50) is refused at its next change to its spec, the HUD's grant of a farm tool included.**
+- **#82 and #86: ⚑ a stored Shared Project with no `sharingGroup` (#50) is refused at its next change to its spec, the HUD's grant of a farm tool included.**
   - Before #82, one such Project also stopped the tool reaching every Project after it by name.
   - Since #82, the others are granted, and the refused one is said on it (`ToolGrantRefused`).
-  - A stored typed `spec.work.escalation` (#65) was refused the same way. Since #ESC its rule sits on `spec.work`, so such a Project takes tool grants again.
+  - A stored typed `spec.work.escalation` (#65) was refused the same way. Since #86 its rule sits on `spec.work`, so such a Project takes tool grants again.
   - Find either kind with the jq lines under #50 and #65 below, and fix them.
 
 #### API changes, and how stored objects meet them
@@ -100,7 +100,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
 **The API server ratchets CRD validation:** an object stored under an older CRD meets a new rule only when a write changes the value the rule sits on, and a metadata-only write (a label) never does.
 - **In this repository's tests:**
   - `TestAStoredBadPolicyValueMeetsTheRuleOnlyWhenPolicyChanges` measures #67's rule;
-  - `TestAStoredProjectANewRuleBreaksIsRefusedAToolGrant` (#82, #ESC) measures #50's and #65's: a label writes; for #50's a change to `spec.grants` is refused; for #65's, since #ESC, it's written and a change to `spec.work` is refused.
+  - `TestAStoredProjectANewRuleBreaksIsRefusedAToolGrant` (#82, #86) measures #50's and #65's: a label writes; for #50's a change to `spec.grants` is refused; for #65's, since #86, it's written and a change to `spec.work` is refused.
   - Both run on envtest 1.37.
 - **By hand, 2026-12-12, on envtest 1.37 and 1.32:** #50's, #58's and #59's rules, each object stored under the old CRD and then updated, as recorded in those pull requests.
 - **What follows from the ratcheting and was not measured here:** the refusals described below for #58 and #59, the pruning of removed fields, and strict field validation refusing a removed field where other clients get a warning.
@@ -116,7 +116,7 @@ What changed for a farm operator, one line per pull request, grouped by what the
   - A client asking for strict field validation is refused when it writes one; others get a warning.
 - **#65: a Project's typed `spec.work.escalation` is refused on write, and goes on or after 2027-01-12.**
   - ⚑ A stored one keeps working: its values are read where `spec.work.policy.values` doesn't set the key, and with both set, `policy.values` wins.
-  - Since #ESC it's refused only at its next change to `spec.work`: it takes tool grants and other spec edits, and a change to `spec.work` must move the values and remove the field together (measured). Before #ESC the rule sat on the whole spec, and any spec change was refused, the HUD's tool grant included (measured, #82).
+  - Since #86 it's refused only at its next change to `spec.work`: it takes tool grants and other spec edits, and a change to `spec.work` must move the values and remove the field together (measured). Before #86 the rule sat on the whole spec, and any spec change was refused, the HUD's tool grant included (measured, #82).
   - The queue raises a Warning `TypedEscalation` on such a Project, naming the four keys to move its values to.
   - To list them: `kubectl get projects -o json | jq -r '.items[] | select(.spec.work.escalation != null) | .metadata.name'`.
 - **#67: a Project's `spec.work.policy.values` are refused when written** with an unknown key, a value not in its key's form, a value over 1,024 characters, or more than 64 keys. ⚑ A stored bad entry passes every write that leaves `spec.work.policy` alone, and is refused when it changes. That was measured for the forms; the size bounds follow from the same ratcheting.
