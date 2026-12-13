@@ -184,6 +184,8 @@ What changed for a farm operator, one line per pull request, grouped by what the
 #### No change for an operator
 CI, tests, the simulator and internal moves: #48 (pin-move tests on their own API server), #51 (CI images pinned by digest), #61, #62, #63 (the e2e agent-interface phase prints its answer table on a mismatch), #73 (the e2e fixture decides which training run yields), #81 (comments, docs and test fixtures name roles and example addresses), #85, #91 and #92 (citations of documents outside the repository, planning codes and wrong section numbers become what they say), and #87 and #88 (the DCC tests run a C4 program only with a home and store of their own, and CI builds `bin/c4-operator` for them in #90).
 
+For anyone who runs the DCC tests by hand (`python -m pytest integrations/dcc`): before #87, `test_identify_against_the_cli` stored 3 MiB of random bytes in the store of the machine running it, wherever a `c4` was installed. Now every test runs with a home and store of its own, and a test that hands a C4 program, or any program, a home or store outside its scratch folder fails before the program runs (#87, #88).
+
 Nothing in these notes depends on a question held for the maintainer.
 
 ## v0.1.0 checklist
