@@ -1904,7 +1904,7 @@ machine with `c4 farm agents add`) as one AgentBundle, without kubectl:
 ### POST /bundles/{project}
 
 ```
-{ name?, members: [ name | { name, kind?: resident|task, prompt? } ], maxRunning?, due?, pools?, suspend?, dryRun? }
+{ name?, members: [ name | { name, kind?: resident|task } ], maxRunning?, due?, pools?, suspend?, dryRun? }
 -> { ok, dryRun?, name, project, namespace, owner, link, due?, members: [ { name, state } ], warnings?, errors?: [ { path, message, fix } ] }
 ```
 

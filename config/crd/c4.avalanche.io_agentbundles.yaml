@@ -88,11 +88,6 @@ spec:
                         registry (c4-agent register --name).
                       pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$
                       type: string
-                    prompt:
-                      description: |-
-                        Prompt is given to the member as its next turn when a runner resumes
-                        it after a yield. Empty resumes it without a new turn.
-                      type: string
                   required:
                   - name
                   type: object

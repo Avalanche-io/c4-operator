@@ -161,7 +161,7 @@ func (s *Server) checkBundle(r *http.Request, m *model, v *api.Viewer, ns string
 			continue
 		}
 		seen[mb.Name] = true
-		b.Spec.Members = append(b.Spec.Members, c4v1.AgentMemberSpec{Name: mb.Name, Kind: mb.Kind, Prompt: mb.Prompt})
+		b.Spec.Members = append(b.Spec.Members, c4v1.AgentMemberSpec{Name: mb.Name, Kind: mb.Kind})
 	}
 	if body.MaxRunning < 0 {
 		errs = append(errs, api.FieldError{Path: "maxRunning", Message: "maxRunning cannot be negative", Fix: "leave it out to run them all"})

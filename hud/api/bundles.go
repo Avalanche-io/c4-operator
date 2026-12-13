@@ -1,7 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 )
 
@@ -29,20 +32,32 @@ type BundleRequest struct {
 // BundleMember is one agent of a bundle request. In JSON it is either the
 // member's name or an object.
 type BundleMember struct {
-	Name   string `json:"name"`
-	Kind   string `json:"kind,omitempty"`
-	Prompt string `json:"prompt,omitempty"`
+	Name string `json:"name"`
+	Kind string `json:"kind,omitempty"`
 }
 
-// UnmarshalJSON takes a bare name as a member with that name.
+// UnmarshalJSON takes a bare name as a member with that name, and an
+// object with exactly a member's fields: any other field is refused by
+// name, never dropped.
 func (m *BundleMember) UnmarshalJSON(b []byte) error {
 	var name string
 	if json.Unmarshal(b, &name) == nil {
 		*m = BundleMember{Name: name}
 		return nil
 	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(b, &fields) == nil {
+		if _, ok := fields["prompt"]; ok {
+			return errors.New(`a member's "prompt" was never used and is not taken: a resumed member takes its prompt from its own block, what changed since it stopped`)
+		}
+	}
 	type plain BundleMember
-	return json.Unmarshal(b, (*plain)(m))
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode((*plain)(m)); err != nil {
+		return fmt.Errorf("a member: %w", err)
+	}
+	return nil
 }
 
 // BundleResponse answers POST /bundles/{project} and describes a bundle

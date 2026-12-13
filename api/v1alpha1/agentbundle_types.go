@@ -75,10 +75,6 @@ type AgentMemberSpec struct {
 	// +kubebuilder:default=resident
 	// +optional
 	Kind string `json:"kind,omitempty"`
-	// Prompt is given to the member as its next turn when a runner resumes
-	// it after a yield. Empty resumes it without a new turn.
-	// +optional
-	Prompt string `json:"prompt,omitempty"`
 }
 
 // AgentBundleSpec declares a bundle of agents that the farm schedules as
