@@ -104,6 +104,21 @@ func (s *Server) mayBind(r *http.Request, v *api.Viewer) error {
 	return nil
 }
 
+// bindRule is who may bind a deployment or give a binding a new owner:
+// a viewer who ever binds, with the right to write bindings, who is the
+// farm binding's owner. The bind route decides by it, and GET /api/v1/bindings
+// serves its answer as mayBind, so the Owners tab offers what the route
+// takes.
+func (s *Server) bindRule(ctx context.Context, r *http.Request, v *api.Viewer, farm *c4v1.DeploymentBinding) error {
+	if err := s.mayBind(r, v); err != nil {
+		return err
+	}
+	if err := s.authorize(ctx, r, v, "", "create", "deploymentbindings", ""); err != nil {
+		return err
+	}
+	return bindingAdmin(farm, s.ownerFor(ctx, v))
+}
+
 // bindingFor checks a binding's for against what the signer policy lets
 // its deployment sign, and returns it sorted; none is all of it.
 func bindingFor(dep string, kinds []string) ([]string, error) {
@@ -142,6 +157,7 @@ func (s *Server) handleBindings(w http.ResponseWriter, r *http.Request) {
 	if f := l.Farm(); f != nil {
 		out.Farm = c4v1.FarmOf(f.Spec.To)
 	}
+	out.MayBind = s.bindRule(r.Context(), r, v, l.Farm()) == nil
 	for i := range l.Items {
 		b := &l.Items[i]
 		view := s.bindingView(b)
@@ -240,10 +256,6 @@ func (s *Server) bindDeployment(w http.ResponseWriter, r *http.Request, v *api.V
 		fail(w, http.StatusBadRequest, "%v", err)
 		return
 	}
-	if err := s.authorize(ctx, r, v, "", "create", "deploymentbindings", ""); err != nil {
-		fail(w, http.StatusForbidden, "%v", err)
-		return
-	}
 	if s.Client == nil || s.Signer == nil {
 		fail(w, http.StatusServiceUnavailable, "a binding is a signed record, and this HUD has no signer")
 		return
@@ -255,7 +267,7 @@ func (s *Server) bindDeployment(w http.ResponseWriter, r *http.Request, v *api.V
 	}
 	farm := l.Farm()
 	person := s.ownerFor(ctx, v)
-	if err := bindingAdmin(farm, person); err != nil {
+	if err := s.bindRule(ctx, r, v, farm); err != nil {
 		fail(w, http.StatusForbidden, "%v", err)
 		return
 	}

@@ -94,6 +94,9 @@ type BindingsResponse struct {
 	OK       bool          `json:"ok"`
 	Farm     string        `json:"farm,omitempty"`
 	Bindings []FarmBinding `json:"bindings"`
+	// MayBind says whether the viewer may bind a deployment or give a
+	// binding a new owner, by the rule the bind route decides with.
+	MayBind bool `json:"mayBind"`
 }
 
 // SignerBinding is a record's signer followed to its owner (DESIGN 3.3):

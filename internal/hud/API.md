@@ -2403,13 +2403,20 @@ signed `bind` act (on the touch list, so `confirmed` when the request
 carries its act), kept as a DeploymentBinding, and booked in the farm book.
 It is in force from its booked position (the one rule, `InForceAt`).
 
-| route                          | body                        | answer                                                                                      |
-| ------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------- |
-| `GET /bindings`                |                             | `{ ok, farm, bindings: [binding] }`: every binding, in force or not, the farm binding first |
-| `POST /bindings`               | `{ owner, to, for?, end? }` | `{ ok, message, binding, record }`                                                          |
-| `POST /bindings/{name}/rotate` | `{ owner, for?, end? }`     | `{ ok, message, binding, record }`: a new owner, a binding that follows this one            |
-| `POST /bindings/{name}/end`    | `{ owner }`                 | `{ ok, message, binding, record }`: this binding ended now                                  |
+| route                          | body                        | answer                                                                                               |
+| ------------------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /bindings`                |                             | `{ ok, farm, bindings: [binding], mayBind }`: every binding, in force or not, the farm binding first |
+| `POST /bindings`               | `{ owner, to, for?, end? }` | `{ ok, message, binding, record }`                                                                   |
+| `POST /bindings/{name}/rotate` | `{ owner, for?, end? }`     | `{ ok, message, binding, record }`: a new owner, a binding that follows this one                     |
+| `POST /bindings/{name}/end`    | `{ owner }`                 | `{ ok, message, binding, record }`: this binding ended now                                           |
 
+- **`mayBind` says whether the viewer may bind a deployment or give a
+  binding a new owner,** by the rule `POST /bindings` and its rotate decide
+  with: a person (not a unit, an agent or a tracker's sync) who may write
+  DeploymentBindings and is the farm binding's owner. The Owners tab offers Bind
+  and New owner on it; ending one's own binding needs no `mayBind`. It was
+  missing from the answer from the tab's first version (2026-11-01), so the
+  tab offered neither to anyone.
 - **`to` names exactly one deployment of this farm,** the identity the farm
   CA certifies, after the farm binding's farm: `<farm>/node/<name>`,
   `<farm>/runner/<name>`, `<farm>/sync/<tracker>`, `<farm>/import/<project>`
