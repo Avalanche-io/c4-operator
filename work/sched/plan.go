@@ -298,9 +298,10 @@ func spreadSurplus(g []groupMember, C float64) {
 // lateness is measured the same way, as if it were inserted in order.
 // These figures count the critical path twice (its work is in W90 and
 // in t_path), and that margin is kept on purpose: the on-time set, the
-// deadline tier's order, the burst deficit and its pricing all use it,
-// because W90 under-covers heavy shots and the double count stands in
-// for that until the estimator is calibrated. What a job reports (AtRisk,
+// deadline tier's order, the burst deficit and its pricing all use it.
+// It stays when W90 is calibrated too (DESIGN 10.12): the overrun tail a
+// calibrated 90th percentile leaves still costs more than the margin, as
+// measured in the stress grid. What a job reports (AtRisk,
 // LateBy, ETA, message) uses Graham's bound instead (see shown), so a job
 // the margin alone makes late reads as on track, and a burst for it says
 // it is margin against estimate uncertainty.

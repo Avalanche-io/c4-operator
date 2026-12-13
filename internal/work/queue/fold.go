@@ -540,8 +540,9 @@ func chainBlock(changeset []byte, on c4.ID) ([]byte, error) {
 // appending to it, which resolves wrong.
 const chainField = "blocks:"
 
-// idList is ids as an ID list, one per line, in order: the shape core's
-// GC walk reads.
+// idList is ids as an ID list, one per line, in order, as readIDList
+// reads it back. It is the job's own record, read only here; a range's
+// frame list in a c4m is a different object, its IDs concatenated.
 func idList(ids []c4.ID) []byte {
 	var b bytes.Buffer
 	for _, id := range ids {
