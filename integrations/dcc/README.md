@@ -24,6 +24,22 @@ pip install pytest pyyaml
 python -m pytest integrations/dcc
 ```
 
+Some tests run the `c4` CLI or `c4-operator` when one is on the machine
+(`test_identify_against_the_cli`, and the tree ID checks against
+`bin/c4-operator`). Every test runs with a HOME and a C4 store of its own,
+from `c4scratch.py`, which each folder's `tests/conftest.py` imports, so
+this holds whether you run all of `integrations/dcc` or one folder. A
+test that starts `c4`, `c4sh` or `c4-operator` with HOME, USERPROFILE or
+C4_STORE pointing anywhere else fails before the program runs. A bare
+`c4 FILE` stores the file, so before this a test could write to the real
+store on a developer's machine. To be safe by hand as well, give the run a
+scratch home of its own:
+
+```sh
+d=$(mktemp -d)
+HOME=$d USERPROFILE=$d C4_STORE=$d/store C4_STORE_AUTO=false python -m pytest integrations/dcc
+```
+
 ## What a panel does
 
 In short:

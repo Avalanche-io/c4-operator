@@ -141,7 +141,14 @@ def test_names_the_local_id_cannot_encode():
 
 @pytest.mark.skipif(shutil.which("c4") is None, reason="the c4 CLI is not installed")
 def test_identify_against_the_cli(tmp_path):
+    # `c4 id FILE` only identifies; a bare `c4 FILE` stores the file. The
+    # home and store are this test's own, and the store stays empty.
+    home, store = tmp_path / "home", tmp_path / "store"
+    home.mkdir()
+    store.mkdir()
+    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), C4_STORE=str(store), C4_STORE_AUTO="false")
     p = tmp_path / "blob"
     p.write_bytes(os.urandom(3 << 20))
-    out = subprocess.run(["c4", str(p)], capture_output=True, text=True, check=True).stdout.split()
+    out = subprocess.run(["c4", "id", str(p)], capture_output=True, text=True, check=True, env=env).stdout.split()
     assert identify_file(str(p)) == out[-1]
+    assert not any(store.rglob("*")), "c4 id wrote to the store"

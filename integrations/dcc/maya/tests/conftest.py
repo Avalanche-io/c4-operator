@@ -1,6 +1,11 @@
 import os
 import sys
 
+# a scratch HOME and C4 store, failing closed (integrations/dcc/c4scratch.py)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+from c4scratch import c4_scratch  # noqa: E402,F401  (an autouse fixture)
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, "..", "scripts"), os.path.join(HERE, "..", "..", "c4submit", "src")):
     p = os.path.normpath(p)
