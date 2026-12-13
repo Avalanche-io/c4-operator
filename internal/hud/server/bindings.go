@@ -256,7 +256,7 @@ func (s *Server) bindDeployment(w http.ResponseWriter, r *http.Request, v *api.V
 		fail(w, http.StatusBadRequest, "%v", err)
 		return
 	}
-	if s.Client == nil || s.Signer == nil {
+	if s.Client == nil {
 		fail(w, http.StatusServiceUnavailable, "a binding is a signed record, and this HUD has no signer")
 		return
 	}
@@ -267,8 +267,14 @@ func (s *Server) bindDeployment(w http.ResponseWriter, r *http.Request, v *api.V
 	}
 	farm := l.Farm()
 	person := s.ownerFor(ctx, v)
+	// who may bind is told whether or not this HUD can sign: the answer
+	// is about the viewer, and only one who may hears about the server
 	if err := s.bindRule(ctx, r, v, farm); err != nil {
 		fail(w, http.StatusForbidden, "%v", err)
+		return
+	}
+	if s.Signer == nil {
+		fail(w, http.StatusServiceUnavailable, "a binding is a signed record, and this HUD has no signer")
 		return
 	}
 	switch {
