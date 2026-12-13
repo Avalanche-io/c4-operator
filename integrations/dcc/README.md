@@ -30,7 +30,10 @@ Some tests run the `c4` CLI or `c4-operator` when one is on the machine
 from `c4scratch.py`, which each folder's `tests/conftest.py` imports, so
 this holds whether you run all of `integrations/dcc` or one folder. A
 test that starts `c4`, `c4sh` or `c4-operator` with HOME, USERPROFILE or
-C4_STORE pointing anywhere else fails before the program runs. A bare
+C4_STORE pointing anywhere else fails before the program runs, and so does
+any program given one of them outside its scratch folder in `env=` (a shell
+could start `c4`). It can't see a command string that sets the variable
+itself (`sh -c "HOME=/x c4 FILE"`); nothing here does that. A bare
 `c4 FILE` stores the file, so before this a test could write to the real
 store on a developer's machine. To be safe by hand as well, give the run a
 scratch home of its own:

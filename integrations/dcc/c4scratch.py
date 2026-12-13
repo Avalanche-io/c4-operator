@@ -5,9 +5,13 @@ integrations/dcc/conftest.py), so it holds however the tests are run: all
 of integrations/dcc at once, or one folder alone, where pytest reads only
 that folder's conftest. A C4 program started by a test with HOME,
 USERPROFILE or C4_STORE outside the test's scratch folder or tmp_path fails
-the test before it runs. A bare ``c4 FILE`` stores the file, so without
-this one test could write to the developer's real store (it did, until
-this module)."""
+the test before it runs, and so does any program given one of them outside
+those folders in its ``env=`` (a shell could start c4). A bare ``c4 FILE``
+stores the file, so without this one test could write to the developer's
+real store (it did, until this module).
+
+What it can't see: a command string that sets the variable itself
+(``sh -c "HOME=/x c4 FILE"``). Nothing here does that; don't."""
 
 import os
 import subprocess
@@ -37,6 +41,14 @@ def c4_scratch(monkeypatch, tmp_path, tmp_path_factory):
 
         def __init__(self, args, *a, **kw):
             argv = args.split() if isinstance(args, str) else [os.fsdecode(x) for x in args]
+            given = kw.get("env")
+            if given is not None:
+                # any program: an env= that names an outside home or store
+                for k in ("HOME", "USERPROFILE", "C4_STORE"):
+                    v = given.get(k, "")
+                    if v and not any((os.path.realpath(v) + os.sep).startswith(p) for p in allowed):
+                        pytest.fail(f"{argv[0] if argv else args} would run with {k}={v}, outside this "
+                                    f"test's scratch folder: a test never hands a program a real home or store")
             if argv and os.path.basename(argv[0]) in C4_PROGRAMS:
                 env = kw.get("env")
                 env = os.environ if env is None else env
