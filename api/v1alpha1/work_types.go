@@ -447,7 +447,8 @@ type WorkTool struct {
 	// Network names the networks the units may reach, as the farm admin
 	// defines them (the c4-networks ConfigMap in the operator's
 	// namespace). Empty: the units are sealed. The queue holds the units
-	// while it names one the version (View) does not declare.
+	// while it names one the version (View) does not declare. It may name
+	// fewer than the version declares: the units reach only those.
 	// +optional
 	Network []string `json:"network,omitempty"`
 	// View is the version's tree (its C4 ID), as the Tool records it: the

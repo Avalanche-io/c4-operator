@@ -2199,7 +2199,11 @@ cluster, where no NetworkPolicy applies.
   of the tool is held, with the `Tools` condition saying why ("this job
   claims network pypi that tool fetch version v2 does not declare"). So a
   Tracker's template or a WorkJob written directly may name a tool, but
-  never reach more than the tool declares.
+  never reach more than the tool declares. **A job may name fewer:** its
+  own NetworkPolicy is built from `spec.tool.network`, so its units reach
+  only the networks the job names, even where the tool declares more. The
+  HUD's lowering names every network the tool declares but `licences`,
+  its licence servers, which it handles apart.
 - **A name the farm does not define** is refused when a tool is published
   (`needs.network`: "fetch declares network studio-db, which this farm
   does not define: a farm admin adds it to the c4-networks ConfigMap in
