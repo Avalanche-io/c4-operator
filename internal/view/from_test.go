@@ -575,8 +575,22 @@ func TestApplyPatchFromADirectoryWithNoChildrenListed(t *testing.T) {
 
 	// Over its own base, a directory restated by ID alone: whatever the
 	// plain rule makes of it, the resolver makes the same, so a chain
-	// never verifies to one view and mounts as another.
-	for name, on := range map[string]c4.ID{"a base without the directory": base.ID, "a base holding another directory there": other.ID, "a base holding that directory": whole.ID} {
+	// never verifies to one view and mounts as another. Over another
+	// directory both refuse it alike (whether it replaces the directory or
+	// only its line is not settled); until 2026-12-13 both kept the old
+	// directory under the new line.
+	{
+		_, aerr := ApplyPatch(ctx, other.ID, byID, src)
+		cs, err := EncodeChangeset(other.ID, byID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rerr := FromBytes(cs, ram, Filter{})
+		if aerr == nil || rerr == nil || aerr.Error() != rerr.Error() || !strings.Contains(rerr.Error(), "d/ is written by its C4 ID alone") {
+			t.Errorf("over another directory: ApplyPatch %v, the resolver %v, want one refusal naming d/", aerr, rerr)
+		}
+	}
+	for name, on := range map[string]c4.ID{"a base without the directory": base.ID, "a base holding that directory": whole.ID} {
 		res, err := ApplyPatch(ctx, on, byID, src)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/Avalanche-io/c4"
@@ -155,6 +156,9 @@ func (ch *Chain) Verify(ctx context.Context, src RecordSource) ([]c4.ID, error) 
 // The line is recognised without reading entries: it is the last line that
 // is not blank, it is a C4 ID and nothing else, and the first such line of
 // the data is one too. The c4m library reads everything that remains.
+// It is taken off first because the library's chain reader
+// (c4m.DecodePatchChain) discards a trailing bare C4 ID unchecked, and
+// Verify checks this one.
 func splitSeal(data []byte) ([]byte, c4.ID) {
 	start, last := lastLine(data)
 	seal, ok := bareID(last)
@@ -301,6 +305,13 @@ func ApplyPatchFrom(ctx context.Context, target, base c4.ID, patch *c4m.Manifest
 func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 	same := tt == tb
 	var stack []string
+	// A write of one kind where the patch's own base holds the other kind
+	// of the same name, keyed by the old entry's path: refused once the
+	// patch is applied unless a line of it restates that entry to remove
+	// it (a directory replaced by a file is written as the file first,
+	// then the directory restated). removed holds those restatements.
+	over := map[string]string{}
+	removed := map[string]bool{}
 	entries := patch.Entries
 	for i, e := range entries {
 		if e.Depth > len(stack) {
@@ -346,6 +357,7 @@ func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 		if had && !hasChildren && entriesIdentical(recorded, e) {
 			// An exact restatement: the patch removes the path. In another
 			// tree there may be nothing there to remove.
+			removed[path+name] = true
 			to := from
 			if !same {
 				if to, err = tt.walkTo(dirs, false); err != nil {
@@ -380,6 +392,12 @@ func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 			}
 		}
 		if !pe.IsDir() {
+			if from != nil && from.orig[name+"/"] != nil {
+				over[path+name+"/"] = path + name
+			}
+			// What the target holds of the other kind is replaced, as it
+			// always has been: a carried patch's fold depends on it. Over
+			// the patch's own base the check above decides.
 			if to.dirs[name+"/"] != nil {
 				delete(to.dirs, name+"/")
 				tt.dropped = append(tt.dropped, path+name+"/")
@@ -396,11 +414,11 @@ func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 		// to a view it is refused, whatever the view holds, so one patch
 		// has one answer.
 		byID := !hasChildren && !pe.C4ID.IsNil() && pe.C4ID != emptyID
-		unruled := func() error {
-			return fmt.Errorf("%s%s is written by its C4 ID alone where a different directory already is: replacing it would drop what is there and keeping it would drop what this patch wrote, so the patch must list the directory's children", path, name)
-		}
 		if carried && byID && had && existing.IsDir() {
-			return unruled()
+			return byIDOverDirectory(path + name)
+		}
+		if f := strings.TrimSuffix(name, "/"); from != nil && from.orig[f] != nil {
+			over[path+f] = path + name
 		}
 		if f := strings.TrimSuffix(name, "/"); to.files[f] != nil {
 			delete(to.files, f)
@@ -422,18 +440,48 @@ func applyPatchFrom(tt, tb *atree, patch *c4m.Manifest, carried bool) error {
 			// brings nothing the directory lacks: a directory made empty
 			// beside one that others have filled (two units both running
 			// mkdir -p) leaves what the others wrote.
-		case !carried:
-			// Restated by ID alone over its own base, by the plain rule.
-			// The directory is left as it is, which is what this reader has
-			// always done and what the resolver's reader does (resolve.go):
-			// for every changeset the operator writes the two must agree,
-			// or a chain would verify to one view and mount as another.
+		case !carried && pe.C4ID == child.base:
+			// Restated by its own C4 ID while this patch changes what is
+			// under it: the directory is left to what the patch writes.
 		default:
-			return unruled()
+			// Restated by a different C4 ID alone, by the plain rule too:
+			// whether that replaces the directory or only its line is not
+			// settled (c4m SPECIFICATION.md, "Patch Entry Semantics", says
+			// the entry replaces "the original" and not which), and the
+			// resolver refuses it alike (resolve.go), so a chain never
+			// verifies to one view and mounts as another.
+			return byIDOverDirectory(path + name)
 		}
 		stack = append(stack, name)
 	}
+	// One kind written over the other in the patch's own base, the old
+	// entry left in place: by the specification's name matching x and x/
+	// are two entries, so the result would hold both. The operator's own
+	// changesets restate the old entry, which removes it.
+	olds := make([]string, 0, len(over))
+	for old := range over {
+		olds = append(olds, old)
+	}
+	sort.Strings(olds)
+	for _, old := range olds {
+		if !removed[old] {
+			return fileAndDirectory(over[old])
+		}
+	}
 	return nil
+}
+
+// byIDOverDirectory is the refusal, by both readers alike, of a directory
+// restated by a different C4 ID alone with no children listed.
+func byIDOverDirectory(path string) error {
+	return fmt.Errorf("%s is written by its C4 ID alone where a different directory already is: whether that replaces the directory or only its line is not settled, so the patch is refused; list the children that change, or give the directory a new name", path)
+}
+
+// fileAndDirectory is the refusal, by both readers alike, of a result that
+// would hold a file and a directory of one name.
+func fileAndDirectory(path string) error {
+	n := strings.TrimSuffix(path, "/")
+	return fmt.Errorf("%s and %s/ would both be in the result: a patch replaces a file with a directory, or a directory with a file, only by restating the old one exactly to remove it; restate it, or give the new one a new name", n, n)
 }
 
 // ExportChain writes a chain with its base listing in full instead of an

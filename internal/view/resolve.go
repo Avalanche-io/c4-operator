@@ -454,11 +454,18 @@ func (r *resolver) applyPatch(parent []item, block *c4m.Manifest) ([]item, error
 			}
 		default:
 			if old.path != p.path {
-				// A file replaced a directory or the reverse.
-				delete(byPath, old.path)
-				if old.isDir {
-					removeUnder(old.path)
-				}
+				// A file and a directory of one name: the removals above
+				// did not take the old one out, so the result would hold
+				// both. ApplyPatch refuses it alike (chain.go,
+				// fileAndDirectory).
+				return nil, fileAndDirectory(p.path)
+			}
+			if p.isDir && !p.hasChildren && !p.entry.C4ID.IsNil() && p.entry.C4ID != emptyID && p.entry.C4ID != old.entry.C4ID {
+				// A directory restated by a different C4 ID alone: refused
+				// as ApplyPatch refuses it (chain.go, byIDOverDirectory).
+				// Kept, its old contents would sit under a line naming
+				// others, and the description's C4 ID would claim them.
+				return nil, byIDOverDirectory(p.path)
 			}
 			byPath[p.path] = p
 		}

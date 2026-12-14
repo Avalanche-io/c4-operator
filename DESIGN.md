@@ -494,18 +494,31 @@ along the patch's paths, and refuse a record that holds anything a view
 does not; a file or link they write is projected. A changeset this system
 writes over a view is projected already, and on every such shape the two
 read it alike (the reviewer of `restated-entry`: 48,654 generated cases).
-Shapes no writer here produces still read differently in the two, on main
-as on the branch: a new directory written by its C4 ID alone with a size
-or record that is not its view's (`ApplyPatch` takes the line as stated,
-so its result may not verify; the resolver expands it), a file and a
-directory of one name in one patch, and a sequence entry. One reader
-removes them by construction, and is remaining work. `ApplyPatchFrom` is
-held to c4's shared apply-from vector, projected into view space, on
-every case; the resolver on the one whose target is its base; the two are
-compared with each other on all of them, and both are held to the
-restated-entry case and the resolver to a changeset over a dated
-description (`internal/view/patch_conformance_test.go`). The vector is a
-local copy until c4's carries the restated case too.
+Two shapes no writer here produces leave a patch's meaning open, and both
+readers refuse them with one message: a directory restated by a different
+C4 ID alone, no children listed, over the directory its base holds (the
+specification says the entry replaces "the original", and not whether
+that is the directory or its line); and one kind written over the other
+kind of the same name in the patch's own base, with no line restating the
+old entry to remove it (by name matching, x and x/ are two entries). A
+directory line carrying the empty listing's C4 ID or a null one, over a
+directory that is there, is taken as "the directory exists": both
+readers' views keep what it holds, though the resolver's description C4
+ID hashes the line as written. Shapes no writer here produces still read differently in
+the two: a new directory written by its C4 ID alone with a size or record
+that is not its view's (`ApplyPatch` takes the line as stated, so its
+result may not verify; the resolver expands it), and a sequence entry.
+One reader removes them by construction, and is remaining work.
+`ApplyPatchFrom` is held to the apply-from vector copied from core's
+`master`, projected into view space, on every case; the resolver on the
+one whose target is its base; the two are compared with each other on all
+of them, and both are held to the restated-entry case and the resolver to
+a changeset over a dated description
+(`internal/view/patch_conformance_test.go`). Core's release line carries
+neither that vector nor `ApplyPatchFrom`, so the copy records this
+system's own rule for a carried patch (a write replaces the target's entry
+of the other kind of the same name), which the fold of a job's output
+depends on; it is not evidence of what c4 rules.
 
 **No record or changeset is stored that does not read back as written.**
 Records and changesets are made in two places, `view.Apply` (a git import,

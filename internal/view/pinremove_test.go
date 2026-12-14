@@ -113,6 +113,12 @@ func TestAnOldChangesetCarriedGivesItsHeadsNewID(t *testing.T) {
 			t.Errorf("%s carried to V's new ID gives %s, and its head's new ID is %s", s.name, got.ID, headNew)
 		}
 		as, err := ApplyPatch(ctx, vNew, ch.Sections[0].Patch, src)
+		if err != nil && wrongAsText[s.name] {
+			// Its text over V's new ID restates a directory by a C4 ID
+			// that is no longer the directory's: refused, where until
+			// 2026-12-13 it gave a wrong view silently.
+			continue
+		}
 		if err != nil {
 			t.Fatalf("%s as text over V's new ID: %v", s.name, err)
 		}
@@ -126,7 +132,8 @@ func TestAnOldChangesetCarriedGivesItsHeadsNewID(t *testing.T) {
 }
 
 // wrongAsText are the fixture's changesets whose text over V's new ID means
-// something else, so they are carried: each removes a directory #107
+// something else, so they are carried (as text, one that restates a
+// directory by its old C4 ID alone is refused, the rest are wrong): each removes a directory #107
 // renamed, or (since views record a link's type, lrwxrwxrwx) a link the
 // fixture recorded with a null mode, or the directory holding one, whose ID
 // that changes.

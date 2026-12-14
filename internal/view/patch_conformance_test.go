@@ -15,8 +15,9 @@ import (
 	"github.com/Avalanche-io/c4/c4m"
 )
 
-// The operator's patch readers meet c4's shared apply-from vector,
-// projected into view space: ApplyPatchFrom, over a view's records, on
+// The operator's patch readers meet the apply-from vector copied from core's
+// master (not on core's release line, so the operator's own record of how
+// a carried patch applies, not a rule of c4's), projected into view space: ApplyPatchFrom, over a view's records, on
 // every case, and the resolver on the one case whose target is its base
 // (own-base); TestThePatchReadersAgree compares the two on all of them.
 // base, target and
