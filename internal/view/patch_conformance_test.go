@@ -339,19 +339,16 @@ func TestThePatchReadersAgree(t *testing.T) {
 }
 
 // A directory written by its C4 ID alone over a file of that name, with no
-// line removing the file. It has never been decided, nor put to the
-// maintainer: c4 #89's three rules (decided 2026-11-13 under his standing
-// instruction) do not cover this shape. The two readers are to agree on it,
-// whatever the answer, and this is the case that shows whether they do;
-// until there is one there is no expected view to hold either to. The directory line is exactly as a
-// view records it, true size and all, so nothing but the shape is in
-// question. Run unskipped on 2026-11-11 they do not agree, and the
-// resolver's view holds x/ empty, neither the file nor what the line names
-// (977 of 4,915 generated cases in a cross-check of the two readers are
-// this shape), so the
-// ruling comes with a fix to one reader or both.
+// line removing the file. It has never been decided: c4 #89's three rules
+// (decided 2026-11-13 under the maintainer's standing instruction) do not
+// cover this shape, and by the specification's name matching x/ is another
+// name, so the result would hold both x and x/. Until 2026-12-13 the two
+// readers disagreed on it (the resolver gave x/ empty, ApplyPatch replaced
+// the file; 977 of 4,915 generated cases in a cross-check of the two
+// readers were this shape). Both now refuse it, with one message, rather
+// than pick an answer. The directory line is exactly as a view records it,
+// true size and all, so nothing but the shape is in question.
 func TestTheReadersAgreeOnADirectoryWrittenByIDOverAFile(t *testing.T) {
-	t.Skip("unruled, and never put to the maintainer: a directory written by its C4 ID alone over a file of that name; the two readers disagree (the resolver gives an empty folder). Draft #89's three rules don't cover this shape.")
 	ctx := context.Background()
 	st := objStore{}
 	all, _ := NewFilter(nil)
@@ -398,26 +395,17 @@ func TestTheReadersAgreeOnADirectoryWrittenByIDOverAFile(t *testing.T) {
 	}
 	patch := c4m.NewManifest()
 	patch.AddEntry(line)
-	a, err := ApplyPatch(ctx, base.ID, patch, StoreRecords(st))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range a.Records {
-		st[r.ID] = r.Data
-	}
-	if _, err := Load(ctx, a.ID, StoreRecords(st), 1); err != nil {
-		t.Fatalf("ApplyPatch's view does not load: %v", err)
-	}
+	_, aerr := ApplyPatch(ctx, base.ID, patch, StoreRecords(st))
 	cs, err := EncodeChangeset(base.ID, patch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rr, err := FromBytes(cs, st, all)
-	if err != nil {
-		t.Fatal(err)
+	_, rerr := FromBytes(cs, st, all)
+	if aerr == nil || rerr == nil {
+		t.Fatalf("taken: ApplyPatch %v, the resolver %v", aerr, rerr)
 	}
-	if rr.View().ID != a.ID {
-		t.Errorf("ApplyPatch made %s, the resolver %s", a.ID, rr.View().ID)
+	if aerr.Error() != rerr.Error() || !strings.Contains(rerr.Error(), "x and x/") {
+		t.Errorf("the readers refuse differently, or without naming x and x/:\n ApplyPatch: %v\n resolver:   %v", aerr, rerr)
 	}
 }
 
