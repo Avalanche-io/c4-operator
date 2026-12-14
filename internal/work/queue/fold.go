@@ -67,6 +67,11 @@ type output struct {
 	// the output is loaded (replayEffects), so a restart forgets nothing.
 	effects map[string]effect
 	cleared map[string]effect
+	// under indexes effects by folder: for each folder, the units that
+	// wrote under it and the first path each wrote, so a fold clearing a
+	// folder finds a parallel unit's write there without scanning every
+	// effect.
+	under map[string]map[int]string
 	// parallel reports whether two units are parallel, meaning neither
 	// must succeed before the other; nil means every two units are.
 	parallel func(a, b int) bool
@@ -132,7 +137,7 @@ type Fold struct {
 
 func newOutput() *output {
 	return &output{folded: map[int]int{}, writer: map[string]int{}, records: map[string]string{}, units: map[int]string{},
-		effects: map[string]effect{}, cleared: map[string]effect{}}
+		effects: map[string]effect{}, cleared: map[string]effect{}, under: map[string]map[int]string{}}
 }
 
 // indexVersion is the version of an index whose folds name their runs.
@@ -888,7 +893,11 @@ func (s *overlay) Record(ctx context.Context, id c4.ID) ([]byte, error) {
 	return s.base.Record(ctx, id)
 }
 
-// removedIt is the effect of a removal of a file.
+// removedIt is the effect of a removal of a file. It is a stored format:
+// every fold's Effects keep it in the index, and the check reads a stored
+// fold's removal by comparing with it. It must not change. A new wording
+// would silently read every stored removal as a write. The other effect
+// words are only shown, and may be reworded.
 const removedIt = "removed it"
 
 // effect is what one unit left at a path: the unit, and in words what it
@@ -956,7 +965,6 @@ func (o *output) parallelTo(a, b int) bool {
 // either way round, the folder and the file are gone. The first by path is
 // named.
 func (o *output) conflictOf(idx int, writes, cleared map[string]string) *foldConflict {
-	clear := sortedKeys(o.cleared)
 	for _, p := range sortedKeys(writes) {
 		if e, ok := o.effects[p]; ok && o.parallelTo(e.unit, idx) {
 			return newConflict(p, idx, writes[p], e)
@@ -964,29 +972,52 @@ func (o *output) conflictOf(idx int, writes, cleared map[string]string) *foldCon
 		if writes[p] == removedIt {
 			continue
 		}
-		for _, c := range clear {
-			if e := o.cleared[c]; strings.HasPrefix(p, c) && o.parallelTo(e.unit, idx) {
-				return newConflict(c, idx, "wrote "+p+" under it", e)
+		// Each folder above p, shallowest first: the cost is p's depth.
+		for i := 0; i < len(p); i++ {
+			if p[i] != '/' {
+				continue
+			}
+			if e, ok := o.cleared[p[:i+1]]; ok && o.parallelTo(e.unit, idx) {
+				return newConflict(p[:i+1], idx, "wrote "+p+" under it", e)
 			}
 		}
 	}
-	if len(cleared) > 0 {
-		paths := sortedKeys(o.effects)
-		for _, c := range sortedKeys(cleared) {
-			for _, p := range paths {
-				if e := o.effects[p]; strings.HasPrefix(p, c) && e.did != removedIt && o.parallelTo(e.unit, idx) {
-					return newConflict(c, idx, cleared[c], effect{unit: e.unit, did: "wrote " + p + " under it"})
-				}
+	for _, c := range sortedKeys(cleared) {
+		// The lowest parallel unit that wrote under the folder is named.
+		other, path := -1, ""
+		for u, q := range o.under[c] {
+			if o.parallelTo(u, idx) && (other < 0 || u < other) {
+				other, path = u, q
 			}
+		}
+		if other >= 0 {
+			return newConflict(c, idx, cleared[c], effect{unit: other, did: "wrote " + path + " under it"})
 		}
 	}
 	return nil
 }
 
-// note keeps what unit idx's fold left, for the folds after it.
+// note keeps what unit idx's fold left, for the folds after it, and
+// indexes each write under every folder above it (a removal is not a
+// write there: a removal under a folder another removed commutes).
 func (o *output) note(idx int, writes, cleared map[string]string) {
 	for p, did := range writes {
 		o.effects[p] = effect{unit: idx, did: did}
+		if did == removedIt {
+			continue
+		}
+		for i := 0; i < len(p); i++ {
+			if p[i] != '/' {
+				continue
+			}
+			d := p[:i+1]
+			if o.under[d] == nil {
+				o.under[d] = map[int]string{}
+			}
+			if _, ok := o.under[d][idx]; !ok {
+				o.under[d][idx] = p
+			}
+		}
 	}
 	for c, did := range cleared {
 		o.cleared[c] = effect{unit: idx, did: did}
@@ -1137,7 +1168,7 @@ func (q *Queue) loadOutput(ctx context.Context, st *storeurl.Sharded, v *view) e
 // taken is reported, not refused. Folds from before effects were recorded
 // are said, and later folds are not checked against them.
 func (o *output) replayEffects(superseded map[int]bool) {
-	o.effects, o.cleared = map[string]effect{}, map[string]effect{}
+	o.effects, o.cleared, o.under = map[string]effect{}, map[string]effect{}, map[string]map[int]string{}
 	unknown := 0
 	for _, f := range o.folds {
 		if superseded[f.Unit] {

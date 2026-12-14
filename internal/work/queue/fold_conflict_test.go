@@ -266,3 +266,12 @@ func TestAJobWhoseParallelUnitsConflictFails(t *testing.T) {
 		t.Errorf("the refused unit's changeset does not read back: %v", err)
 	}
 }
+
+// removedIt is stored: every fold's Effects in a job's index hold it, and
+// the check tells a stored removal from a write by it. A new wording would
+// read every removal already stored as a write.
+func TestTheStoredRemovalWordDoesNotChange(t *testing.T) {
+	if removedIt != "removed it" {
+		t.Fatalf("removedIt is %q: it is stored in every fold's effects and must stay %q, or every stored removal reads as a write", removedIt, "removed it")
+	}
+}
