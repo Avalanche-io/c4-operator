@@ -325,3 +325,18 @@ func TestLinearDoneApprovesByDefault(t *testing.T) {
 		t.Fatalf("relays: %+v", e.farm.Relays)
 	}
 }
+
+// A link names its Tracker in its spec (and in its name), and nowhere
+// else: the label c4.avalanche.io/tracker labels a WorkJob, and on a link
+// nothing read it.
+func TestALinkNamesItsTrackerInItsSpec(t *testing.T) {
+	e := setupLinear(t)
+	e.pass()
+	l := e.link()
+	if l.Spec.Tracker == "" {
+		t.Fatalf("the link names no tracker: %+v", l.Spec)
+	}
+	if v, ok := l.Labels[c4v1.LabelTracker]; ok {
+		t.Errorf("the link carries the label %s=%s, which nothing reads on a link", c4v1.LabelTracker, v)
+	}
+}
