@@ -1199,30 +1199,53 @@ func (o *output) replayEffects(superseded map[int]bool) {
 
 // parallelOf reports, for a job's unit graph, whether two units are
 // parallel: neither is upstream of the other through After (DESIGN 10.6),
-// taken transitively.
+// taken transitively. It keeps nothing between questions (ordered).
 func parallelOf(plan *class.Plan) func(a, b int) bool {
 	if plan == nil {
 		return nil
 	}
-	up := map[int]map[int]bool{}
-	var above func(i int) map[int]bool
-	above = func(i int) map[int]bool {
-		if s, ok := up[i]; ok {
-			return s
-		}
-		s := map[int]bool{}
-		up[i] = s // a cycle ends here
-		if i >= 0 && i < len(plan.Units) {
-			for _, a := range plan.Units[i].After {
-				s[a] = true
-				for k := range above(a) {
-					s[k] = true
+	units := plan.Units
+	return func(a, b int) bool { return !ordered(units, a, b) }
+}
+
+// ordered reports whether one of units a and b is upstream of the other,
+// searching up through After from both at once, one step from each in
+// turn, and stopping as soon as either side reaches the other: the step
+// before is found at once, so a chain of N steps asked about each pair of
+// neighbours costs N, not N squared. What a search visits is dropped when
+// it ends. An After naming no unit of the plan is passed over.
+func ordered(units []class.Unit, a, b int) bool {
+	type side struct {
+		target int
+		stack  []int
+		seen   map[int]bool
+	}
+	sides := [2]*side{
+		{target: a, stack: []int{b}, seen: map[int]bool{b: true}},
+		{target: b, stack: []int{a}, seen: map[int]bool{a: true}},
+	}
+	for len(sides[0].stack) > 0 || len(sides[1].stack) > 0 {
+		for _, s := range sides {
+			if len(s.stack) == 0 {
+				continue
+			}
+			i := s.stack[len(s.stack)-1]
+			s.stack = s.stack[:len(s.stack)-1]
+			if i < 0 || i >= len(units) {
+				continue
+			}
+			for _, up := range units[i].After {
+				if up == s.target {
+					return true
+				}
+				if !s.seen[up] {
+					s.seen[up] = true
+					s.stack = append(s.stack, up)
 				}
 			}
 		}
-		return s
 	}
-	return func(a, b int) bool { return !above(a)[b] && !above(b)[a] }
+	return false
 }
 
 // patchPaths lists the file paths a patch writes or removes.
