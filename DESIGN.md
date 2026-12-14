@@ -2484,10 +2484,11 @@ its changeset was stored when it was captured, nothing deletes from the
 project's store, and the index keeps each refusal (`Index.Refused`) with
 both C4 IDs, so a person can take the result and resolve it by hand. The
 failed job's output keeps the folds that were applied, as its record;
-nothing downstream runs on it. What each unit wrote is rebuilt from the
-fold log when the output is loaded, so a restart forgets nothing; a log
-that can't be replayed is said, and folds are then checked against those
-made since. Agent bundles on host runners are never captured, so their
+nothing downstream runs on it. Each fold records in the log what it left
+in the output (`Fold.Effects`), and what each unit wrote is rebuilt from
+those records when the output is loaded, reading nothing more: a restart
+forgets nothing and costs what the job changed. Folds from before the
+records began are said, and later folds are not checked against them. Agent bundles on host runners are never captured, so their
 work reaches no fold.
 
 One changeset is refused: one that writes a directory by its C4 ID alone
