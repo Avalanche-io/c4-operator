@@ -2331,9 +2331,6 @@ type CapacityRequestSpec struct {
 	// scheduler for automatic ones.
 	// +optional
 	Approved bool `json:"approved,omitempty"`
-	// PrewarmViews are views new nodes fetch before units land on them.
-	// +optional
-	PrewarmViews []string `json:"prewarmViews,omitempty"`
 }
 
 // CapacityRequestStatus reports fulfilment.

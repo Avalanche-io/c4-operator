@@ -71,9 +71,6 @@ const (
 	// LabelLocality is the default node label that groups nodes for peer
 	// fetch.
 	LabelLocality = "topology.kubernetes.io/zone"
-	// LabelCacheWarm marks a node whose cache holds the views its pool's
-	// capacity requests named.
-	LabelCacheWarm = "c4.avalanche.io/cache-warm"
 )
 
 // ManifestSource says where the description comes from. Exactly one field

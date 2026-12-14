@@ -163,10 +163,7 @@ func (s *Server) snapshot(m *model, v *api.Viewer) *api.Snapshot {
 
 	for _, cr := range m.crs {
 		ac := api.Capacity{Pool: cr.Spec.Pool, Slots: int(cr.Spec.Slots), Reason: cr.Spec.Reason, Jobs: []string{},
-			EstCost: num(cr.Spec.EstimatedCost), State: cr.Status.State, PrewarmViews: cr.Spec.PrewarmViews}
-		if ac.PrewarmViews == nil {
-			ac.PrewarmViews = []string{}
-		}
+			EstCost: num(cr.Spec.EstimatedCost), State: cr.Status.State}
 		if cr.Spec.Until != nil {
 			ac.Until = cr.Spec.Until.Time.UTC()
 		}

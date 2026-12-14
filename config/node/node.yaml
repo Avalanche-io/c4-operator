@@ -52,7 +52,7 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       # Every node with a locality runs a daemon, including tainted burst
-      # nodes, which are where pre-warming matters most.
+      # nodes.
       tolerations:
       - operator: Exists
       affinity:

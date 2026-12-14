@@ -96,7 +96,6 @@ var (
 		"Bytes of the views mounted into pods (each mount counts its view's full size). Less what the store sent, it is the bytes the tiers avoided.", "project")
 	NodeEvictions   = counter("c4_node_evictions_total", "Evicted objects and layers.", "kind")
 	NodeHashedBytes = counter("c4_node_hashed_bytes_total", "Bytes hashed by the node, by reason (capture, verify-fill). The read path hashes nothing.", "reason")
-	NodePrewarm     = counter("c4_node_prewarm_total", "Views pre-warmed for capacity requests.", "result")
 )
 
 // Handler serves the registry. Processes serve it only to a scraper the

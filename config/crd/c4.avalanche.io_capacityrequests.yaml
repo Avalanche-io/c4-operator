@@ -66,12 +66,6 @@ spec:
                 type: array
               pool:
                 type: string
-              prewarmViews:
-                description: PrewarmViews are views new nodes fetch before units land
-                  on them.
-                items:
-                  type: string
-                type: array
               reason:
                 description: Reason in the farm's terms, and the jobs it is for.
                 type: string

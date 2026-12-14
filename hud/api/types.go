@@ -1123,14 +1123,13 @@ type Tier struct {
 }
 
 type Capacity struct {
-	Pool         string    `json:"pool"`
-	Slots        int       `json:"slots"`
-	Until        time.Time `json:"until"`
-	Reason       string    `json:"reason"`
-	Jobs         []string  `json:"jobs"`
-	EstCost      float64   `json:"estCost"`
-	State        string    `json:"state"`
-	PrewarmViews []string  `json:"prewarmViews"`
+	Pool    string    `json:"pool"`
+	Slots   int       `json:"slots"`
+	Until   time.Time `json:"until"`
+	Reason  string    `json:"reason"`
+	Jobs    []string  `json:"jobs"`
+	EstCost float64   `json:"estCost"`
+	State   string    `json:"state"`
 }
 
 // Rounds is one loop of a job: a generator run as rounds of siblings,
