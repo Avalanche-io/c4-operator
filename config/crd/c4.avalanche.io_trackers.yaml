@@ -229,8 +229,11 @@ spec:
                           - Tracking
                           type: string
                         dependsOn:
-                          description: DependsOn names jobs in this namespace that
-                            must succeed first.
+                          description: |-
+                            DependsOn names jobs in this namespace that must succeed first,
+                            whether or not their output flows here: ordering without data. A
+                            job an input takes output from (inputs[].fromJob) is waited on as
+                            well, without being named here (WaitsOn).
                           items:
                             type: string
                           type: array
@@ -294,7 +297,8 @@ spec:
                               fromJob:
                                 description: |-
                                   FromJob mounts the output view of that job (in this namespace) once
-                                  it has succeeded. List it in dependsOn too.
+                                  it has succeeded. It is a dependency: this job waits on it as on one
+                                  it names in dependsOn (WaitsOn).
                                 type: string
                               materialization:
                                 description: Materialization in the job's namespace.
