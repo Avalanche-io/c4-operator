@@ -65,7 +65,7 @@ What a farm running an earlier build must do, or will notice, on upgrade.
   - **Not reported any more:** identical writes, which were listed as conflicts before.
   - **Not affected:** agent bundles on host runners, which are never captured or folded.
   - **Before upgrading,** list jobs whose status shows a conflict: `kubectl get workjobs -A -o json | jq -r '.items[] | select((.status.output.conflicts // []) | length > 0) | "\(.metadata.namespace)/\(.metadata.name)"'`. The list over-reports, since it includes identical writes. Give each such job's units disjoint output paths, or order the units that build on one another.
-  - **A job already running** keeps the folds it has taken. A conflict among them is reported ("found among folds already taken"), and every new fold is checked against all of them.
+  - **A job already running** keeps the folds it has taken. Those folds record nothing of what they wrote, so new folds are not checked against them. The job's status says so once ("folds from before this build record no effects"). Folds made after the upgrade are checked against each other.
 - **Add a lifecycle rule to S3 buckets** that aborts incomplete multipart
   uploads (`AbortIncompleteMultipartUpload`, a day is plenty). Uploads are
   aborted when they fail, but one whose start was lost in transit can't be.
