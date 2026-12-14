@@ -618,8 +618,10 @@ type view struct {
 	blocked bool
 	// after lists the jobs it waits on that have not succeeded (keys).
 	after []string
-	// stuckOn names a dependency that failed: the job cannot start.
-	stuckOn string
+	// stuckOn names a dependency the job can never start after, and
+	// stuckWhy says why: it failed, or it succeeded with no output for an
+	// input to mount.
+	stuckOn, stuckWhy string
 	// unschedulable says why no unit of the job can ever be placed.
 	unschedulable string
 	// avoid is the job's blacklist: automatic plus person-set nodes.
@@ -1391,7 +1393,7 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 			v.blocked = true
 			v.after = append(v.after, j.Namespace+"/"+dep)
 			if ph == "Failed" && v.stuckOn == "" {
-				v.stuckOn = j.Namespace + "/" + dep
+				v.stuckOn, v.stuckWhy = j.Namespace+"/"+dep, "failed"
 			}
 		}
 	}
@@ -2726,7 +2728,16 @@ func (q *Queue) ensureFromJobs(ctx context.Context, v *view, byKey map[string]*v
 		if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: in.FromJob}, &up); err != nil {
 			return false, err
 		}
-		if up.Status.Phase != "Succeeded" || up.Status.Output == nil || up.Status.Output.View == "" {
+		if up.Status.Phase != "Succeeded" {
+			return false, nil
+		}
+		if up.Status.Output == nil || up.Status.Output.View == "" {
+			// It succeeded with nothing for this input to mount, and never
+			// will have: the job is stuck on it, as on one that failed.
+			v.blocked = true
+			if v.stuckOn == "" {
+				v.stuckOn, v.stuckWhy = j.Namespace+"/"+in.FromJob, "succeeded with no output for its input to mount"
+			}
 			return false, nil
 		}
 		if q.Signer != nil && up.Status.Output.Record == "" {
