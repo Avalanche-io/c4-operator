@@ -1333,7 +1333,10 @@ func TestRefoldKeepsTheRuns(t *testing.T) {
 		t.Fatal("the refold asked to be tried again")
 	}
 	o := m.out
-	if len(o.folds) != 2 || o.folds[0] != earlier || o.folds[1] != kept {
+	same := func(a, b Fold) bool {
+		return a.Unit == b.Unit && a.Changeset == b.Changeset && a.Record == b.Record && a.Run == b.Run
+	}
+	if len(o.folds) != 2 || !same(o.folds[0], earlier) || !same(o.folds[1], kept) {
 		t.Fatalf("the rebuilt log is %+v, want the two folds kept, in order, with their runs", o.folds)
 	}
 	if files := outputFilesOf(t, st, o.view); len(files) != 2 || files["out.txt"] != idOf("from unit 1") {

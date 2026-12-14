@@ -121,6 +121,13 @@ type Fold struct {
 	// is this fold's run or a later one, so such a pod is folded, and
 	// reported, once (fold).
 	BeforeRuns bool `json:"beforeRuns,omitempty"`
+	// Effects is what the fold left in the output: for each file path, the
+	// entry it wrote or that it removed it, and each folder it removed or
+	// replaced whole (ending in "/"). A restart reads them back to know
+	// what each unit wrote (replayEffects), so it costs what the job
+	// changed. Always written, empty when the fold changed nothing; nil in
+	// a fold from before 2026-12-14, which recorded none.
+	Effects map[string]string `json:"effects"`
 }
 
 func newOutput() *output {
@@ -806,6 +813,13 @@ func (q *Queue) fold(ctx context.Context, st *storeurl.Sharded, o *output, f Fol
 	o.conflicts = append(o.conflicts, conflicts...)
 	o.folded[idx]++
 	o.count++
+	f.Effects = map[string]string{}
+	for p, did := range writes {
+		f.Effects[p] = did
+	}
+	for c, did := range cleared {
+		f.Effects[c] = did
+	}
 	o.folds = append(o.folds, f)
 	o.newFolds++
 	o.dirty = true
@@ -1108,14 +1122,9 @@ func (q *Queue) loadOutput(ctx context.Context, st *storeurl.Sharded, v *view) e
 		if err != nil {
 			return err
 		}
-		// What each unit left, from the fold log, so a fold after the
-		// restart is checked against every fold before it. A log that
-		// cannot be replayed does not stop the fold: it is said, and
-		// folds are checked against those made since.
-		if err := m.out.replayEffects(ctx, st, m.superseded); err != nil {
-			q.Log.Error(err, "rebuild what each unit wrote", "job", v.key)
-			says = append(says, fmt.Sprintf("what each unit wrote before the restart could not be rebuilt from the fold log (%v): folds are checked only against those made since", err))
-		}
+		// What each unit left, from the effects the fold log recorded, so
+		// a fold after the restart is checked against every fold before it.
+		m.out.replayEffects(m.superseded)
 		m.out.conflicts = append(m.out.conflicts, says...)
 		m.outIndex, m.outRuns = "", nil
 	}
@@ -1123,48 +1132,38 @@ func (q *Queue) loadOutput(ctx context.Context, st *storeurl.Sharded, v *view) e
 }
 
 // replayEffects rebuilds what each unit left in the output (effects,
-// cleared) by applying the fold log again, from the first fold's own base
-// as the fold itself began, nothing stored: every record it reads was
-// stored when the fold was taken. A conflict among folds already taken is
-// reported, not refused.
-func (o *output) replayEffects(ctx context.Context, st *storeurl.Sharded, superseded map[int]bool) error {
-	var cur c4.ID
+// cleared) from the effects each fold recorded in the log, reading nothing
+// more: its cost is what the job changed. A conflict among folds already
+// taken is reported, not refused. Folds from before effects were recorded
+// are said, and later folds are not checked against them.
+func (o *output) replayEffects(superseded map[int]bool) {
 	o.effects, o.cleared = map[string]effect{}, map[string]effect{}
+	unknown := 0
 	for _, f := range o.folds {
-		if superseded[f.Unit] || f.Changeset == "" {
+		if superseded[f.Unit] {
 			continue
 		}
-		id, err := c4.Parse(f.Changeset)
-		if err != nil {
-			return err
-		}
-		data, err := c4view.ReadObject(st, id)
-		if err != nil {
-			return err
-		}
-		cs, err := c4view.ReadChain(data)
-		if err != nil {
-			return fmt.Errorf("changeset %s: %w", f.Changeset, err)
-		}
-		if len(cs.Sections) == 0 {
+		if f.Effects == nil {
+			unknown++
 			continue
 		}
-		if cur.IsNil() {
-			cur = cs.Base
+		writes, cleared := map[string]string{}, map[string]string{}
+		for p, did := range f.Effects {
+			if strings.HasSuffix(p, "/") {
+				cleared[p] = did
+			} else {
+				writes[p] = did
+			}
 		}
-		ap, err := applyFold(ctx, st, cur, cs)
-		if err != nil {
-			return fmt.Errorf("unit %d: %w", f.Unit, err)
-		}
-		writes, cleared := effectsOf(ap.changes)
 		if c := o.conflictOf(f.Unit, writes, cleared); c != nil {
 			c.Changeset, c.Record = f.Changeset, f.Record
 			o.conflicts = append(o.conflicts, "found among folds already taken: "+c.Error())
 		}
 		o.note(f.Unit, writes, cleared)
-		cur = ap.end
 	}
-	return nil
+	if unknown > 0 {
+		o.conflicts = append(o.conflicts, fmt.Sprintf("%d folds from before this build record no effects: later folds are not checked against what they wrote", unknown))
+	}
 }
 
 // parallelOf reports, for a job's unit graph, whether two units are
