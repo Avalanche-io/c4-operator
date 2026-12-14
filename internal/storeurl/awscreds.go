@@ -18,7 +18,6 @@ import (
 
 // Credentials carries S3 keys. Temporary credentials (a web identity, an
 // instance role) also carry a session token and the time they expire.
-// Ported from c4-operator internal/storeurl/creds.go at 8654b0ce.
 type Credentials struct {
 	AccessKeyID     string
 	SecretAccessKey string

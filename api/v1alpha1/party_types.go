@@ -96,7 +96,11 @@ type PartySignIn struct {
 	Subject string `json:"subject"`
 }
 
-// PartyAct is one signed change to a party.
+// PartyAct is one signed change to a party. By and At copy the actor and
+// the time of its signed control record (Record), written with it in one
+// write by the HUD, the only writer of a party
+// (config/policy/parties.yaml). The record is the truth; By and At are
+// the manager's copy, so a party can be shown without reading it.
 type PartyAct struct {
 	By string      `json:"by"`
 	At metav1.Time `json:"at"`

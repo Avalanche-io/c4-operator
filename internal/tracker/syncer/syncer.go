@@ -757,8 +757,7 @@ func (s *Syncer) intakeItem(ctx context.Context, t *c4v1.Tracker, idx int, rule 
 			return s.Client.Patch(ctx, l, client.MergeFrom(before))
 		}
 		l = &c4v1.TrackerLink{
-			ObjectMeta: metav1.ObjectMeta{Namespace: t.Namespace, Name: LinkName(t.Name, it.Ref),
-				Labels: map[string]string{c4v1.LabelTracker: t.Name}},
+			ObjectMeta: metav1.ObjectMeta{Namespace: t.Namespace, Name: LinkName(t.Name, it.Ref)},
 			Spec: c4v1.TrackerLinkSpec{Tracker: t.Name, Intake: int32(idx),
 				Ref:    c4v1.TrackerRef{Type: it.Ref.Type, ID: it.Ref.ID, URL: it.Ref.URL},
 				Target: c4v1.TrackerTarget{WorkJob: got.Name}},
