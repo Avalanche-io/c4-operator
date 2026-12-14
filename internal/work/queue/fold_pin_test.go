@@ -21,8 +21,10 @@ import (
 // of them exactly when c4m.Merge reports a conflict between their results,
 // or one of the two cases the fold adds holds, computed here from the
 // trees alone. And it answers the same in both orders, since a check whose
-// answer depends on which unit folded first would itself be a race. When
-// either added case is ruled on for core's merge, one line here changes.
+// answer depends on which unit folded first would itself be a race, and
+// the same after a restart between the two folds, the first unit's effects
+// read back from the stored index. When either added case is ruled on for
+// core's merge, one line here changes.
 func TestTheFoldsConflictsAreTheMergesPlusTwo(t *testing.T) {
 	rng := rand.New(rand.NewPCG(14, 12))
 	files := []string{"a", "b", "d/p", "d/q", "e/r", "x", "x/y"}
@@ -67,8 +69,11 @@ func TestTheFoldsConflictsAreTheMergesPlusTwo(t *testing.T) {
 		}
 		cases++
 		want, why := expectConflict(t, st, in, va, vb)
-		ab, sab := foldsConflict(t, st, csA, csB)
-		ba, sba := foldsConflict(t, st, csB, csA)
+		ab, sab := foldsConflict(t, st, csA, csB, false)
+		ba, sba := foldsConflict(t, st, csB, csA, false)
+		if rab, _ := foldsConflict(t, st, csA, csB, true); rab != ab {
+			t.Errorf("case %d: a restart between the folds changes the answer: %v, without it %v\n%s", i, rab, ab, describe(t, st, in, va, vb))
+		}
 		if ab != ba {
 			t.Errorf("case %d: the answer depends on the order: A then B %v, B then A %v\n%s\n  A then B: %s\n  B then A: %s", i, ab, ba, describe(t, st, in, va, vb), sab, sba)
 			continue
@@ -118,13 +123,26 @@ func tryApply(t *testing.T, st *storeurl.Sharded, in c4.ID, edits []c4view.Edit,
 
 // foldsConflict folds the first changeset as unit 0, then the second as
 // unit 1, parallel, and reports whether the second was refused, and why.
-func foldsConflict(t *testing.T, st *storeurl.Sharded, first, second string) (bool, string) {
+// With restart, the output between the two is stored and loaded again,
+// what the first unit wrote rebuilt from the index alone.
+func foldsConflict(t *testing.T, st *storeurl.Sharded, first, second string, restart bool) (bool, string) {
 	t.Helper()
 	ctx := context.Background()
 	q := &Queue{}
 	o := newOutput()
 	if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: first}); err != nil {
 		t.Fatalf("the first fold: %v", err)
+	}
+	if restart {
+		if err := o.saveIndex(ctx, st, "ns/job"); err != nil {
+			t.Fatal(err)
+		}
+		re := restored(t, st, o)
+		if _, err := re.loadIndex(ctx, st, o.index.String(), "ns/job", nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		re.replayEffects(nil)
+		o = re
 	}
 	err := q.fold(ctx, st, o, Fold{Unit: 1, Changeset: second})
 	var fc *foldConflict
