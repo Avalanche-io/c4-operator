@@ -14,6 +14,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -67,7 +69,7 @@ func TestS3ErrorsNeverCarryTheBody(t *testing.T) {
 
 // The S3 shard follows no redirect: the token and the body would go to
 // the Location's host, and a 302 would turn a PUT into a body-less GET
-// that "succeeds". (STS and the metadata service: the c4 library's tests.)
+// that "succeeds". (STS and the metadata service: the next test.)
 func TestNoRedirectIsFollowed(t *testing.T) {
 	var saw atomic.Value
 	saw.Store("")
@@ -93,6 +95,51 @@ func TestNoRedirectIsFollowed(t *testing.T) {
 		}
 		if saw.Load() != "" {
 			t.Errorf("S3 %d: followed to %q", code, saw.Load())
+		}
+	}
+}
+
+// The credential chain follows no redirect either, from STS or from the
+// metadata service, with its own clients or with clients the caller gives
+// it (Go's default client follows): the web identity token, or the
+// metadata token, would go to the Location's host.
+func TestTheCredentialChainFollowsNoRedirect(t *testing.T) {
+	var saw atomic.Value
+	saw.Store("")
+	evil := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		saw.Store(r.Method + " " + r.URL.Path + " " + r.Form.Get("WebIdentityToken") + r.Header.Get("X-Aws-Ec2-Metadata-Token"))
+		io.WriteString(w, "ok")
+	}))
+	defer evil.Close()
+	elsewhere := strings.Replace(evil.URL, "127.0.0.1", "localhost", 1)
+	tokFile := filepath.Join(t.TempDir(), "token")
+	os.WriteFile(tokFile, []byte("jwt-1\n"), 0o600)
+
+	for _, code := range []int{http.StatusTemporaryRedirect, http.StatusFound} {
+		for _, given := range []*http.Client{nil, {}} {
+			redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPut && r.URL.Path == "/latest/api/token" {
+					io.WriteString(w, "imds-token") // the session token, then every read redirected
+					return
+				}
+				http.Redirect(w, r, elsewhere+r.URL.Path, code)
+			}))
+			chains := map[string]*Chain{
+				"STS": {Getenv: env(map[string]string{"AWS_WEB_IDENTITY_TOKEN_FILE": tokFile, "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/c4"}),
+					STSEndpoint: redirect.URL, Client: given},
+				"the metadata service": {InstanceRole: true, Getenv: env(nil), IMDSEndpoint: redirect.URL, IMDSClient: given},
+			}
+			for name, c := range chains {
+				saw.Store("")
+				if got, err := c.Retrieve(context.Background()); err == nil {
+					t.Errorf("%s %d (client given: %v): a redirect gave keys %+v", name, code, given != nil, got)
+				}
+				if saw.Load() != "" {
+					t.Errorf("%s %d (client given: %v): followed to %q", name, code, given != nil, saw.Load())
+				}
+			}
+			redirect.Close()
 		}
 	}
 }
