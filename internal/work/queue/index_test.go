@@ -23,6 +23,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
 	c4view "github.com/Avalanche-io/c4-operator/internal/view"
+	"github.com/Avalanche-io/c4-operator/internal/work/class"
 	"github.com/Avalanche-io/c4-operator/work/sched"
 )
 
@@ -150,7 +151,7 @@ func history(t *testing.T, st *storeurl.Sharded, q *Queue, recA, recB func(cs st
 	csB := unitChangeset(t, st, in, map[string]string{"f.txt": "from B"})
 	a = Fold{Unit: 0, Changeset: csA, Record: recA(csA), Run: "pod-a"}
 	b = Fold{Unit: 1, Changeset: csB, Record: recB(csB), Run: "pod-b"}
-	o = newOutput()
+	o = sequenced(newOutput()) // B runs after A: its write is the next state
 	for _, f := range []Fold{a, b} {
 		f.Run = "" // the old manager knew no runs
 		if err := q.fold(ctx, st, o, f); err != nil {
@@ -162,6 +163,10 @@ func history(t *testing.T, st *storeurl.Sharded, q *Queue, recA, recB func(cs st
 	}
 	return o, a, b
 }
+
+// afterA is the unit graph history's folds follow: unit 1 (B) after unit 0
+// (A).
+var afterA = &class.Plan{Units: []class.Unit{{Index: 0}, {Index: 1, After: []int{0}}}}
 
 // An index from before folds named their runs gets them from its own task
 // records. After the upgrade, a finished pod that is still listed is known
@@ -557,7 +562,7 @@ func TestAnIndexWithSomeRunsAndNoVersion(t *testing.T) {
 	gone := c4.Identify(strings.NewReader("a record the store does not hold")).String()
 	recA := rs.record(t, st, "pod-a", csA)
 	reuse := rs.recordOf(t, st, provenance.PredicateTask, provenance.Invocation{Namespace: "ns", Job: "job", Unit: "1", PodUID: "pod-b"}, csB)
-	o := newOutput()
+	o := sequenced(newOutput()) // B runs after A
 	folds := []Fold{
 		{Unit: 0, Changeset: csA, Record: recA},               // the old manager's: pod-a, no run
 		{Unit: 1, Changeset: csB, Record: gone, Run: "pod-b"}, // named already; its record is not asked for
@@ -659,7 +664,8 @@ func TestARecordOfAnotherKindGivesNoRun(t *testing.T) {
 				return rs.recordOf(t, st, provenance.PredicateResolution, provenance.Invocation{PodUID: "pod-a"}, cs)
 			},
 			func(cs string) string { return rs.record(t, st, "pod-b", cs) })
-		m := &jobMem{out: newOutput(), outLoad: o.id.String(), outView: o.view.String(), outIndex: storeOld(t, st, o)}
+		// B (unit 1) runs after A (unit 0), as history folded them.
+		m := &jobMem{out: newOutput(), outLoad: o.id.String(), outView: o.view.String(), outIndex: storeOld(t, st, o), plan: afterA}
 		v := &view{key: "ns/job", project: "show", mem: m}
 		if !q.foldChangeset(ctx, v, a) {
 			t.Fatalf("verified %v: %s", verified, v.foldWait)
@@ -734,7 +740,9 @@ func TestALongIndexIsConvertedOverSeveralTicks(t *testing.T) {
 // converted (a record cannot be read), the job's status goes on naming
 // that index and says why it waits. A restart in that state finds the fold
 // log where it was, and once the store answers, the pod still listed is
-// not folded again: the later write stands.
+// not folded again: the folds and changesets stay two. (The two parallel
+// units write different paths: writing one path differently would now be
+// refused, not folded.)
 func TestARestartWhileAnOldIndexWaits(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root reads a file it has no permission to read")
@@ -770,8 +778,8 @@ func TestARestartWhileAnOldIndexWaits(t *testing.T) {
 					k8s.Update(ctx, &held)
 				}
 			}()
-			csA := unitChangeset(t, st, c4view.EmptyID(), map[string]string{"f.txt": "from A"})
-			csB := unitChangeset(t, st, c4view.EmptyID(), map[string]string{"f.txt": "from B"})
+			csA := unitChangeset(t, st, c4view.EmptyID(), map[string]string{"a.txt": "from A"})
+			csB := unitChangeset(t, st, c4view.EmptyID(), map[string]string{"b.txt": "from B"})
 			recA := rs.record(t, st, string(p1.UID), csA)
 			recB := rs.record(t, st, string(podOfUnit(t, ns, "bon", 2).UID), csB)
 			finishUnit(t, now, ns, "bon", 1, map[string]string{c4v1.AnnotationOutputChangeset: csA, c4v1.AnnotationOutputProvenance: recA})
@@ -843,8 +851,8 @@ func TestARestartWhileAnOldIndexWaits(t *testing.T) {
 				t.Fatalf("at the end: %+v", end.Status.Output)
 			}
 			out, _ := c4.Parse(end.Status.Output.View)
-			if files := outputFilesOf(t, st, out); files["f.txt"] != idOf("from B") {
-				t.Fatalf("the pod still listed was folded again over the later write: %v", files)
+			if files := outputFilesOf(t, st, out); files["a.txt"] != idOf("from A") || files["b.txt"] != idOf("from B") {
+				t.Fatalf("the output is not both units' writes: %v", files)
 			}
 			if meta.FindStatusCondition(end.Status.Conditions, ConditionOutputRecorded) != nil {
 				t.Fatalf("the status still says it waits: %+v", end.Status.Conditions)

@@ -20,7 +20,7 @@ func TestSegmentsReadAsTheWholeIndex(t *testing.T) {
 	st, _ := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput()) // folds one after another: each path's record follows the latest
 	check := func(when string) {
 		t.Helper()
 		ix, segs, err := readIndex(st, o.index)
@@ -69,7 +69,7 @@ func TestSegmentsReadAsTheWholeIndex(t *testing.T) {
 			if re.segs != o.segs {
 				t.Fatalf("restart: segs %d, was %d", re.segs, o.segs)
 			}
-			o = re
+			o = sequenced(re)
 			check(fmt.Sprintf("restart at %d", i))
 		}
 	}

@@ -26,6 +26,7 @@ import (
 	c4v1 "github.com/Avalanche-io/c4-operator/api/v1alpha1"
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
 	c4view "github.com/Avalanche-io/c4-operator/internal/view"
+	"github.com/Avalanche-io/c4-operator/internal/work/class"
 	"github.com/Avalanche-io/c4-operator/work/sched"
 )
 
@@ -317,7 +318,7 @@ func TestFoldADirectoryBecomesAFile(t *testing.T) {
 	}
 	in, first := apply(c4view.EmptyID(), c4view.Edit{Path: "lib/a.txt", Entry: c4view.FileEntry("", 1, put([]byte("a")), false)})
 	want, second := apply(in, c4view.Edit{Path: "lib/"}, c4view.Edit{Path: "lib", Entry: c4view.FileEntry("", 10, put([]byte("now a file")), false)})
-	o := newOutput()
+	o := sequenced(newOutput())
 	if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: first}); err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +422,7 @@ func TestFoldADirectoryMadeAgainInsideAReplacedOne(t *testing.T) {
 		c4view.Edit{Path: "build/obj/", Entry: &c4m.Entry{Name: "obj/"}},
 		c4view.Edit{Path: "build/obj/new.o", Entry: file("new")},
 		c4view.Edit{Path: "build/obj/keep.o", Entry: file("keep")})
-	o := newOutput()
+	o := sequenced(newOutput())
 	for i, cs := range []string{first, second} {
 		if err := q.fold(ctx, st, o, Fold{Unit: i, Changeset: cs}); err != nil {
 			t.Fatal(err)
@@ -574,8 +575,9 @@ func checkChain(t *testing.T, st *storeurl.Sharded, o *output, sections int) {
 }
 
 // Two units write the same file with the same bytes (a licence, a lock
-// file, a cache entry). The output holds it. Folded as a patch over the
-// output, the second write read as a removal.
+// file, a cache entry). The output holds it, and nothing is reported: the
+// writes commute. Folded as a patch over the output, the second write read
+// as a removal.
 func TestFoldTwoUnitsWriteTheSameBytes(t *testing.T) {
 	ctx := context.Background()
 	st, _ := foldStore(t)
@@ -594,20 +596,22 @@ func TestFoldTwoUnitsWriteTheSameBytes(t *testing.T) {
 			t.Errorf("%s is not in the output as written; the output holds %v", name, files)
 		}
 	}
-	if len(o.conflicts) != 1 || !strings.Contains(o.conflicts[0], "lib/shared.txt") {
-		t.Errorf("the path both wrote is reported as %v", o.conflicts)
+	if len(o.conflicts) != 0 {
+		t.Errorf("writes that commute are reported: %v", o.conflicts)
 	}
 	checkChain(t, st, o, 2)
 }
 
-// Two units write one path differently: the later fold's write is kept,
-// and the path is reported.
+// A unit after another (the unit graph orders them) writes a path the
+// earlier one wrote: the later fold's write is kept, as the next state, and
+// nothing is reported. Parallel units doing so are refused
+// (fold_conflict_test.go).
 func TestFoldLaterWriteIsKept(t *testing.T) {
 	ctx := context.Background()
 	st, _ := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput())
 	a := unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 0"})
 	b := unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 1"})
 	for i, cs := range []string{a, b} {
@@ -618,7 +622,7 @@ func TestFoldLaterWriteIsKept(t *testing.T) {
 	if files := outputFilesOf(t, st, o.view); files["out.txt"] != idOf("from unit 1") || files["in.txt"] != idOf("input") {
 		t.Fatalf("the later write is not what the output holds: %v", files)
 	}
-	if len(o.conflicts) != 1 || !strings.Contains(o.conflicts[0], "out.txt written by units 0 and 1") {
+	if len(o.conflicts) != 0 {
 		t.Errorf("reported: %v", o.conflicts)
 	}
 	checkChain(t, st, o, 2)
@@ -665,7 +669,7 @@ func TestFoldARunOnce(t *testing.T) {
 	checkChain(t, st, o, 1)
 }
 
-// A, B, A: unit 0 writes a path, unit 1 writes it differently, and then
+// A, B, A: unit 0 writes a path, unit 1 (after it) writes it differently, and then
 // unit 0's first run is seen again, as it is after a restart while its pod
 // is still there. Unit 1's write is the later one and stays. Folded again,
 // unit 0's would have gone back over it.
@@ -674,7 +678,7 @@ func TestFoldABATheSameRunSeenAgain(t *testing.T) {
 	st, _ := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput())
 	a := Fold{Unit: 0, Changeset: unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 0"}), Run: "pod-a"}
 	b := Fold{Unit: 1, Changeset: unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 1"}), Run: "pod-b"}
 	for _, f := range []Fold{a, b, a} {
@@ -685,7 +689,7 @@ func TestFoldABATheSameRunSeenAgain(t *testing.T) {
 	if files := outputFilesOf(t, st, o.view); files["out.txt"] != idOf("from unit 1") {
 		t.Fatalf("a run seen again went back over a later write: %v", files)
 	}
-	if o.count != 2 || len(o.folds) != 2 || len(o.conflicts) != 1 {
+	if o.count != 2 || len(o.folds) != 2 || len(o.conflicts) != 0 {
 		t.Fatalf("count %d, %d folds, conflicts %v", o.count, len(o.folds), o.conflicts)
 	}
 	checkChain(t, st, o, 2)
@@ -695,7 +699,7 @@ func TestFoldABATheSameRunSeenAgain(t *testing.T) {
 	if err := o.saveIndex(ctx, st, "job"); err != nil {
 		t.Fatal(err)
 	}
-	re := newOutput()
+	re := sequenced(newOutput())
 	if err := re.load(st, o.id.String(), o.view.String()); err != nil {
 		t.Fatal(err)
 	}
@@ -710,16 +714,16 @@ func TestFoldABATheSameRunSeenAgain(t *testing.T) {
 	}
 }
 
-// A unit runs again after another unit wrote the same path. The new run
-// wrote exactly what the first did, so its changeset is the same object;
-// it is another run all the same, its write is the later one, and it is
-// kept and reported.
+// A unit runs again after another unit, sequenced after it, wrote the same
+// path. The new run wrote exactly what the first did, so its changeset is
+// the same object; it is another run all the same, its write is the later
+// one, and it is kept.
 func TestFoldARerunAfterAnotherWriter(t *testing.T) {
 	ctx := context.Background()
 	st, _ := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput())
 	csA := unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 0"})
 	csB := unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 1"})
 	for _, f := range []Fold{{Unit: 0, Changeset: csA, Run: "pod-a1"}, {Unit: 1, Changeset: csB, Run: "pod-b"}, {Unit: 0, Changeset: csA, Run: "pod-a2"}} {
@@ -733,7 +737,7 @@ func TestFoldARerunAfterAnotherWriter(t *testing.T) {
 	if o.count != 3 || len(o.folds) != 3 || o.folded[0] != 2 {
 		t.Fatalf("count %d, %d folds, unit 0 folded %d times", o.count, len(o.folds), o.folded[0])
 	}
-	if len(o.conflicts) != 2 || !strings.Contains(o.conflicts[1], "out.txt written by units 1 and 0") {
+	if len(o.conflicts) != 0 {
 		t.Fatalf("reported: %v", o.conflicts)
 	}
 	checkChain(t, st, o, 3)
@@ -853,37 +857,54 @@ func TestFoldThatChangesNothingStoresTheInputAlone(t *testing.T) {
 // A fold can take another unit's writes out of the output without naming
 // them: it removes the directory they are in, writes a file where that
 // directory was, or writes under a name where the other unit wrote a file.
-// The later fold stands, as everywhere, and each loss is reported.
-func TestFoldThatTakesAnotherUnitsWritesReportsThem(t *testing.T) {
+// Between parallel units that is a conflict, and the fold is refused,
+// naming the path. Between a unit and one after it, the later fold
+// stands, as the next state, and nothing is reported.
+func TestAFoldThatTakesAnotherUnitsWrites(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
-		name     string
-		first    map[string]string
-		second   map[string]string
-		dels     []string
-		want     map[string]string
-		gone     []string
-		conflict string
+		name   string
+		first  map[string]string
+		second map[string]string
+		dels   []string
+		want   map[string]string
+		gone   []string
+		path   string // what a refusal between parallel units names
 	}{
 		{name: "a directory removed",
 			first: map[string]string{"d/a.txt": "a", "d/sub/b.txt": "b", "e.txt": "e"}, dels: []string{"d/"},
 			second: map[string]string{"mine.txt": "mine"},
 			want:   map[string]string{"e.txt": "e", "mine.txt": "mine"}, gone: []string{"d/a.txt", "d/sub/b.txt", "d/in.txt"},
-			conflict: "d/ removed by unit 1: unit 0 wrote or removed 2 of the paths under it"},
+			path: "d/"},
 		{name: "a directory replaced by a file",
 			first: map[string]string{"d/a.txt": "a"}, second: map[string]string{"d": "now a file"},
 			want: map[string]string{"d": "now a file"}, gone: []string{"d/a.txt", "d/in.txt"},
-			conflict: "d/ removed by unit 1: unit 0 wrote or removed 1 of the paths under it"},
+			path: "d/"},
 		{name: "a file replaced by a directory",
 			first: map[string]string{"x": "a file"}, second: map[string]string{"x/y.txt": "y"},
 			want: map[string]string{"x/y.txt": "y"}, gone: []string{"x"},
-			conflict: "x written by unit 0, replaced by a directory by unit 1"},
+			path: "x"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run(c.name+", parallel units", func(t *testing.T) {
 			st, _ := foldStore(t)
 			q := &Queue{}
 			in := inputView(t, st, map[string]string{"d/in.txt": "in", "keep.txt": "keep"})
 			o := newOutput()
+			if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: unitChangeset(t, st, in, c.first)}); err != nil {
+				t.Fatal(err)
+			}
+			first := o.view
+			err := q.fold(ctx, st, o, Fold{Unit: 1, Changeset: unitChangeset(t, st, in, c.second, c.dels...)})
+			var fc *foldConflict
+			if !errors.As(err, &fc) || fc.Path != c.path || o.view != first {
+				t.Errorf("not refused at %s: %v; the output %s, was %s", c.path, err, o.view, first)
+			}
+		})
+		t.Run(c.name+", one after the other", func(t *testing.T) {
+			st, _ := foldStore(t)
+			q := &Queue{}
+			in := inputView(t, st, map[string]string{"d/in.txt": "in", "keep.txt": "keep"})
+			o := sequenced(newOutput())
 			if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: unitChangeset(t, st, in, c.first)}); err != nil {
 				t.Fatal(err)
 			}
@@ -901,8 +922,8 @@ func TestFoldThatTakesAnotherUnitsWritesReportsThem(t *testing.T) {
 					t.Errorf("%s is still in the output: %v", name, files)
 				}
 			}
-			if len(o.conflicts) != 1 || o.conflicts[0] != c.conflict {
-				t.Errorf("reported %q, want %q", o.conflicts, c.conflict)
+			if len(o.conflicts) != 0 {
+				t.Errorf("reported %q for the next state", o.conflicts)
 			}
 			checkChain(t, st, o, 2)
 		})
@@ -958,7 +979,7 @@ func TestAFailedFoldLeavesTheBooksAlone(t *testing.T) {
 	st, dir := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput())
 	if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 0"}), Record: "record-0", Run: "pod-0"}); err != nil {
 		t.Fatal(err)
 	}
@@ -1007,7 +1028,7 @@ func TestAFailedFoldLeavesTheBooksAlone(t *testing.T) {
 	if err := q.fold(ctx, st, o, second); err != nil {
 		t.Fatal(err)
 	}
-	if o.count != 2 || len(o.conflicts) != 1 || o.writer["out.txt"] != 1 || o.records["new.txt"] != "record-1" || o.units[1] != "record-1" || !o.dirty {
+	if o.count != 2 || len(o.conflicts) != 0 || o.writer["out.txt"] != 1 || o.records["new.txt"] != "record-1" || o.units[1] != "record-1" || !o.dirty {
 		t.Fatalf("after the retry: count %d, conflicts %v, writer %v, records %v", o.count, o.conflicts, o.writer, o.records)
 	}
 	checkChain(t, st, o, 2)
@@ -1053,7 +1074,7 @@ func TestFoldRemovals(t *testing.T) {
 			st, _ := foldStore(t)
 			q := &Queue{}
 			in := inputView(t, st, map[string]string{"g.txt": "g", "keep.txt": "keep"})
-			o := newOutput()
+			o := sequenced(newOutput())
 			if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: c.first(st, in)}); err != nil {
 				t.Fatal(err)
 			}
@@ -1295,7 +1316,10 @@ func TestRefoldKeepsTheRuns(t *testing.T) {
 	st, _ := foldStore(t)
 	q := &Queue{Stores: func(context.Context, string) (*storeurl.Sharded, error) { return st, nil }}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	m := &jobMem{out: newOutput(), superseded: map[int]bool{0: true}}
+	// The unit graph: unit 1 runs after unit 3, and unit 2 after unit 1,
+	// so each later write is the next state, not a conflict.
+	plan := &class.Plan{Units: []class.Unit{{Index: 0}, {Index: 1, After: []int{3}}, {Index: 2, After: []int{1}}, {Index: 3}}}
+	m := &jobMem{out: sequenced(newOutput()), superseded: map[int]bool{0: true}, plan: plan}
 	// Two folds are kept, and they wrote one path: rebuilt in the order
 	// they were folded, the later one still stands.
 	earlier := Fold{Unit: 3, Changeset: unitChangeset(t, st, in, map[string]string{"out.txt": "from unit 3, earlier"}), Run: "pod-3"}
@@ -1717,7 +1741,7 @@ func TestABlockOfTwoSectionsResolves(t *testing.T) {
 	st, _ := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput())
 	var secs []c4view.Section
 	for i := 0; i < 2; i++ {
 		before := o.view
@@ -1761,7 +1785,7 @@ func TestOneSectionBlocksResolveTheCaseTwoSectionsGetWrong(t *testing.T) {
 	st, _ := foldStore(t)
 	q := &Queue{}
 	in := inputView(t, st, map[string]string{"in.txt": "input"})
-	o := newOutput()
+	o := sequenced(newOutput())
 	for i, cs := range []string{
 		unitChangeset(t, st, in, map[string]string{"in.txt": "rewritten"}),
 		unitChangeset(t, st, in, nil, "in.txt"),

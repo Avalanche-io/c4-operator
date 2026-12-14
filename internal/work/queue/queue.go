@@ -1175,6 +1175,12 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 				v.finishing[idx] = true
 				continue
 			}
+			if m.out != nil && m.out.refusedFold(Fold{Unit: idx, Run: string(p.UID)}) {
+				// Its writes did not commute with a parallel unit's: the
+				// unit failed (refuse), and its work is named, not folded.
+				v.done = append(v.done, p)
+				continue
+			}
 			if !q.noteSpend(ctx, v, idx, p, pools, float64(runMillis(p, now))/3.6e6) {
 				v.finishing[idx] = true
 				continue
@@ -2598,11 +2604,23 @@ func (q *Queue) foldPod(ctx context.Context, v *view, p *corev1.Pod, idx int) bo
 	if cs == "" || m.foldedPod[p.UID] || q.Stores == nil {
 		return true
 	}
-	if !q.foldChangeset(ctx, v, Fold{Unit: idx, Changeset: cs, Record: p.Annotations[c4v1.AnnotationOutputProvenance], Run: string(p.UID)}) {
+	f := Fold{Unit: idx, Changeset: cs, Record: p.Annotations[c4v1.AnnotationOutputProvenance], Run: string(p.UID)}
+	if !q.foldChangeset(ctx, v, f) {
 		return false
 	}
 	m.foldedPod[p.UID] = true
 	return true
+}
+
+// refusedFold reports whether this fold was refused for a conflict: by
+// its run, or for a fold with no run (a reuse), by unit and changeset.
+func (o *output) refusedFold(f Fold) bool {
+	for _, r := range o.refused {
+		if f.Run != "" && r.Run == f.Run || f.Run == "" && r.Run == "" && r.Unit == f.Unit && r.Changeset == f.Changeset {
+			return true
+		}
+	}
+	return false
 }
 
 // foldChangeset folds one changeset of a unit, with its task record, into
@@ -2633,9 +2651,35 @@ func (q *Queue) foldChangeset(ctx context.Context, v *view, f Fold) bool {
 		return failed("load output", err)
 	}
 	if err := q.fold(ctx, st, m.out, f); err != nil {
+		var c *foldConflict
+		if errors.As(err, &c) {
+			q.refuse(v, f, c)
+			return true
+		}
 		return failed("fold", err)
 	}
 	return true
+}
+
+// refuse records a fold refused for a conflict: in the index, with the
+// refused unit's changeset and task record, which stay in the store, so a
+// person can take its result and resolve it by hand; and in the job's
+// status. The unit fails, and is not retried: a retry writes the same.
+func (q *Queue) refuse(v *view, f Fold, c *foldConflict) {
+	m := v.mem
+	o := m.out
+	why := c.Error()
+	o.refused = append(o.refused, Refusal{Unit: f.Unit, Changeset: f.Changeset, Record: f.Record, Run: f.Run, Why: why})
+	o.newRefused++
+	o.conflicts = append(o.conflicts, why)
+	o.dirty = true
+	m.failed[f.Unit] = true
+	a, b := c.Unit, c.Other
+	if a > b {
+		a, b = b, a
+	}
+	m.noteCause("conflict", "conflict:"+c.Path, fmt.Sprintf("%s: units %d and %d wrote it in parallel", c.Path, a, b), f.Unit, "", q.Now())
+	q.Log.Info("fold refused", "job", v.key, "unit", f.Unit, "path", c.Path, "changeset", f.Changeset)
 }
 
 // foldFailed records why a fold, or the rebuild of the output (unit -1),

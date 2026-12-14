@@ -19,6 +19,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
 	c4view "github.com/Avalanche-io/c4-operator/internal/view"
+	"github.com/Avalanche-io/c4-operator/internal/work/class"
 )
 
 // StoreFunc opens a project's store.
@@ -59,7 +60,26 @@ type output struct {
 	// only: after a restart conflicts are found among new folds only.
 	writer    map[string]int
 	conflicts []string
-	count     int
+	// effects holds, for each path a fold changed, the unit that changed
+	// it and what it left there. cleared holds each folder a fold removed
+	// or replaced whole. A later fold of a parallel unit is checked
+	// against both (conflictOf). They are rebuilt from the fold log when
+	// the output is loaded (replayEffects), so a restart forgets nothing.
+	effects map[string]effect
+	cleared map[string]effect
+	// parallel reports whether two units are parallel, meaning neither
+	// must succeed before the other; nil means every two units are.
+	parallel func(a, b int) bool
+	// replay marks folds being applied again, as by a refold: each was
+	// taken once already, so a conflict among them is reported, not
+	// refused.
+	replay bool
+	// refused are the folds refused for a conflict, kept in the index so
+	// the refused unit's work stays reachable. newRefused counts those not
+	// yet in a stored segment.
+	refused    []Refusal
+	newRefused int
+	count      int
 	// records maps each file the job wrote to the task record of the unit
 	// that wrote it; index is its stored form.
 	records map[string]string
@@ -104,7 +124,8 @@ type Fold struct {
 }
 
 func newOutput() *output {
-	return &output{folded: map[int]int{}, writer: map[string]int{}, records: map[string]string{}, units: map[int]string{}}
+	return &output{folded: map[int]int{}, writer: map[string]int{}, records: map[string]string{}, units: map[int]string{},
+		effects: map[string]effect{}, cleared: map[string]effect{}}
 }
 
 // indexVersion is the version of an index whose folds name their runs.
@@ -131,6 +152,20 @@ type Index struct {
 	Records map[string]string `json:"records"`          // path -> task record ID
 	Units   map[int]string    `json:"units"`            // unit -> its latest task record ID
 	Folds   []Fold            `json:"folds,omitempty"`
+	// Refused are the folds refused because their writes did not commute
+	// with a parallel unit's (since 2026-12-14). A manager from before
+	// reads past them, as the old rule would have taken them.
+	Refused []Refusal `json:"refused,omitempty"`
+}
+
+// Refusal is a fold refused for a conflict: the refused unit's changeset
+// and task record, which stay in the store, the run, and why.
+type Refusal struct {
+	Unit      int    `json:"unit"`
+	Changeset string `json:"changeset"`
+	Record    string `json:"record,omitempty"`
+	Run       string `json:"run,omitempty"`
+	Why       string `json:"why"`
 }
 
 // segment is how a segment is stored: its folds under appended, and folds
@@ -150,6 +185,7 @@ type segment struct {
 	Units    map[int]string    `json:"units"`
 	Appended []Fold            `json:"appended,omitempty"`
 	Folds    string            `json:"folds"`
+	Refused  []Refusal         `json:"refused,omitempty"` // refused since Prev
 }
 
 const segmentMark = "a segment of a provenance index: read it from its head"
@@ -227,6 +263,7 @@ func readIndex(st c4view.Store, id c4.ID) (*Index, int, error) {
 			out.Units[k] = v
 		}
 		out.Folds = append(out.Folds, d.Folds...)
+		out.Refused = append(out.Refused, d.Refused...)
 		out.Output, out.Version = d.Output, d.Version
 		if d.Input != "" {
 			out.Input = d.Input
@@ -249,10 +286,11 @@ func (o *output) saveIndex(ctx context.Context, st *storeurl.Sharded, job string
 	var b []byte
 	var err error
 	if full {
-		b, err = json.Marshal(Index{Version: indexVersion, Job: job, Output: o.view.String(), Input: idString(o.input), Spine: idString(o.spine), Blocks: o.blocks, Records: o.records, Units: o.units, Folds: o.folds})
+		b, err = json.Marshal(Index{Version: indexVersion, Job: job, Output: o.view.String(), Input: idString(o.input), Spine: idString(o.spine), Blocks: o.blocks, Records: o.records, Units: o.units, Folds: o.folds, Refused: o.refused})
 	} else {
 		b, err = json.Marshal(segment{Version: indexVersion, Job: job, Output: o.view.String(), Input: idString(o.input), Spine: idString(o.spine), Blocks: o.blocks, Prev: o.index.String(),
-			Records: o.newRecords, Units: o.newUnits, Appended: o.folds[len(o.folds)-o.newFolds:], Folds: segmentMark})
+			Records: o.newRecords, Units: o.newUnits, Appended: o.folds[len(o.folds)-o.newFolds:], Folds: segmentMark,
+			Refused: o.refused[len(o.refused)-o.newRefused:]})
 	}
 	if err != nil {
 		return err
@@ -262,7 +300,7 @@ func (o *output) saveIndex(ctx context.Context, st *storeurl.Sharded, job string
 		return err
 	}
 	o.index, o.dirty = id, false
-	o.newRecords, o.newUnits, o.newFolds, o.rewrite = nil, nil, 0, false
+	o.newRecords, o.newUnits, o.newFolds, o.newRefused, o.rewrite = nil, nil, 0, 0, false
 	if full {
 		o.segs = 0
 	} else {
@@ -351,6 +389,10 @@ func (o *output) loadIndex(ctx context.Context, st *storeurl.Sharded, id, job st
 		o.units = ix.Units
 	}
 	o.folds = ix.Folds
+	o.refused = ix.Refused
+	for _, r := range ix.Refused {
+		says = append(says, r.Why)
+	}
 	o.index, o.segs = pid, segs
 	if in, err := c4.Parse(ix.Input); err == nil && ix.Input != "" {
 		o.input = in
@@ -599,10 +641,18 @@ func idString(id c4.ID) string {
 // output as it stands, a file two units wrote alike, or one unit wrote
 // twice, would be removed.
 //
-// Folds are kept in order, and the later one wins: where two units wrote
-// one path differently the later fold's write is kept, and where a fold
-// removes or replaces a directory that holds another unit's writes they go
-// with it. Both are reported as conflicts, never refused.
+// Parallel units' writes must commute: applied in either order, they give
+// one output. Where they don't, it is a race, and "a race is an
+// incorrectly defined job" (the maintainer, 2026-11-24). So a fold whose
+// effect on the output meets a parallel unit's is refused (conflictOf):
+// the output stays as it was, the unit is failed and not retried, and the
+// job fails. What the refused unit made is not thrown away: its changeset
+// stays in the store, and the refusal and the index name it (Refusal).
+// "Doesn't commute" is what core's three-way merge reports as a conflict
+// (c4m.Merge), plus two cases the merge does not report, each named where
+// it is found: a difference in the executable bit, and a folder removed
+// against a write under it. Units ordered by the unit graph (After) are
+// not parallel: a later one's write is the next state.
 //
 // One thing is refused: a changeset that writes a directory by its C4 ID
 // alone where a different directory already is (view.ApplyPatchFrom; c4
@@ -628,6 +678,12 @@ func (q *Queue) fold(ctx context.Context, st *storeurl.Sharded, o *output, f Fol
 				return nil
 			}
 		}
+		// A run refused once stays refused: it is in the index as such.
+		for _, r := range o.refused {
+			if r.Run == f.Run {
+				return nil
+			}
+		}
 	}
 	id, err := c4.Parse(f.Changeset)
 	if err != nil {
@@ -644,7 +700,6 @@ func (q *Queue) fold(ctx context.Context, st *storeurl.Sharded, o *output, f Fol
 	if len(cs.Sections) == 0 {
 		return nil
 	}
-	src := c4view.StoreRecords(st)
 	cur := o.view
 	if cur.IsNil() {
 		cur = cs.Base
@@ -656,51 +711,48 @@ func (q *Queue) fold(ctx context.Context, st *storeurl.Sharded, o *output, f Fol
 	if input.IsNil() {
 		input = cur
 	}
+	ap, err := applyFold(ctx, st, cur, cs)
+	if err != nil {
+		return fmt.Errorf("fold unit %d: %w", idx, err)
+	}
+	writes, cleared := effectsOf(ap.changes)
+	var conflicts []string
+	if c := o.conflictOf(idx, writes, cleared); c != nil {
+		c.Changeset, c.Record = f.Changeset, f.Record
+		if !o.replay {
+			return c
+		}
+		// Taken once already, before this rule or before the restart:
+		// it cannot be taken back, so it is reported.
+		conflicts = append(conflicts, "found among folds already taken: "+c.Error())
+	}
 	// The head moves only when the whole fold is stored, so a fold that
 	// fails and is tried again never stores a section twice in the chain.
 	head, blocks, cut, spine := o.id, o.blocks, o.cut, o.spine
-	var paths, conflicts []string
-	named := map[string]bool{}
-	for _, sec := range cs.Sections {
-		for _, p := range patchPaths(sec.Patch) {
-			if named[p] {
-				continue
-			}
-			named[p] = true
-			paths = append(paths, p)
-			if w, ok := o.writer[p]; ok && w != idx {
-				conflicts = append(conflicts, fmt.Sprintf("%s written by units %d and %d", p, w, idx))
-			}
-		}
-		// Each section against its own base: the first's is the unit's
-		// input, and a later one's is the view the sections before it made.
-		res, err := c4view.ApplyPatchFrom(ctx, cur, sec.Base, sec.Patch, src)
-		if err != nil {
-			return fmt.Errorf("fold unit %d: %w", idx, err)
-		}
+	for i, res := range ap.results {
 		for _, r := range res.Records {
 			if _, err := st.PutBytes(ctx, r.Data); err != nil {
 				return err
 			}
 		}
-		conflicts = append(conflicts, o.taken(idx, res.Dropped)...)
+		on := ap.bases[i]
 		// What the section did to the output, as a changeset over the
 		// output: one block of the chain, resting on the block before or,
 		// every chainRestEvery blocks and before the first, on the view it
 		// was made over. A section that changed nothing adds nothing.
 		if len(res.Changeset) > 0 {
-			on := head
+			over := head
 			if head.IsNil() || blocks >= chainRestEvery {
-				if !head.IsNil() && head != cur {
+				if !head.IsNil() && head != on {
 					// The head this rest cuts off stays in the history.
 					cut = append(cut[:len(cut):len(cut)], head)
 					if spine, err = st.PutBytes(ctx, idList(cut)); err != nil {
 						return err
 					}
 				}
-				on, blocks = cur, 0
+				over, blocks = on, 0
 			}
-			blk, err := chainBlock(res.Changeset, on)
+			blk, err := chainBlock(res.Changeset, over)
 			if err != nil {
 				return fmt.Errorf("fold unit %d: chain block: %w", idx, err)
 			}
@@ -709,15 +761,16 @@ func (q *Queue) fold(ctx context.Context, st *storeurl.Sharded, o *output, f Fol
 			}
 			blocks++
 		}
-		cur = res.ID
 	}
+	cur = ap.end
 	if head.IsNil() {
 		// Nothing has changed the job's input yet: the chain is that view
 		// alone, whose listing is stored.
 		head = cur
 	}
 	o.view, o.id, o.blocks, o.input, o.cut, o.spine = cur, head, blocks, input, cut, spine
-	for _, p := range paths {
+	o.note(idx, writes, cleared)
+	for _, p := range ap.paths {
 		o.writer[p] = idx
 		o.fresh = append(o.fresh, freshPath{unit: idx, path: p})
 		if f.Record != "" {
@@ -759,38 +812,200 @@ func (q *Queue) fold(ctx context.Context, st *storeurl.Sharded, o *output, f Fol
 	return nil
 }
 
-// taken reports, for the paths a fold by unit idx took out of the output
-// without naming them (view.Applied.Dropped), the ones other units wrote:
-// a file a directory replaced, and for a directory that was removed or
-// replaced, how many paths under it each other unit had written or removed
-// (the writers kept are of files, and a removal is kept like a write). It
-// knows only the folds made since this manager started, and nothing of a
-// directory another unit made and left empty.
-func (o *output) taken(idx int, dropped []string) []string {
-	var out []string
-	for _, d := range dropped {
-		if !strings.HasSuffix(d, "/") {
-			if w, ok := o.writer[d]; ok && w != idx {
-				out = append(out, fmt.Sprintf("%s written by unit %d, replaced by a directory by unit %d", d, w, idx))
+// appliedFold is one fold applied to the output with nothing stored: each
+// section's result and the view it was applied over, the output after it,
+// what it changed in the output (view.Diff), and the file paths it names.
+type appliedFold struct {
+	results []*c4view.Applied
+	bases   []c4.ID
+	end     c4.ID
+	changes []c4view.Change
+	paths   []string
+}
+
+// applyFold applies a unit's changeset to the output cur, section by
+// section, each against its own base, keeping the records it makes in
+// memory: nothing is stored until the fold is known to be taken.
+func applyFold(ctx context.Context, st *storeurl.Sharded, cur c4.ID, cs *c4view.Chain) (*appliedFold, error) {
+	src := &overlay{base: c4view.StoreRecords(st), recs: map[c4.ID][]byte{}}
+	ap := &appliedFold{}
+	start := cur
+	named := map[string]bool{}
+	for _, sec := range cs.Sections {
+		for _, p := range patchPaths(sec.Patch) {
+			if !named[p] {
+				named[p] = true
+				ap.paths = append(ap.paths, p)
 			}
-			continue
 		}
-		lost := map[int]int{}
-		for p, w := range o.writer {
-			if w != idx && strings.HasPrefix(p, d) {
-				lost[w]++
+		res, err := c4view.ApplyPatchFrom(ctx, cur, sec.Base, sec.Patch, src)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range res.Records {
+			src.recs[r.ID] = r.Data
+		}
+		ap.results = append(ap.results, res)
+		ap.bases = append(ap.bases, cur)
+		cur = res.ID
+	}
+	ap.end = cur
+	if cur != start {
+		changes, _, err := c4view.Diff(ctx, start, cur, src)
+		if err != nil {
+			return nil, err
+		}
+		ap.changes = changes
+	}
+	return ap, nil
+}
+
+// overlay reads records from base, and first from recs: the records a fold
+// has made and not yet stored.
+type overlay struct {
+	base c4view.RecordSource
+	recs map[c4.ID][]byte
+}
+
+func (s *overlay) Record(ctx context.Context, id c4.ID) ([]byte, error) {
+	if b, ok := s.recs[id]; ok {
+		return b, nil
+	}
+	return s.base.Record(ctx, id)
+}
+
+// effect is what one unit left at a path: the unit, and in words what it
+// did there (what a refusal says).
+type effect struct {
+	unit int
+	did  string
+}
+
+// effectsOf reads a fold's changes to the output as what it left at each
+// file path (writes: an entry, or a removal) and each folder it removed or
+// replaced whole (cleared). A folder's own line is never an effect: it
+// changes because something under it did.
+func effectsOf(changes []c4view.Change) (writes, cleared map[string]string) {
+	writes, cleared = map[string]string{}, map[string]string{}
+	for _, ch := range changes {
+		switch ch.Op {
+		case c4view.OpRemove:
+			if strings.HasSuffix(ch.Path, "/") {
+				cleared[ch.Path] = "removed the folder"
+			} else {
+				writes[ch.Path] = "removed it"
 			}
-		}
-		units := make([]int, 0, len(lost))
-		for w := range lost {
-			units = append(units, w)
-		}
-		sort.Ints(units)
-		for _, w := range units {
-			out = append(out, fmt.Sprintf("%s removed by unit %d: unit %d wrote or removed %d of the paths under it", d, idx, w, lost[w]))
+		case c4view.OpOpaque:
+			cleared[ch.Path] = "replaced the folder"
+		case c4view.OpAdd:
+			if ch.Entry == nil || strings.HasSuffix(ch.Path, "/") {
+				continue
+			}
+			writes[ch.Path] = didWrite(ch.Entry)
 		}
 	}
+	return writes, cleared
+}
+
+// didWrite says what an entry is, as a refusal names it.
+func didWrite(e *c4m.Entry) string {
+	if c4view.IsLink(e) {
+		return "wrote a link to " + e.Target
+	}
+	if c4view.IsExec(e) {
+		return "wrote " + e.C4ID.String() + " (executable)"
+	}
+	return "wrote " + e.C4ID.String()
+}
+
+// parallelTo reports whether units a and b are parallel: two units, neither
+// of which must succeed before the other. A unit's own folds (a retry, a
+// yield, a reuse) are one writer.
+func (o *output) parallelTo(a, b int) bool {
+	if a == b {
+		return false
+	}
+	if o.parallel == nil {
+		return true
+	}
+	return o.parallel(a, b)
+}
+
+// conflictOf finds where unit idx's fold, with these effects, meets what a
+// parallel unit left: a path both changed (an entry they wrote alike is no
+// change, so no conflict), a path written under a folder the other removed
+// or replaced, or a folder removed or replaced over what the other wrote
+// under it. The first by path is named.
+func (o *output) conflictOf(idx int, writes, cleared map[string]string) *foldConflict {
+	clear := sortedKeys(o.cleared)
+	for _, p := range sortedKeys(writes) {
+		if e, ok := o.effects[p]; ok && o.parallelTo(e.unit, idx) {
+			return newConflict(p, idx, writes[p], e)
+		}
+		for _, c := range clear {
+			if e := o.cleared[c]; strings.HasPrefix(p, c) && o.parallelTo(e.unit, idx) {
+				return newConflict(c, idx, "wrote "+p+" under it", e)
+			}
+		}
+	}
+	if len(cleared) > 0 {
+		paths := sortedKeys(o.effects)
+		for _, c := range sortedKeys(cleared) {
+			for _, p := range paths {
+				if e := o.effects[p]; strings.HasPrefix(p, c) && o.parallelTo(e.unit, idx) {
+					return newConflict(c, idx, cleared[c], effect{unit: e.unit, did: "wrote " + p + " under it"})
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// note keeps what unit idx's fold left, for the folds after it.
+func (o *output) note(idx int, writes, cleared map[string]string) {
+	for p, did := range writes {
+		o.effects[p] = effect{unit: idx, did: did}
+	}
+	for c, did := range cleared {
+		o.cleared[c] = effect{unit: idx, did: did}
+	}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
 	return out
+}
+
+// foldConflict is a fold refused because its writes do not commute with a
+// parallel unit's. It names both units alike, and the refused unit's
+// changeset and task record, which stay in the store.
+type foldConflict struct {
+	Path              string
+	Unit, Other       int
+	Did, OtherDid     string
+	Changeset, Record string
+}
+
+func newConflict(path string, idx int, did string, other effect) *foldConflict {
+	return &foldConflict{Path: path, Unit: idx, Other: other.unit, Did: did, OtherDid: other.did}
+}
+
+func (c *foldConflict) Error() string {
+	a, b := c.Other, c.Unit
+	ad, bd := c.OtherDid, c.Did
+	if a > b {
+		a, b, ad, bd = b, a, bd, ad
+	}
+	record := "no task record"
+	if c.Record != "" {
+		record = "task record " + c.Record
+	}
+	return fmt.Sprintf("%s: units %d and %d run in parallel and their writes do not commute (unit %d %s; unit %d %s), so the job's output cannot hold both; unit %d's changeset %s (%s) is kept in the store and is not in the output. Parallel units must write different paths, or one must run after the other",
+		c.Path, a, b, a, ad, b, bd, c.Unit, c.Changeset, record)
 }
 
 // refoldOutput rebuilds the job's output from its fold log without the
@@ -834,6 +1049,10 @@ func (q *Queue) refoldOutput(ctx context.Context, v *view) bool {
 		}
 	}
 	o.input = m.out.input
+	o.parallel = m.out.parallel
+	o.refused, o.newRefused = m.out.refused, len(m.out.refused) // the rebuilt index is stored whole
+	o.replay = true                                             // each was taken once: a conflict among them is reported
+	defer func() { o.replay = false }()
 	for _, f := range m.out.folds {
 		if m.superseded[f.Unit] {
 			continue
@@ -866,6 +1085,7 @@ func (q *Queue) refoldOutput(ctx context.Context, v *view) bool {
 // loadOutput restores the output's chain and index after a restart, once.
 func (q *Queue) loadOutput(ctx context.Context, st *storeurl.Sharded, v *view) error {
 	m := v.mem
+	m.out.parallel = parallelOf(m.plan)
 	if m.outLoad != "" {
 		if err := m.out.load(st, m.outLoad, m.outView); err != nil {
 			return err
@@ -880,10 +1100,91 @@ func (q *Queue) loadOutput(ctx context.Context, st *storeurl.Sharded, v *view) e
 		if err != nil {
 			return err
 		}
+		// What each unit left, from the fold log, so a fold after the
+		// restart is checked against every fold before it. A log that
+		// cannot be replayed does not stop the fold: it is said, and
+		// folds are checked against those made since.
+		if err := m.out.replayEffects(ctx, st, m.superseded); err != nil {
+			q.Log.Error(err, "rebuild what each unit wrote", "job", v.key)
+			says = append(says, fmt.Sprintf("what each unit wrote before the restart could not be rebuilt from the fold log (%v): folds are checked only against those made since", err))
+		}
 		m.out.conflicts = append(m.out.conflicts, says...)
 		m.outIndex, m.outRuns = "", nil
 	}
 	return nil
+}
+
+// replayEffects rebuilds what each unit left in the output (effects,
+// cleared) by applying the fold log again, from the first fold's own base
+// as the fold itself began, nothing stored: every record it reads was
+// stored when the fold was taken. A conflict among folds already taken is
+// reported, not refused.
+func (o *output) replayEffects(ctx context.Context, st *storeurl.Sharded, superseded map[int]bool) error {
+	var cur c4.ID
+	o.effects, o.cleared = map[string]effect{}, map[string]effect{}
+	for _, f := range o.folds {
+		if superseded[f.Unit] || f.Changeset == "" {
+			continue
+		}
+		id, err := c4.Parse(f.Changeset)
+		if err != nil {
+			return err
+		}
+		data, err := c4view.ReadObject(st, id)
+		if err != nil {
+			return err
+		}
+		cs, err := c4view.ReadChain(data)
+		if err != nil {
+			return fmt.Errorf("changeset %s: %w", f.Changeset, err)
+		}
+		if len(cs.Sections) == 0 {
+			continue
+		}
+		if cur.IsNil() {
+			cur = cs.Base
+		}
+		ap, err := applyFold(ctx, st, cur, cs)
+		if err != nil {
+			return fmt.Errorf("unit %d: %w", f.Unit, err)
+		}
+		writes, cleared := effectsOf(ap.changes)
+		if c := o.conflictOf(f.Unit, writes, cleared); c != nil {
+			c.Changeset, c.Record = f.Changeset, f.Record
+			o.conflicts = append(o.conflicts, "found among folds already taken: "+c.Error())
+		}
+		o.note(f.Unit, writes, cleared)
+		cur = ap.end
+	}
+	return nil
+}
+
+// parallelOf reports, for a job's unit graph, whether two units are
+// parallel: neither is upstream of the other through After (DESIGN 10.6),
+// taken transitively.
+func parallelOf(plan *class.Plan) func(a, b int) bool {
+	if plan == nil {
+		return nil
+	}
+	up := map[int]map[int]bool{}
+	var above func(i int) map[int]bool
+	above = func(i int) map[int]bool {
+		if s, ok := up[i]; ok {
+			return s
+		}
+		s := map[int]bool{}
+		up[i] = s // a cycle ends here
+		if i >= 0 && i < len(plan.Units) {
+			for _, a := range plan.Units[i].After {
+				s[a] = true
+				for k := range above(a) {
+					s[k] = true
+				}
+			}
+		}
+		return s
+	}
+	return func(a, b int) bool { return !above(a)[b] && !above(b)[a] }
 }
 
 // patchPaths lists the file paths a patch writes or removes.

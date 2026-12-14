@@ -157,3 +157,12 @@ func TestFoldTakesParallelWritesThatCommute(t *testing.T) {
 		t.Errorf("writes that commute are reported: %v", o.conflicts)
 	}
 }
+
+// sequenced is o with every two units ordered, none parallel, as units one
+// after another in the unit graph: a later fold's write is the next state.
+// Tests of the fold's mechanics (a directory becoming a file, a rerun, a
+// refold) use it; what parallel units may do is the tests above.
+func sequenced(o *output) *output {
+	o.parallel = func(a, b int) bool { return false }
+	return o
+}
