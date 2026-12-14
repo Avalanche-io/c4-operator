@@ -128,10 +128,12 @@ Each project that syncs with a tracker creates three things in its own
 namespace:
 
 1. **The credential, as a Secret.** c4-sync reads it on every use, so a
-   rotation takes effect at once. A credential lease keeps it current
-   ([credential leases](agents/credential-leases.md)); until a lease holds
-   it, rotate it yourself.
-   - GitHub: a GitHub App installation token, which lasts an hour.
+   rotation takes effect at once. Nothing in C4 renews it: credential
+   leases ([credential leases](agents/credential-leases.md)) carry an
+   agent's model sign-in, not a tracker's token. Rotate it yourself, or
+   with whatever issued it.
+   - GitHub: a GitHub App installation token, which lasts an hour, so
+     whatever issues it must replace it within the hour.
    - Flow: the API script's key. Give the script its own permission group,
      limited to the project.
    - Kitsu: a bot's API token. An admin creates the bot, gives it the
