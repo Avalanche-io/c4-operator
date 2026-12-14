@@ -503,8 +503,10 @@ kind of the same name in the patch's own base, with no line restating the
 old entry to remove it (by name matching, x and x/ are two entries). A
 directory line carrying the empty listing's C4 ID or a null one, over a
 directory that is there, is taken as "the directory exists": both
-readers' views keep what it holds, though the resolver's description C4
-ID hashes the line as written. Shapes no writer here produces still read differently in
+readers' views keep what it holds. The description keeps the directory's
+own line where the patch's says it is empty (its C4 ID would otherwise
+name the directory empty while the view holds its files), and takes a
+null line as written, since a null says only that the ID is unknown. Shapes no writer here produces still read differently in
 the two: a new directory written by its C4 ID alone with a size or record
 that is not its view's (`ApplyPatch` takes the line as stated, so its
 result may not verify; the resolver expands it), and a sequence entry.

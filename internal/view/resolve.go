@@ -299,7 +299,7 @@ func (r *resolver) resolveData(data []byte, depth int) ([][]item, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.desc = topLevel(c4m.ApplyPatch(r.desc, m.Copy()))
+	r.desc = topLevel(c4m.ApplyPatch(r.desc, existsOnly(r.desc, m)))
 	return append(chain, top), nil
 }
 
@@ -323,9 +323,37 @@ func (r *resolver) resolveSections(sections []*c4m.PatchSection, depth int) ([][
 			return nil, err
 		}
 		levels = append(levels, top)
-		r.desc = topLevel(c4m.ApplyPatch(r.desc, patch.Copy()))
+		r.desc = topLevel(c4m.ApplyPatch(r.desc, existsOnly(r.desc, patch)))
 	}
 	return levels, nil
+}
+
+// existsOnly is a copy of patch for the description's own lines, without
+// each top-level folder line that carries the empty listing's C4 ID, lists
+// no children, and falls on a folder desc holds with another C4 ID. Such a
+// line says only that the folder exists, and both readers keep what the
+// folder holds (applyPatch here; ApplyPatch, chain.go), so the description
+// keeps the line that describes it, and its C4 ID never names the folder
+// empty while the view holds its files. A folder below the top is the
+// description's only through its parent's line, as the patch states it.
+func existsOnly(desc, patch *c4m.Manifest) *c4m.Manifest {
+	held := map[string]c4.ID{}
+	for _, e := range desc.Entries {
+		if e.Depth == 0 && e.IsDir() {
+			held[e.Name] = e.C4ID
+		}
+	}
+	out := patch.Copy()
+	kept := out.Entries[:0]
+	for i, e := range out.Entries {
+		listed := i+1 < len(out.Entries) && out.Entries[i+1].Depth > e.Depth
+		if id, ok := held[e.Name]; ok && e.Depth == 0 && e.IsDir() && !listed && e.C4ID == emptyID && id != emptyID {
+			continue
+		}
+		kept = append(kept, e)
+	}
+	out.Entries = kept
+	return out
 }
 
 // walk flattens m (entries in filesystem-walk order) under prefix. With
