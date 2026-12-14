@@ -70,3 +70,40 @@ func TestAFromJobIsADependency(t *testing.T) {
 		t.Errorf("after its upstream failed: phase %s, NeedsPerson %+v, want Blocked and stuck on %s/up", got.Status.Phase, c, ns)
 	}
 }
+
+// An upstream that succeeded with no output view leaves its dependent
+// nothing to mount, ever: the dependent says it is stuck on it, and why,
+// as it does for an upstream that failed. Before, it read as Queued for
+// ever with nothing said, whether or not dependsOn named the upstream.
+func TestAJobWhoseUpstreamLeftNoOutputSaysSo(t *testing.T) {
+	ns, q, now := farm(t, "cpu", 1, 4)
+	ctx := context.Background()
+	params := map[string]string{"frames": "1-2", "estimateSeconds": "600"}
+	up := job(ns, "up", "render", "cpu-"+ns, params, now.Add(5*time.Hour))
+	down := job(ns, "down", "render", "cpu-"+ns, params, now.Add(3*time.Hour))
+	down.Spec.Inputs = append(down.Spec.Inputs, c4v1.WorkInput{FromJob: "up", MountPath: "/in", ReadOnly: true})
+	for _, j := range []*c4v1.WorkJob{up, down} {
+		if err := k8s.Create(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tick(t, q)
+	for _, p := range unitPods(t, ns, "up") {
+		finish(t, &p, corev1.PodSucceeded, *now, time.Minute, nil)
+	}
+	for i := 0; i < 4; i++ {
+		*now = now.Add(time.Hour)
+		tick(t, q)
+	}
+	if got := get(t, ns, "up"); got.Status.Phase != "Succeeded" || got.Status.Output != nil && got.Status.Output.View != "" {
+		t.Fatalf("the upstream: phase %s, output %+v, want Succeeded with no view", got.Status.Phase, got.Status.Output)
+	}
+	got := get(t, ns, "down")
+	c := meta.FindStatusCondition(got.Status.Conditions, "NeedsPerson")
+	if got.Status.Phase != "Blocked" || c == nil || c.Reason != "Stuck" || !strings.Contains(c.Message, ns+"/up") || !strings.Contains(c.Message, "no output") {
+		t.Errorf("phase %s, NeedsPerson %+v, want Blocked and stuck on %s/up, which left no output", got.Status.Phase, c, ns)
+	}
+	if n := len(unitPods(t, ns, "down")); n != 0 {
+		t.Errorf("it released %d units with nothing to mount", n)
+	}
+}
