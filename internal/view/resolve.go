@@ -207,23 +207,6 @@ func buildNode(items []item, f Filter) (*Node, error) {
 	return root, nil
 }
 
-// descriptionID is a description's C4 ID: the C4 ID of the canonical text
-// of its root listing, each top-level line as the description states it.
-// A top-level directory known only by its ID keeps a null size, except
-// that the empty listing's ID says the directory is empty, size 0, as c4
-// 50ba056 has it. Not ComputeC4ID: on the pinned library that reads every
-// directory known only by its ID as empty and hashes a 0 the description
-// does not state.
-//
-// It equals what `c4 id -q` reports except where a top-level line is
-// stale, or null where its listed children would derive it: c4's
-// normaliser re-derives every directory whose children are listed, and a
-// changeset deepens a directory its base knows only by its ID with a
-// partial listing (view.Apply restates a changed directory with its new
-// size and ID and lists only the changed child), which the normaliser
-// would wrongly take as whole. Until c4 rules that a partial listing keeps
-// a stated size and ID and nulls an unstated one, the line is kept as
-// recorded, which is right for every changeset this system writes.
 // topLevel is a copy of m's top-level entries alone.
 func topLevel(m *c4m.Manifest) *c4m.Manifest {
 	out := c4m.NewManifest()
@@ -236,18 +219,25 @@ func topLevel(m *c4m.Manifest) *c4m.Manifest {
 	return out
 }
 
+// descriptionID is a description's C4 ID: the library's C4 ID of its root
+// listing alone, each top-level line as the description states it. With
+// the children dropped, a top-level directory known only by its ID keeps a
+// null size, but for the empty listing's ID, which says it is empty, size
+// 0; and a listing the library refuses has the nil ID.
+//
+// It equals what `c4 id -q` reports except where a top-level line is
+// stale, or null where its listed children would derive it: c4's
+// normaliser re-derives every directory whose children are listed, and a
+// changeset deepens a directory its base knows only by its ID with a
+// partial listing (view.Apply restates a changed directory with its new
+// size and ID and lists only the changed child), which the normaliser
+// would wrongly take as whole. So it is not ComputeC4ID over the whole
+// description, which derives such a size. Until c4 rules that a partial
+// listing keeps a stated size and ID and nulls an unstated one, the line
+// is kept as recorded, which is right for every changeset this system
+// writes.
 func descriptionID(m *c4m.Manifest) c4.ID {
-	cp := m.Copy()
-	for _, e := range cp.Entries {
-		if e.Depth == 0 && e.IsDir() && e.Size < 0 && e.C4ID == emptyID {
-			e.Size = 0
-		}
-	}
-	var b bytes.Buffer
-	if err := cp.WriteCanonical(&b); err != nil {
-		return c4.ID{}
-	}
-	return c4.Identify(&b)
+	return topLevel(m).ComputeC4ID()
 }
 
 func (r *resolver) resolveID(id c4.ID, depth int) ([][]item, error) {

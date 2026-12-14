@@ -83,6 +83,11 @@ func checkRecord(data []byte, entries []*c4m.Entry, dir string) error {
 	if err != nil {
 		return notReadBack("record", entries, paths, err.Error())
 	}
+	// The library writes no text for a listing it refuses, and empty text
+	// reads back as itself: a record holds every entry it was written from.
+	if len(back) != len(entries) {
+		return notReadBack("record", entries, paths, fmt.Sprintf("written from %d entries, read back as %d", len(entries), len(back)))
+	}
 	if again := listingOf(back).Canonical(); again != string(data) {
 		w, r := firstDiff(string(data), again)
 		return notReadBack("record", entries, paths, fmt.Sprintf("written as %q, read back as %q", w, r))
@@ -141,6 +146,9 @@ func notReadBack(what string, entries []*c4m.Entry, paths []string, reason strin
 		cp.Depth = 0
 		one := listingOf([]*c4m.Entry{&cp}).Canonical()
 		back, err := readBackRecord([]byte(one))
+		if err == nil && len(back) != 1 {
+			return &NotReadBack{What: what, Entry: paths[i], Reason: "the c4m library writes no line for it"}
+		}
 		if err != nil {
 			return &NotReadBack{What: what, Entry: paths[i], Reason: fmt.Sprintf("written as %q, read back: %v", strings.TrimSpace(one), err)}
 		}

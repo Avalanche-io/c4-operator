@@ -190,12 +190,12 @@ func (n *Node) Identify() c4.ID {
 // dirEntry is the projected entry of a directory whose one-level listing
 // (canonicalized) is m.
 func dirEntry(name string, m *c4m.Manifest) *c4m.Entry {
-	// The ID is the hash of the listing exactly as recorded. ComputeC4ID
-	// would first re-run PropagateMetadata over the one-level listing, which
-	// reads a child directory with a null size (one holding a symlink) as
-	// empty and records 0, so the record would disagree with the child's
-	// own entry and with c4m's ID of the same tree as one nested manifest.
-	id := c4.Identify(strings.NewReader(m.Canonical()))
+	// The library's ID of the listing: every child folder is childless in
+	// a one-level listing, so it hashes each line as stated (a null size
+	// stays null, but for the empty listing's C4 ID, which says the folder
+	// is empty). A listing the library refuses has no canonical text and
+	// gets the nil ID, "unavailable", never the empty listing's.
+	id := m.ComputeC4ID()
 	self := &c4m.Entry{Name: name, Size: -1, Timestamp: c4m.NullTimestamp()}
 	scope := []*c4m.Entry{self}
 	for _, c := range m.Entries {
