@@ -156,7 +156,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return fmt.Errorf("the HUD at %s is unreachable: %v", c.Base, err)
+		return fmt.Errorf("the HUD at %s is unreachable: %w", c.Base, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))

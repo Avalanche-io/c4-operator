@@ -1394,7 +1394,7 @@ func bindFarm(ctx context.Context, o localfarm.Options, present bool, stdout io.
 	c.Acts = &farmcli.Acts{Store: farmcli.KeysFor(name), Present: present,
 		Say: func(format string, a ...any) { fmt.Fprintf(stdout, "binding   "+format, a...) }}
 	if _, err := farmcli.Bind(ctx, c, o.BindRequest()); err != nil {
-		return fmt.Errorf("the farm is up, but not bound to its owner %s: %v", o.Owner, err)
+		return fmt.Errorf("the farm is up, but not bound to its owner %s: %w", o.Owner, err)
 	}
 	return nil
 }

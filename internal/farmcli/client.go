@@ -104,7 +104,7 @@ func (c *Client) requestAt(ctx context.Context, prefix, method, path string, bod
 	c.headers(req, ctype)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("the farm at %s is unreachable: %v", c.Base, err)
+		return nil, fmt.Errorf("the farm at %s is unreachable: %w", c.Base, err)
 	}
 	return resp, nil
 }
