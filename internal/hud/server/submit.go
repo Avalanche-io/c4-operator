@@ -312,11 +312,16 @@ func (s *Server) handlePutObject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id.String(), "stored": true, "bytes": n})
 }
 
-// cleanViewPath accepts a relative, slash-separated file path.
+// cleanViewPath accepts a relative, slash-separated file path: names, each
+// one a c4m name by the view package's one rule (c4view.CheckName). That
+// refuses an empty, "." or ".." segment, so a leading, trailing or doubled
+// slash too. A "." was once taken, and the view was recorded under the
+// empty listing's C4 ID while it named content.
 func cleanViewPath(p string) (string, error) {
-	if p == "" || strings.HasPrefix(p, "/") || strings.HasSuffix(p, "/") || strings.Contains(p, "\x00") || path.Clean(p) != p ||
-		p == ".." || strings.HasPrefix(p, "../") {
-		return "", fmt.Errorf("%q is not a clean relative file path", p)
+	for _, seg := range strings.Split(p, "/") {
+		if c4view.CheckName(seg) != nil {
+			return "", fmt.Errorf("%q is not a clean relative file path", p)
+		}
 	}
 	return p, nil
 }

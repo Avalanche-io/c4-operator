@@ -1063,7 +1063,7 @@ func TestCleanViewPathTakesC4mNames(t *testing.T) {
 			t.Errorf("%q: %q, %v", p, got, err)
 		}
 	}
-	for _, p := range []string{"", "/abs", "dir/", "../up", "a/../b", "nul\x00"} {
+	for _, p := range []string{"", "/abs", "dir/", "../up", "a/../b", "nul\x00", ".", "..", "a//b", "a/./b"} {
 		if _, err := cleanViewPath(p); err == nil {
 			t.Errorf("%q was taken", p)
 		}
