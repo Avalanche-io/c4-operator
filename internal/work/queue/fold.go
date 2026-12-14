@@ -874,6 +874,9 @@ func (s *overlay) Record(ctx context.Context, id c4.ID) ([]byte, error) {
 	return s.base.Record(ctx, id)
 }
 
+// removedIt is the effect of a removal of a file.
+const removedIt = "removed it"
+
 // effect is what one unit left at a path: the unit, and in words what it
 // did there (what a refusal says).
 type effect struct {
@@ -893,7 +896,7 @@ func effectsOf(changes []c4view.Change) (writes, cleared map[string]string) {
 			if strings.HasSuffix(ch.Path, "/") {
 				cleared[ch.Path] = "removed the folder"
 			} else {
-				writes[ch.Path] = "removed it"
+				writes[ch.Path] = removedIt
 			}
 		case c4view.OpOpaque:
 			cleared[ch.Path] = "replaced the folder"
@@ -935,12 +938,17 @@ func (o *output) parallelTo(a, b int) bool {
 // parallel unit left: a path both changed (an entry they wrote alike is no
 // change, so no conflict), a path written under a folder the other removed
 // or replaced, or a folder removed or replaced over what the other wrote
-// under it. The first by path is named.
+// under it. A removal under a folder the other removed is no conflict:
+// either way round, the folder and the file are gone. The first by path is
+// named.
 func (o *output) conflictOf(idx int, writes, cleared map[string]string) *foldConflict {
 	clear := sortedKeys(o.cleared)
 	for _, p := range sortedKeys(writes) {
 		if e, ok := o.effects[p]; ok && o.parallelTo(e.unit, idx) {
 			return newConflict(p, idx, writes[p], e)
+		}
+		if writes[p] == removedIt {
+			continue
 		}
 		for _, c := range clear {
 			if e := o.cleared[c]; strings.HasPrefix(p, c) && o.parallelTo(e.unit, idx) {
@@ -952,7 +960,7 @@ func (o *output) conflictOf(idx int, writes, cleared map[string]string) *foldCon
 		paths := sortedKeys(o.effects)
 		for _, c := range sortedKeys(cleared) {
 			for _, p := range paths {
-				if e := o.effects[p]; strings.HasPrefix(p, c) && o.parallelTo(e.unit, idx) {
+				if e := o.effects[p]; strings.HasPrefix(p, c) && e.did != removedIt && o.parallelTo(e.unit, idx) {
 					return newConflict(c, idx, cleared[c], effect{unit: e.unit, did: "wrote " + p + " under it"})
 				}
 			}
