@@ -86,7 +86,6 @@ func setup(t *testing.T, edit ...func(*c4v1.Tracker)) *env {
 			Kind: "github", Endpoint: gh.URL, Scope: map[string]string{"repo": "acme/widgets"},
 			Credential:    c4v1.TrackerCredential{Secret: c4v1.TrackerSecretKey{Name: "gh-token", Key: "token"}},
 			WebhookSecret: &c4v1.TrackerSecretKey{Name: "gh-hook", Key: "secret"},
-			Events:        c4v1.TrackerEvents{Mode: "webhook"},
 			Rate:          c4v1.TrackerRate{PerSecond: "1000", Burst: 1000},
 			Intake: []c4v1.TrackerIntake{{
 				Match:  c4v1.TrackerMatch{Type: "Issue", Labels: []string{"c4:agent"}},

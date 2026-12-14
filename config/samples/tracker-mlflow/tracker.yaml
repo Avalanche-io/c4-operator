@@ -22,10 +22,9 @@ spec:
   endpoint: https://mlflow.example.com
   scope: {experiment: "7", model: denoiser, user: c4-sync, approve_alias: production, review_tag: c4.review}
   credential:
-    lease: denoiser-mlflow
     secret: {name: denoiser-mlflow, key: password}
   webhookSecret: {name: denoiser-mlflow-webhook, key: secret}
-  events: {mode: poll, pollSeconds: 60, resyncSeconds: 900}
+  events: {resyncSeconds: 900}
   # c4-sync relays this Tracker's decisions and signs each one as itself,
   # naming the person; the farm's issuer certifies it while a Tracker
   # names it here

@@ -77,7 +77,6 @@ func setupFlow(t *testing.T, opts ...func(*fake.ClientBuilder)) *flowEnv {
 				"eta_field": "sg_c4_eta", "link_field": "sg_c4_link"},
 			Credential:    c4v1.TrackerCredential{Secret: c4v1.TrackerSecretKey{Name: "flow-script", Key: "key"}},
 			WebhookSecret: &c4v1.TrackerSecretKey{Name: "flow-hook", Key: "token"},
-			Events:        c4v1.TrackerEvents{Mode: "eventlog"},
 			Rate:          c4v1.TrackerRate{PerSecond: "1000", Burst: 1000},
 			Intake: []c4v1.TrackerIntake{{
 				Match:    c4v1.TrackerMatch{Type: "Task", Fields: map[string]string{"sg_status_list": "rdy", "step.Step.short_name": "LGT"}},

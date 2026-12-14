@@ -115,9 +115,6 @@ func (s *TrackerSpec) SyncedBy(namespace, account string) bool {
 
 // TrackerCredential names the Secret key holding the tracker token.
 type TrackerCredential struct {
-	// Lease names the CredentialLease that maintains the Secret (designed).
-	// +optional
-	Lease string `json:"lease,omitempty"`
 	// Secret holds the token today.
 	Secret TrackerSecretKey `json:"secret"`
 }
@@ -130,14 +127,6 @@ type TrackerSecretKey struct {
 
 // TrackerEvents sets how c4-sync notices changes.
 type TrackerEvents struct {
-	// Mode is webhook (pushed deliveries are hints, with polling under
-	// them), eventlog or poll.
-	// +kubebuilder:validation:Enum=webhook;eventlog;poll
-	// +optional
-	Mode string `json:"mode,omitempty"`
-	// PollSeconds between polls for changes. Default 60.
-	// +optional
-	PollSeconds int32 `json:"pollSeconds,omitempty"`
 	// ResyncSeconds between full reconciles of every link. Default 900.
 	// +optional
 	ResyncSeconds int32 `json:"resyncSeconds,omitempty"`

@@ -207,7 +207,7 @@ func TrackerObjects(o Options) ([]obj, error) {
 			"spec": obj{"kind": "github", "endpoint": sandboxURL, "scope": obj{"repo": SandboxRepo},
 				"credential":    obj{"secret": obj{"name": "sandbox-github", "key": "token"}},
 				"webhookSecret": obj{"name": "sandbox-github", "key": "hook"},
-				"events":        obj{"mode": "webhook", "pollSeconds": 10, "resyncSeconds": 300},
+				"events":        obj{"resyncSeconds": 300},
 				// a stand-in on the farm has no rate limit; a pass is a second, not a minute
 				"rate":   obj{"perSecond": "50", "burst": 100},
 				"people": people,
@@ -226,7 +226,7 @@ func TrackerObjects(o Options) ([]obj, error) {
 					"id_field": "sg_c4_id", "eta_field": "sg_c4_eta", "link_field": "sg_c4_link", "spend_field": "sg_c4_spend",
 					"site_url": o.HUD() + strings.TrimSuffix(sandbox.FlowPrefix, "/")},
 				"credential": obj{"secret": obj{"name": "sandbox-flow", "key": "key"}},
-				"events":     obj{"mode": "eventlog", "pollSeconds": 5, "resyncSeconds": 300},
+				"events":     obj{"resyncSeconds": 300},
 				"rate":       obj{"perSecond": "50", "burst": 100},
 				"people":     people,
 				"sync":       syncAccount,

@@ -36,10 +36,9 @@ spec:
     spend_field: sg_c4_spend
     spend_on: shot
   credential:
-    lease: saltmarsh-flow-script
     secret: {name: saltmarsh-flow-script, key: key}
   webhookSecret: {name: saltmarsh-flow-webhook, key: token}
-  events: {mode: eventlog, pollSeconds: 60, resyncSeconds: 900}
+  events: {resyncSeconds: 900}
   rate: {perSecond: "2", burst: 10}
   # c4-sync relays this Tracker's decisions and signs each one as itself,
   # naming the person; the farm's issuer certifies it while a Tracker

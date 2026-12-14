@@ -62,7 +62,6 @@ func setupLinear(t *testing.T) *linearEnv {
 			Kind: "linear", Endpoint: ws.URL + "/graphql", Scope: map[string]string{"team": "ENG"},
 			Credential:    c4v1.TrackerCredential{Secret: c4v1.TrackerSecretKey{Name: "linear-key", Key: "key"}},
 			WebhookSecret: &c4v1.TrackerSecretKey{Name: "linear-hook", Key: "secret"},
-			Events:        c4v1.TrackerEvents{Mode: "webhook"},
 			Rate:          c4v1.TrackerRate{PerSecond: "1000", Burst: 1000},
 			Intake: []c4v1.TrackerIntake{{
 				Match:    c4v1.TrackerMatch{Type: "Issue", Labels: []string{"c4", "render"}},

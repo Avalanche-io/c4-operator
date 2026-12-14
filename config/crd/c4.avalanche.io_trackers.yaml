@@ -59,10 +59,6 @@ spec:
                   (docs/agents/credential-leases.md); c4-sync rereads it on every use, so rotation needs no
                   restart.
                 properties:
-                  lease:
-                    description: Lease names the CredentialLease that maintains the
-                      Secret (designed).
-                    type: string
                   secret:
                     description: Secret holds the token today.
                     properties:
@@ -85,19 +81,6 @@ spec:
               events:
                 description: Events sets how changes are noticed.
                 properties:
-                  mode:
-                    description: |-
-                      Mode is webhook (pushed deliveries are hints, with polling under
-                      them), eventlog or poll.
-                    enum:
-                    - webhook
-                    - eventlog
-                    - poll
-                    type: string
-                  pollSeconds:
-                    description: PollSeconds between polls for changes. Default 60.
-                    format: int32
-                    type: integer
                   resyncSeconds:
                     description: ResyncSeconds between full reconciles of every link.
                       Default 900.

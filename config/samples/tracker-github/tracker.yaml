@@ -16,13 +16,13 @@ spec:
   kind: github
   scope: {repo: acme/widgets}
   credential:
-    # A short-lived installation token, kept current in this Secret by the
-    # credential lease that holds the GitHub App's key
-    # (docs/agents/credential-leases.md).
-    lease: widgets-github-app
+    # The token c4-sync calls GitHub with, read from this Secret each time
+    # it is needed, so a rotated token is picked up. Nothing in C4 mints or
+    # renews it: a short-lived one (a GitHub App installation token) is
+    # kept current by whatever made it.
     secret: {name: widgets-github-token, key: token}
   webhookSecret: {name: widgets-github-webhook, key: secret}
-  events: {mode: webhook, pollSeconds: 60, resyncSeconds: 900}
+  events: {resyncSeconds: 900}
   rate: {perSecond: "1", burst: 10}
   # c4-sync relays this Tracker's decisions and signs each one as itself,
   # naming the person; the farm's issuer certifies it while a Tracker

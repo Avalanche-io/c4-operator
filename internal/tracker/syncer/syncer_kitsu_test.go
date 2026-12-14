@@ -70,7 +70,6 @@ func setupKitsu(t *testing.T, opts ...func(*fake.ClientBuilder)) *kitsuEnv {
 			Kind: "kitsu", Endpoint: site.URL,
 			Scope:      map[string]string{"project": "Saltmarsh", "eta_field": "c4_eta", "link_field": "c4_link"},
 			Credential: c4v1.TrackerCredential{Secret: c4v1.TrackerSecretKey{Name: "kitsu-bot", Key: "token"}},
-			Events:     c4v1.TrackerEvents{Mode: "eventlog"},
 			Rate:       c4v1.TrackerRate{PerSecond: "1000", Burst: 1000},
 			Intake: []c4v1.TrackerIntake{{
 				Match:    c4v1.TrackerMatch{Type: "Task", Fields: map[string]string{"task_type": "Lighting", "task_status": "ready"}},

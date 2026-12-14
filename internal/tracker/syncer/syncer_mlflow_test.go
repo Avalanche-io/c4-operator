@@ -65,7 +65,6 @@ func setupML(t *testing.T, rework string) *mlEnv {
 			Scope:         map[string]string{"experiment": "7", "model": "denoiser", "user": ml.User},
 			Credential:    c4v1.TrackerCredential{Secret: c4v1.TrackerSecretKey{Name: "ml-pw", Key: "password"}},
 			WebhookSecret: &c4v1.TrackerSecretKey{Name: "ml-hook", Key: "secret"},
-			Events:        c4v1.TrackerEvents{Mode: "poll"},
 			Rate:          c4v1.TrackerRate{PerSecond: "1000", Burst: 1000},
 			Intake: []c4v1.TrackerIntake{{
 				Match:  c4v1.TrackerMatch{Type: "Run", Fields: map[string]string{"status": "SCHEDULED", "c4.intake": "true"}},

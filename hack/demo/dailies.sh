@@ -39,7 +39,7 @@ spec:
   endpoint: http://fakeflow.$NS.svc:8080
   scope: {project: "$PROJ", script: c4-sync, eta_field: sg_c4_eta, link_field: sg_c4_link}
   credential: {secret: {name: flow-script, key: key}}
-  events: {mode: eventlog, pollSeconds: 10, resyncSeconds: 300}
+  events: {resyncSeconds: 300}
   rate: {perSecond: "5", burst: 20}
   people: {dana: dana}
   intake:

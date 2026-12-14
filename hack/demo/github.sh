@@ -90,7 +90,7 @@ spec:
   scope: {repo: acme/widgets}
   credential: {secret: {name: github, key: token}}
   webhookSecret: {name: github, key: hook}
-  events: {mode: webhook, pollSeconds: 10, resyncSeconds: 300}
+  events: {resyncSeconds: 300}
   rate: {perSecond: "5", burst: 20}
   people: {dana: dana}
   intake:

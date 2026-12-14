@@ -35,11 +35,10 @@ spec:
     eta_field: c4_eta
     link_field: c4_link
   credential:
-    lease: saltmarsh-kitsu-bot
     secret: {name: saltmarsh-kitsu-bot, key: token}
   # Kitsu pushes events only over Socket.IO, with no replay: c4-sync reads
   # its event log instead.
-  events: {mode: eventlog, pollSeconds: 30, resyncSeconds: 900}
+  events: {resyncSeconds: 900}
   # Kitsu publishes no request limit.
   rate: {perSecond: "3", burst: 10}
   # c4-sync relays this Tracker's decisions and signs each one as itself,

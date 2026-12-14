@@ -94,7 +94,7 @@ spec:
   endpoint: http://$KIP
   scope: {project: "$PROD", eta_field: c4_eta, link_field: c4_link}
   credential: {secret: {name: kitsu-bot, key: token}}
-  events: {mode: eventlog, pollSeconds: 10, resyncSeconds: 300}
+  events: {resyncSeconds: 300}
   rate: {perSecond: "5", burst: 20}
   people: {"$(get '["Supervisor"]["Email"]')": dana}
   intake:
