@@ -102,15 +102,39 @@ func TestUpWaitsForTheBookToSealItsOwner(t *testing.T) {
 		out *people.OwnerCertified
 		err error
 	}
+	pending := func() int {
+		t.Helper()
+		v, err := o.index.Book.View(ctx, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(farmbook.NewPage(v, 0, 100).Pending)
+	}
+	before := pending()
 	done := make(chan result, 1)
 	go func() {
 		out, err := UpKeys(ctx, o.client, st, "noor", "", false)
 		done <- result{out, err}
 	}()
+	// The book is sealed once the owner's enrolment waits for its seal,
+	// as a farm's book seals what waits. Sealed at a fixed second, a slow
+	// enrolment (the keystore's durable writes on a busy disk) landed
+	// after the only seal, and nothing ever sealed it.
+	waiting := time.Now().Add(30 * time.Second)
+	for pending() <= before {
+		select {
+		case r := <-done:
+			t.Fatalf("up finished before its owner's enrolment waited for the seal: %v", r.err)
+		case <-time.After(10 * time.Millisecond):
+		}
+		if time.Now().After(waiting) {
+			t.Fatal("up enrolled no owner within 30 s")
+		}
+	}
 	select {
 	case r := <-done:
 		t.Fatalf("up finished before the book sealed its owner: %v", r.err)
-	case <-time.After(time.Second):
+	case <-time.After(300 * time.Millisecond):
 	}
 	seal()
 	select {
