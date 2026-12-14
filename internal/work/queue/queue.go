@@ -1385,7 +1385,8 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 	}
 
 	// Dependencies.
-	for _, dep := range j.Spec.DependsOn {
+	waits := j.Spec.WaitsOn()
+	for _, dep := range waits {
 		if ph := phases[j.Namespace+"/"+dep]; ph != "Succeeded" {
 			v.blocked = true
 			v.after = append(v.after, j.Namespace+"/"+dep)
@@ -1396,7 +1397,7 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 	}
 	if !v.blocked && m.readyAt.IsZero() {
 		m.readyAt = now
-		if len(j.Spec.DependsOn) == 0 {
+		if len(waits) == 0 {
 			m.readyAt = j.CreationTimestamp.Time
 		}
 	}

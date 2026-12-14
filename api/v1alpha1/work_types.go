@@ -340,7 +340,10 @@ type WorkJobSpec struct {
 	// sited of 379, shown as the job's progress.
 	// +optional
 	Measure *WorkMeasureSpec `json:"measure,omitempty"`
-	// DependsOn names jobs in this namespace that must succeed first.
+	// DependsOn names jobs in this namespace that must succeed first,
+	// whether or not their output flows here: ordering without data. A
+	// job an input takes output from (inputs[].fromJob) is waited on as
+	// well, without being named here (WaitsOn).
 	// +optional
 	DependsOn []string `json:"dependsOn,omitempty"`
 
@@ -422,6 +425,29 @@ type WorkJobSpec struct {
 	Template corev1.PodTemplateSpec `json:"template"`
 }
 
+// WaitsOn is the jobs in this namespace this job waits on: those it names
+// in dependsOn, then each job an input takes output from (inputs[].fromJob)
+// that dependsOn does not name, in the order written. Every reader of what
+// a job waits on reads it here, so a fromJob is never a dependency to one
+// reader and not to another.
+func (s *WorkJobSpec) WaitsOn() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(name string) {
+		if name != "" && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, d := range s.DependsOn {
+		add(d)
+	}
+	for _, in := range s.Inputs {
+		add(in.FromJob)
+	}
+	return out
+}
+
 // WorkInput mounts a view into every unit: a Materialization, or the
 // output view of another job in the namespace.
 type WorkInput struct {
@@ -429,7 +455,8 @@ type WorkInput struct {
 	// +optional
 	Materialization string `json:"materialization,omitempty"`
 	// FromJob mounts the output view of that job (in this namespace) once
-	// it has succeeded. List it in dependsOn too.
+	// it has succeeded. It is a dependency: this job waits on it as on one
+	// it names in dependsOn (WaitsOn).
 	// +optional
 	FromJob string `json:"fromJob,omitempty"`
 	// MountPath in every container of the unit.

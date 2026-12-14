@@ -810,7 +810,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 			n["deadline"] = j.Status.Deadline.Time.UTC()
 		}
 		nodes = append(nodes, n)
-		for _, d := range j.Spec.DependsOn {
+		for _, d := range j.Spec.WaitsOn() {
 			e := map[string]any{"from": j.Namespace + "/" + d, "to": rec.key}
 			if up := m.byKey[j.Namespace+"/"+d]; up != nil && up.job.Status.Output != nil {
 				e["view"] = up.job.Status.Output.View

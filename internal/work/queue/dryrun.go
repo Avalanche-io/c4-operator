@@ -152,7 +152,7 @@ func (q *Queue) DryRunTables(ctx context.Context, jobs []*c4v1.WorkJob, project 
 		v.runnable = append([]int(nil), r.plan.Order...)
 		// A forecast waits for its work to come: planned, never released.
 		v.blocked = isForecast(draft)
-		for _, up := range draft.Spec.DependsOn {
+		for _, up := range draft.Spec.WaitsOn() {
 			v.after = append(v.after, draft.Namespace+"/"+up)
 		}
 		q.estimate(v, now)

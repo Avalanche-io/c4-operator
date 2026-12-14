@@ -254,7 +254,7 @@ func (s *Server) jobSummary(m *model, r *jobRec) api.Job {
 	if len(aj.Pools) == 0 && r.driver != nil {
 		aj.Pools = r.driver.Pools()
 	}
-	for _, d := range j.Spec.DependsOn {
+	for _, d := range j.Spec.WaitsOn() {
 		aj.DependsOn = append(aj.DependsOn, j.Namespace+"/"+d)
 	}
 	u := st.Units
