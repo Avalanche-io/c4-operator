@@ -60,6 +60,12 @@ What a farm running an earlier build must do, or will notice, on upgrade.
   (`AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`). A machine's instance role
   is used only with `--aws-instance-role`. Projects' stores still use only
   their Secret's keys.
+- **⚑ Parallel units whose writes don't commute now fail the job.**
+  - **What changes:** two units of one job that neither must follow (the unit graph's `After`; between jobs, `dependsOn`) and that leave one path differently used to fold with the later write kept and a line in `status.output.conflicts`. "Differently" means other bytes, another executable bit, a removal against a write, a file against a folder, or a folder removed against a write under it. Now the second fold is refused, that unit fails and isn't retried, and the job fails. Its status names the path, both units, and the refused unit's changeset and task record, which stay in the store for a person to resolve by hand.
+  - **Not reported any more:** identical writes, which were listed as conflicts before.
+  - **Not affected:** agent bundles on host runners, which are never captured or folded.
+  - **Before upgrading,** list jobs whose status shows a conflict: `kubectl get workjobs -A -o json | jq -r '.items[] | select((.status.output.conflicts // []) | length > 0) | "\(.metadata.namespace)/\(.metadata.name)"'`. The list over-reports, since it includes identical writes. Give each such job's units disjoint output paths, or order the units that build on one another.
+  - **A job already running** keeps the folds it has taken. A conflict among them is reported ("found among folds already taken"), and every new fold is checked against all of them.
 - **Add a lifecycle rule to S3 buckets** that aborts incomplete multipart
   uploads (`AbortIncompleteMultipartUpload`, a day is plenty). Uploads are
   aborted when they fail, but one whose start was lost in transit can't be.

@@ -2456,14 +2456,39 @@ output as it stood, a file two units wrote alike, or one unit wrote twice,
 read as a removal. The changeset each fold appends to the chain is the one
 computed over the output, an ordinary changeset.
 
-Folds are kept in order and the later one stands. Where two units write one
-path differently the later fold's write is kept; where a fold removes a
-directory, or puts a file in its place, what another unit wrote under it
-goes with it. Nothing is merged silently, and neither is refused: both are
-reported in the job's status, which shows the last eight. The report covers
-the folds made since the manager started, because who wrote each file is
-kept in memory and not stored; a conflict with a fold made before a restart
-is not seen, nor is a directory another unit made and left empty.
+Parallel units' writes must commute. Two units are parallel when neither
+must succeed before the other: within a job, the unit graph (`After`, taken
+transitively); between jobs, `dependsOn`. A unit after another reads what
+that one wrote, and its write is simply the next state. Writes that can't
+be applied in either order to one result are a race, and "a race is an
+incorrectly defined job" (the maintainer, 2026-11-24): the fold that meets
+a parallel unit's write is refused. "Doesn't commute" is what core's
+three-way merge (`c4m.Merge`) reports as a conflict between the two units'
+results, plus two cases the merge does not see, each named with its
+reason: a difference in the executable bit (the merge compares content
+alone, and a view's C4 ID holds the bit), and a folder one unit removed
+against a write under it by the other (under the units' own changesets the
+order would decide). Writes alike, files beside each other in one folder,
+a folder both make, and a removal under a folder the other removed all
+commute and are not reported. A test pins the fold to the merge: for
+generated pairs, the fold refuses exactly when the merge reports a conflict
+or one of the two cases holds, in either order.
+
+A refused fold changes nothing in the output. The unit fails and is not
+retried, since a retry writes the same, and the job fails once its active
+units finish. Its status names the path, both units and what each did,
+symmetrically, and the refused unit's changeset and task record. The unit
+that folded first stays as it is: its fold was applied, and saying it failed
+would be inventing. What the refused unit made is kept, not thrown away:
+its changeset was stored when it was captured, nothing deletes from the
+project's store, and the index keeps each refusal (`Index.Refused`) with
+both C4 IDs, so a person can take the result and resolve it by hand. The
+failed job's output keeps the folds that were applied, as its record;
+nothing downstream runs on it. What each unit wrote is rebuilt from the
+fold log when the output is loaded, so a restart forgets nothing; a log
+that can't be replayed is said, and folds are then checked against those
+made since. Agent bundles on host runners are never captured, so their
+work reaches no fold.
 
 One changeset is refused: one that writes a directory by its C4 ID alone
 where a different directory already is. Replacing would drop what is there

@@ -836,7 +836,11 @@ type WorkOutput struct {
 	// touched the job.
 	// +optional
 	Record string `json:"record,omitempty"`
-	// Conflicts lists paths two units wrote (the later write is kept).
+	// Conflicts lists what the fold found between units, the last eight: a
+	// fold refused because two parallel units' writes did not commute (the
+	// job fails; it names the path, both units, and the refused unit's
+	// changeset and task record, which stay in the store), or such a
+	// conflict found among folds already taken.
 	// +optional
 	Conflicts []string `json:"conflicts,omitempty"`
 }
@@ -1421,7 +1425,8 @@ type WorkHoldWaiter struct {
 type WorkCause struct {
 	// Kind is exit (a unit's process failed), node (a node failed units
 	// up to the job's limit), verdict (a review reworked, escalated or
-	// failed units) or needs (units need information their brief lacked).
+	// failed units), needs (units need information their brief lacked) or
+	// conflict (a unit's writes did not commute with a parallel unit's).
 	Kind string `json:"kind"`
 	// Key names the cause within the job; it stays the same as the cause
 	// grows.
