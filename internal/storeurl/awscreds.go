@@ -260,21 +260,6 @@ func ValidRegion(r string) bool {
 	return true
 }
 
-// NoRedirects is cl (or a client with timeout) that never follows a
-// redirect: a 3xx is the answer. Following one would resend the web
-// identity token, a session token or a request body to wherever the
-// Location points, and would turn a PUT into a body-less GET.
-func NoRedirects(cl *http.Client, timeout time.Duration) *http.Client {
-	var c http.Client
-	if cl != nil {
-		c = *cl
-	} else {
-		c.Timeout = timeout
-	}
-	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &c
-}
-
 func (c *Chain) webIdentity(ctx context.Context, file, role string) (Credentials, error) {
 	// The token file is rotated by the kubelet; read it at every renewal.
 	tok, err := os.ReadFile(file)
@@ -304,7 +289,7 @@ func (c *Chain) webIdentity(ctx context.Context, file, role string) (Credentials
 		return Credentials{}, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := NoRedirects(c.Client, 30*time.Second).Do(req)
+	resp, err := noRedirects(c.Client, 30*time.Second).Do(req)
 	if err != nil {
 		return Credentials{}, fmt.Errorf("sts: %w", err)
 	}
@@ -343,7 +328,7 @@ func (c *Chain) instanceRole(ctx context.Context) (Credentials, error) {
 		base = "http://169.254.169.254"
 	}
 	base = strings.TrimSuffix(base, "/")
-	client := NoRedirects(c.IMDSClient, 2*time.Second)
+	client := noRedirects(c.IMDSClient, 2*time.Second)
 	call := func(method, path, token string) (string, error) {
 		req, err := http.NewRequestWithContext(ctx, method, base+path, nil)
 		if err != nil {

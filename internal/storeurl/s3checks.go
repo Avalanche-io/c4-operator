@@ -31,8 +31,10 @@ func (g awsHost) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // noRedirects is cl (or a client with timeout) that never follows a
 // redirect: a 3xx is the answer. Following one would resend a session
-// token or a request body to wherever the Location points, and would turn
-// a PUT into a body-less GET.
+// token, a web identity token or a request body to wherever the Location
+// points, and would turn a PUT into a body-less GET. The store's client
+// and the credential chain's (STS, the instance metadata service) both
+// use it.
 func noRedirects(cl *http.Client, timeout time.Duration) *http.Client {
 	var c http.Client
 	if cl != nil {
