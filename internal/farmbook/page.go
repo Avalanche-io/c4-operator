@@ -69,7 +69,8 @@ type PageEntry struct {
 	Binding *api.SignerBinding `json:"binding,omitempty"`
 	// Record is the control record a refused control entry cites, as
 	// stored, so a reader can verify who made the act: only on a refused
-	// control entry, and only when the store holds it.
+	// control entry, and only when it verifies as that entry's (never the
+	// bytes of whatever an entry not proven names).
 	Record json.RawMessage `json:"record,omitempty"`
 }
 

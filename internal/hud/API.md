@@ -806,9 +806,10 @@ answers `404`.
   the reason), with the segment that refused it. The page says nothing of who
   made one: a client verifies that itself. A people's entry is proven by the
   issuer's signature in it. A control entry is proven by `record`, the
-  control record it cites, given only on a refused control entry: it must
-  hash to the entry's `record`, verify as the HUD's for this farm, and name
-  the same act, subject, person and actor. One whose author is not proven
+  control record it cites, given only on a refused control entry and only
+  when it verifies as that entry's: it hashes to the entry's `record`,
+  verifies as the HUD's for this farm, and names the same act, subject,
+  person and actor. An entry not proven never comes with `record`. One whose author is not proven
   goes only to the person it names and the farm's admins; a proven one is
   shown as a sealed entry of its kind is. An entry the store doesn't hold is
   not listed (its refusal is in its segment). A client takes the page only

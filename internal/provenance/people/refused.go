@@ -82,7 +82,8 @@ func controlProven(farm string, roots *x509.CertPool, e *farmbook.Entry, record 
 // wrote, shown to the whole farm, reads as an accusation; a proven one as
 // a sealed entry of its kind is (a control entry to every reader, a
 // people's entry with its private part redacted). A refused control entry
-// carries the record it cites. An entry the store says it doesn't hold
+// carries the record it cites only when that record verifies as the
+// entry's (the entry is proven). An entry the store says it doesn't hold
 // is left out (its refusal is in its segment), and a record it doesn't
 // hold leaves its entry unproven, which it is. A read that fails any
 // other way fails the whole answer, marked farmbook.Unread, so the reader
@@ -119,6 +120,13 @@ func RefusedFor(ctx context.Context, st farmbook.Store, farm string, roots *x509
 		names, proven := RefusedBy(farm, roots, pe)
 		if !proven && !slices.ContainsFunc(names, sees) {
 			continue
+		}
+		if !proven {
+			// Its record field is whatever its writer chose: the bytes of
+			// whatever it names are no use to a reader (they didn't
+			// verify as its record here, and won't there) and not theirs
+			// to have.
+			pe.Record = nil
 		}
 		if proven && !control {
 			private, red, err := Private(ctx, st, raw, sees)
