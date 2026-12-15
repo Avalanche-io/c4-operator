@@ -164,6 +164,11 @@ func TestChainsReadByC4CLI(t *testing.T) {
 	if err != nil {
 		t.Skip("c4 is not on PATH")
 	}
+	// Name the c4 this ran with: its release decides how a chain is read
+	// (1.0.27 resolves an external base from the store), so a result is
+	// read beside it.
+	ver, _ := exec.Command(c4bin, "version").Output()
+	t.Logf("c4: %s %s", c4bin, strings.TrimSpace(strings.SplitN(string(ver), "\n", 2)[0]))
 	r := newPushRig(t)
 	// A symlink beside a file in a subdirectory: the case where a view's
 	// records once disagreed with c4m's nested ID.
