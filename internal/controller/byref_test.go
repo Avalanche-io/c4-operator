@@ -38,7 +38,7 @@ func TestAMaterializationOfAFolderByIDOverAnotherIsRefused(t *testing.T) {
 	if msg := readyMessage(m); !strings.Contains(msg, "x/") || !strings.Contains(msg, "by its C4 ID alone") {
 		t.Errorf("the refusal does not name x/: %q", msg)
 	}
-	if m.Status.ViewID != "" || m.Status.RootID != "" {
-		t.Errorf("resolved anyway: view %s, root %s", m.Status.ViewID, m.Status.RootID)
+	if m.Status.ViewID != "" {
+		t.Errorf("resolved anyway: view %s", m.Status.ViewID)
 	}
 }

@@ -123,7 +123,7 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	data, sourceID, err := LoadSource(ctx, r.Client, &mat)
 	if err != nil {
 		st.Phase = c4v1.PhasePending
-		setCond(st, mat.Generation, c4v1.ConditionResolved, false, "SourceUnavailable", err.Error())
+		clearResolution(st)
 		setCond(st, mat.Generation, c4v1.ConditionReady, false, "SourceUnavailable", err.Error())
 		return r.finish(ctx, orig, &mat, r.Retry)
 	}
@@ -132,6 +132,9 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{}, nil
 	}
 	st.ProjectGeneration = p.Generation
+	// From here this is a new resolution: nothing of an earlier one stays
+	// in the status, whatever this one reaches.
+	clearResolution(st)
 
 	include, err := view.NewFilter(mat.Spec.Include)
 	if err != nil {
@@ -142,7 +145,6 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return r.fail(ctx, orig, &mat, "StoreUnavailable", err, r.Retry)
 	}
 	var source *provenance.Verified
-	st.SourceRecord = ""
 	if rec := mat.Annotations[c4v1.AnnotationSourceRecord]; rec != "" {
 		if source, err = r.sourceRecord(ctx, store, p, rec, sourceID); err != nil {
 			return r.fail(ctx, orig, &mat, "SourceRecordInvalid", err, 0)
@@ -194,23 +196,18 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 			fmt.Errorf("nothing in granted tree %s under paths %v matches include %v", g.Tree, g.Paths, mat.Spec.Include), 0)
 	}
 	st.SourceID = sourceID.String()
-	st.RootID = res.RootID.String()
 	st.ViewID = v.ID.String()
-	st.Layers = st.Layers[:0]
 	for _, lv := range res.Chain {
 		st.Layers = append(st.Layers, lv.ID.String())
 	}
 	st.Files, st.Dirs, st.Bytes = t.Files, t.Dirs, t.Bytes
 	st.UniqueObjects, st.UniqueBytes = t.UniqueObjects, t.UniqueBytes
-	setCond(st, mat.Generation, c4v1.ConditionResolved, true, "Resolved",
-		fmt.Sprintf("%d files, %d unique objects, %d layers", t.Files, t.UniqueObjects, len(res.Chain)))
 
 	missing, err := r.preflight(ctx, store, v)
 	if err != nil {
 		return r.fail(ctx, orig, &mat, "StoreUnavailable", err, r.Retry)
 	}
 	st.Missing = int64(len(missing))
-	st.MissingPaths = nil
 	logger.Info("resolved", "project", p.Name, "view", st.ViewID, "files", t.Files, "uniqueBytes", t.UniqueBytes,
 		"layers", len(res.Chain), "missing", len(missing), "took", time.Since(start).String())
 	st.ObservedGeneration = mat.Generation
@@ -218,7 +215,6 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		st.MissingPaths = samplePaths(v, missing, 10)
 		msg := fmt.Sprintf("%d of %d objects are not in the store, e.g. %s", len(missing), t.UniqueObjects, st.MissingPaths[0])
 		st.Phase = c4v1.PhaseFailed
-		setCond(st, mat.Generation, c4v1.ConditionContentAvailable, false, "ContentMissing", msg)
 		setCond(st, mat.Generation, c4v1.ConditionReady, false, "ContentMissing", msg)
 		return r.finish(ctx, orig, &mat, r.Retry)
 	}
@@ -227,7 +223,6 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	if err := publishRecords(ctx, store, res.Chain); err != nil {
 		return r.fail(ctx, orig, &mat, "StoreUnavailable", fmt.Errorf("publish records: %w", err), r.Retry)
 	}
-	st.Record = ""
 	if r.Signer != nil {
 		id, err := r.signResolution(ctx, store, p, &mat, sourceID, g, v, t, res, source)
 		if err != nil {
@@ -236,7 +231,6 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		st.Record = id
 	}
 	st.Phase = c4v1.PhaseReady
-	setCond(st, mat.Generation, c4v1.ConditionContentAvailable, true, "AllPresent", "every object is in the store")
 	setCond(st, mat.Generation, c4v1.ConditionReady, true, "Ready", "pods may mount view "+st.ViewID)
 	return r.finish(ctx, orig, &mat, 0)
 }
@@ -349,16 +343,32 @@ func (r *MaterializationReconciler) fail(ctx context.Context, orig, mat *c4v1.Ma
 	st := &mat.Status
 	st.Phase = c4v1.PhaseFailed
 	st.ObservedGeneration = mat.Generation
-	setCond(st, mat.Generation, c4v1.ConditionResolved, false, reason, err.Error())
+	clearResolution(st)
 	setCond(st, mat.Generation, c4v1.ConditionReady, false, reason, err.Error())
 	return r.finish(ctx, orig, mat, retry)
 }
 
 func (r *MaterializationReconciler) finish(ctx context.Context, orig, mat *c4v1.Materialization, retry time.Duration) (ctrl.Result, error) {
+	// Conditions an earlier version kept beside Ready, which nothing read
+	// and which could stay true for a resolution that failed: a stored
+	// Materialization loses them at its next status write.
+	meta.RemoveStatusCondition(&mat.Status.Conditions, "Resolved")
+	meta.RemoveStatusCondition(&mat.Status.Conditions, "ContentAvailable")
 	if err := r.Status().Patch(ctx, mat, client.MergeFrom(orig)); err != nil {
 		return ctrl.Result{}, err
 	}
 	return ctrl.Result{RequeueAfter: retry}, nil
+}
+
+// clearResolution empties the fields that belong to one resolution: its
+// source, view, layers, counts, missing objects and records. A
+// resolution writes them; one that ends before Ready, or a source that
+// can't be read, leaves none of an earlier one's.
+func clearResolution(st *c4v1.MaterializationStatus) {
+	st.SourceID, st.ViewID, st.Layers = "", "", nil
+	st.Files, st.Dirs, st.Bytes, st.UniqueObjects, st.UniqueBytes = 0, 0, 0, 0, 0
+	st.Missing, st.MissingPaths = 0, nil
+	st.Record, st.SourceRecord = "", ""
 }
 
 func setCond(st *c4v1.MaterializationStatus, gen int64, typ string, ok bool, reason, msg string) {

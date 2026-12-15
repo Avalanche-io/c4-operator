@@ -127,7 +127,10 @@ spec:
           status:
             description: |-
               MaterializationStatus is written by the controller only, once per
-              generation. Per-node behavior is exported as metrics, not here.
+              generation. Per-node behavior is exported as metrics, not here. The
+              fields from SourceID to SourceRecord belong to one resolution: written
+              together by it, and empty when the latest one ended before reaching a
+              view or the source couldn't be read.
             properties:
               bytes:
                 format: int64
@@ -232,13 +235,6 @@ spec:
                   Record is the C4 ID of the resolution record the controller signed:
                   which view this resolved to, under which grant, with every object
                   present (DESIGN.md section 9.2).
-                type: string
-              rootID:
-                description: |-
-                  RootID is the description's C4 ID: the ID of its root listing, each
-                  top-level line as stated (for a changeset, the state it resolves to),
-                  which is what `c4 id -q` reports unless a top-level directory's line
-                  is stale or null where its listed children would derive it.
                 type: string
               sourceID:
                 description: SourceID identifies the exact description resolved.

@@ -114,15 +114,18 @@ const (
 	PhaseFailed  = "Failed"
 )
 
-// Condition types.
-const (
-	ConditionResolved         = "Resolved"
-	ConditionContentAvailable = "ContentAvailable"
-	ConditionReady            = "Ready"
-)
+// The one condition type. Its reason says why a Materialization is not
+// ready: SourceUnavailable or ResolveFailed when its source didn't resolve,
+// ContentMissing when the store lacks objects of the view, and others
+// (NoProject, NotGranted, InvalidInclude, StoreUnavailable,
+// SourceRecordInvalid, SigningFailed).
+const ConditionReady = "Ready"
 
 // MaterializationStatus is written by the controller only, once per
-// generation. Per-node behavior is exported as metrics, not here.
+// generation. Per-node behavior is exported as metrics, not here. The
+// fields from SourceID to SourceRecord belong to one resolution: written
+// together by it, and empty when the latest one ended before reaching a
+// view or the source couldn't be read.
 type MaterializationStatus struct {
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
@@ -139,12 +142,6 @@ type MaterializationStatus struct {
 	// SourceID identifies the exact description resolved.
 	// +optional
 	SourceID string `json:"sourceID,omitempty"`
-	// RootID is the description's C4 ID: the ID of its root listing, each
-	// top-level line as stated (for a changeset, the state it resolves to),
-	// which is what `c4 id -q` reports unless a top-level directory's line
-	// is stale or null where its listed children would derive it.
-	// +optional
-	RootID string `json:"rootID,omitempty"`
 	// ViewID is the ID of the tree pods see.
 	// +optional
 	ViewID string `json:"viewID,omitempty"`

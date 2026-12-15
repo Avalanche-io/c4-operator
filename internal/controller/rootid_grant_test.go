@@ -10,8 +10,9 @@ import (
 
 // A project that grants the view a changeset makes may materialize that
 // changeset, with or without an include that does not reach the changed
-// path: grant lookup finds the grant by the resolution's RootID, which is
-// that view's ID whatever the filter.
+// path: grant lookup finds the grant by the view the changeset makes,
+// whatever the filter. Reaching Ready under a grant that names only that
+// view is the check.
 func TestGrantByTheViewAChangesetMakes(t *testing.T) {
 	st := newStore(t)
 	v := st.ingest(t, show("rootid"))
@@ -38,13 +39,7 @@ func TestGrantByTheViewAChangesetMakes(t *testing.T) {
 	ns := newNamespace(t, "rootid")
 	putProject(t, ns, []string{ns}, st, c4v1.ScopeGrants, []c4v1.Grant{{Tree: applied.ID.String()}})
 	putMat(t, ns, "whole", byID(csID))
-	m := waitMat(t, ns, "whole", c4v1.PhaseReady, "Ready")
-	if m.Status.RootID != applied.ID.String() {
-		t.Errorf("no include: status.rootID %s, the view the changeset makes %s", m.Status.RootID, applied.ID)
-	}
+	waitMat(t, ns, "whole", c4v1.PhaseReady, "Ready")
 	putMat(t, ns, "editorial", byID(csID), "editorial/")
-	m = waitMat(t, ns, "editorial", c4v1.PhaseReady, "Ready")
-	if m.Status.RootID != applied.ID.String() {
-		t.Errorf("include editorial/: status.rootID %s, the view the changeset makes %s", m.Status.RootID, applied.ID)
-	}
+	waitMat(t, ns, "editorial", c4v1.PhaseReady, "Ready")
 }
