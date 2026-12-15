@@ -40,6 +40,19 @@ type EnrollOffer struct {
 
 // OfferMachine posts a machine's enrollment offer to the HUD, as its
 // runner (token: its HUD token; key, when given, its runner key, which
+
+// readAnswer reads the body of the farm's answer, at most limit bytes.
+// A read that fails comes back as itself (with what arrived): a body cut
+// short by the caller's deadline is that deadline, never a JSON error
+// about the part that arrived.
+func readAnswer(resp *http.Response, limit int64) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+	if err != nil {
+		return b, fmt.Errorf("the farm's answer, cut short: %w", err)
+	}
+	return b, nil
+}
+
 // signs the offer), naming the holder whose sign-in it uses.
 func OfferMachine(ctx context.Context, hc *http.Client, hud, token string, key *provenance.Signer, node, holder string) (EnrollOffer, error) {
 	body, _ := json.Marshal(map[string]string{"holder": holder})
@@ -65,9 +78,12 @@ func OfferMachine(ctx context.Context, hc *http.Client, hud, token string, key *
 		return EnrollOffer{}, err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	b, rerr := readAnswer(resp, 64<<10)
 	if resp.StatusCode != http.StatusOK {
 		return EnrollOffer{}, fmt.Errorf("the farm refused this machine's offer: %s: %s", resp.Status, strings.TrimSpace(string(b)))
+	}
+	if rerr != nil {
+		return EnrollOffer{}, fmt.Errorf("this machine's offer: %w", rerr)
 	}
 	var o EnrollOffer
 	if err := json.Unmarshal(b, &o); err != nil {

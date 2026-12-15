@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -90,9 +89,12 @@ func (r *Runner) postObserved(ctx context.Context) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	b, rerr := readAnswer(resp, 64<<10)
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("the farm refused this machine's sessions: %s: %s", resp.Status, strings.TrimSpace(string(b)))
+	}
+	if rerr != nil {
+		return fmt.Errorf("this machine's sessions: %w", rerr)
 	}
 	var ans struct {
 		ShownTo []string `json:"shownTo"`

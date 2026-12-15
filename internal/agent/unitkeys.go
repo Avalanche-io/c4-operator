@@ -8,7 +8,6 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -146,9 +145,12 @@ func (r *Runner) certifyUnit(ctx context.Context, p *corev1.Pod, u UnitDirs) err
 		return err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	b, rerr := readAnswer(resp, 64<<10)
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("the farm: %s: %s", resp.Status, strings.TrimSpace(string(b)))
+	}
+	if rerr != nil {
+		return fmt.Errorf("the unit's certificate: %w", rerr)
 	}
 	var out struct {
 		Chain [][]byte `json:"chain"`

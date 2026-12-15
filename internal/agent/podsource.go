@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -80,9 +79,12 @@ func (r *Runner) ownPods(ctx context.Context) ([]corev1.Pod, error) {
 		return nil, fmt.Errorf("this machine's pods from the farm: %w", err)
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	b, rerr := readAnswer(resp, 64<<20)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("this machine's pods from the farm: %s: %s", resp.Status, strings.TrimSpace(string(b)))
+	}
+	if rerr != nil {
+		return nil, fmt.Errorf("this machine's pods from the farm: %w", rerr)
 	}
 	var body struct {
 		Pods []struct {

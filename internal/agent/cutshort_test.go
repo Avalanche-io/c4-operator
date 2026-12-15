@@ -35,6 +35,16 @@ func TestAnAnswerCutShortIsTheDeadlineThatCutIt(t *testing.T) {
 			_, err := r.ownPods(ctx)
 			return err
 		},
+		"the read itself": func(ctx context.Context) error {
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+			resp, err := srv.Client().Do(req)
+			if err != nil {
+				return err
+			}
+			defer resp.Body.Close()
+			_, err = readAnswer(resp, 64<<10)
+			return err
+		},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		err := call(ctx)
