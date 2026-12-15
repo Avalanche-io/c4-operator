@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -156,7 +157,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return fmt.Errorf("the HUD at %s is unreachable: %w", c.Base, err)
+		return notAnswered("the HUD at "+c.Base, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
@@ -248,4 +249,17 @@ func (c *Client) token() string {
 		}
 	}
 	return c.Token
+}
+
+// notAnswered says why a request to who failed: the caller's own deadline
+// or cancellation ended it, or nothing could be reached; "unreachable"
+// only for the last. The error keeps its cause.
+func notAnswered(who string, err error) error {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("%s did not answer in the time the caller allowed: %w", who, err)
+	case errors.Is(err, context.Canceled):
+		return fmt.Errorf("%s was asked and the caller cancelled before it answered: %w", who, err)
+	}
+	return fmt.Errorf("%s is unreachable: %w", who, err)
 }

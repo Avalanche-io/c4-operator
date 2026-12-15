@@ -210,7 +210,7 @@ func (c *Client) issuer(ctx context.Context, method, path string, body, out any)
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return fmt.Errorf("the people's issuer at %s is unreachable: %w", c.Base, err)
+		return notAnswered("the people's issuer at "+c.Base, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))

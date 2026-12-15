@@ -104,7 +104,7 @@ func (c *Client) requestAt(ctx context.Context, prefix, method, path string, bod
 	c.headers(req, ctype)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("the farm at %s is unreachable: %w", c.Base, err)
+		return nil, notAnswered("the farm at "+c.Base, err)
 	}
 	return resp, nil
 }
@@ -268,4 +268,18 @@ func (c *Client) Web(route string, query url.Values) string {
 		u += "#/" + strings.TrimPrefix(route, "#/")
 	}
 	return u
+}
+
+// notAnswered says why a request to who failed: the caller's own deadline
+// or cancellation ended it, or nothing could be reached. "Unreachable" is
+// said only of the last, since a person reading it checks their network.
+// The error keeps its cause.
+func notAnswered(who string, err error) error {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("%s did not answer in the time the caller allowed: %w", who, err)
+	case errors.Is(err, context.Canceled):
+		return fmt.Errorf("%s was asked and the caller cancelled before it answered: %w", who, err)
+	}
+	return fmt.Errorf("%s is unreachable: %w", who, err)
 }

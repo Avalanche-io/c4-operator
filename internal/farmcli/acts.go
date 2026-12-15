@@ -258,7 +258,7 @@ func (c *Client) send(ctx context.Context, prefix, method, path string, body []b
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("the farm at %s is unreachable: %w", c.Base, err)
+		return notAnswered("the farm at "+c.Base, err)
 	}
 	defer resp.Body.Close()
 	return answer(resp, out, also)
