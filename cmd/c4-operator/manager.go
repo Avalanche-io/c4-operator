@@ -161,6 +161,11 @@ func runManager(args []string) error {
 	if err != nil {
 		return err
 	}
+	// Only as the identity its admission policies trust: as anyone else
+	// its own writes would be refused, quietly, at run time.
+	if err := checkManagerIdentity(ctx, kube); err != nil {
+		return err
+	}
 	// Every component that decides something signs it as itself
 	// (DESIGN.md section 9.2).
 	sig := &signing{}
@@ -349,8 +354,7 @@ func runManager(args []string) error {
 	// The manager creates WorkJobs for signed-in HUD and MCP users and for
 	// bundles, and names their owner; everyone else is stamped with their
 	// own name, on jobs and on bundles alike.
-	self := "system:serviceaccount:" + *namespace + ":" + env("POD_SERVICE_ACCOUNT", "c4-manager")
-	owner := &webhook.Admission{Handler: &c4webhook.Owner{Delegates: []string{self}}}
+	owner := &webhook.Admission{Handler: &c4webhook.Owner{Delegates: []string{c4v1.ManagerIdentity}}}
 	mgr.GetWebhookServer().Register("/mutate-workjob", owner)
 	mgr.GetWebhookServer().Register("/mutate-agentbundle", owner)
 	mgr.GetWebhookServer().Register("/mutate-credentiallease", owner)

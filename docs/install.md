@@ -22,6 +22,8 @@ page is for a cluster of your own.
 
 ## Install a release
 
+The operator installs in namespace `c4-system`, its manager as service account `c4-manager`: that is the one identity its admission policies trust for the manager's own writes, and the manager refuses to start as any other.
+
 Each release attaches one manifest with the CRDs, the operator and its
 RBAC, pointing at the release's image on GHCR:
 
