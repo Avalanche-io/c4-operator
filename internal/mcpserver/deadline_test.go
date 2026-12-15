@@ -27,8 +27,8 @@ func TestACallersDeadlineDuringARequestIsADeadline(t *testing.T) {
 		do    func(context.Context) error
 		words string
 	}{
-		"the HUD":             {func(ctx context.Context) error { return c.do(ctx, http.MethodGet, "/x", nil, nil) }, "the HUD at " + srv.URL + " is unreachable: "},
-		"the people's issuer": {func(ctx context.Context) error { return c.issuer(ctx, http.MethodGet, "/x", nil, nil) }, "the people's issuer at " + srv.URL + " is unreachable: "},
+		"the HUD":             {func(ctx context.Context) error { return c.do(ctx, http.MethodGet, "/x", nil, nil) }, "the HUD at " + srv.URL + " did not answer in the time the caller allowed: "},
+		"the people's issuer": {func(ctx context.Context) error { return c.issuer(ctx, http.MethodGet, "/x", nil, nil) }, "the people's issuer at " + srv.URL + " did not answer in the time the caller allowed: "},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		err := call.do(ctx)

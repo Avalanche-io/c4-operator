@@ -43,7 +43,7 @@ func TestACallersDeadlineDuringARequestIsADeadline(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("%s: %v, want a context.DeadlineExceeded", name, err)
 		}
-		if err == nil || !strings.HasPrefix(err.Error(), "the farm at "+srv.URL+" is unreachable: ") {
+		if err == nil || !strings.HasPrefix(err.Error(), "the farm at "+srv.URL+" did not answer in the time the caller allowed: ") {
 			t.Errorf("%s: the words changed: %v", name, err)
 		}
 	}
