@@ -119,3 +119,27 @@ func endRunning(t *testing.T, q *Queue, now *time.Time, ns, name string, phase c
 	tick(t, q)
 	return get(t, ns, name)
 }
+
+// A job stored before a succeeded unit's view was spent at success (its
+// status still names the view) is read back by a fresh queue with the view
+// spent: a requeue of the finished unit runs from the job's view.
+func TestAStoredSucceededUnitsResumeViewIsSpentAtLoad(t *testing.T) {
+	ns, q, now := yieldThenResume(t, "stored", 2)
+	j := endRunning(t, q, now, ns, "stored", corev1.PodSucceeded, map[string]string{c4v1.AnnotationOutputTree: resumeV1})
+	if j.Status.Phase != "Succeeded" {
+		t.Fatalf("phase %s", j.Status.Phase)
+	}
+	// As an earlier version stored it: the succeeded unit's view still there.
+	j.Status.Resume = map[string]string{"0": resumeV1}
+	if err := k8s.Status().Update(context.Background(), j); err != nil {
+		t.Fatal(err)
+	}
+	q2 := &Queue{Client: k8s, Policy: q.Policy, Cfg: q.Cfg, Log: q.Log, Now: q.Now, Stores: q.Stores}
+	tick(t, q2)
+	annotate(t, get(t, ns, "stored"), c4v1.AnnotationRequeue, "r1:0")
+	tick(t, q2)
+	tick(t, q2)
+	if attempt, rv, mounts, ok := resumeMounts(t, ns, "stored"); !ok || mounts || rv != "" {
+		t.Fatalf("a requeued unit a stored status said had succeeded: released %v, attempt %s, mounts the resume view %v, C4_RESUME_VIEW %q", ok, attempt, mounts, rv)
+	}
+}
