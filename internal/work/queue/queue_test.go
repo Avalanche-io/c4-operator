@@ -301,8 +301,15 @@ func TestHoldReleasesNothing(t *testing.T) {
 	if n := len(unitPods(t, ns, "held")); n != 0 {
 		t.Fatalf("a held job released %d units", n)
 	}
-	if st := get(t, ns, "held").Status; st.Phase != "Held" || st.Units.Held != 4 {
+	st := get(t, ns, "held").Status
+	if st.Phase != "Held" || st.Units.Held != 4 {
 		t.Fatalf("held job status %s %+v", st.Phase, st.Units)
+	}
+	// Each unit's state says the same as the counts (the API's
+	// unitStates.held, which the console's job view draws from), as a
+	// blocked job's does.
+	if st.UnitStates["held"] != "0-3" || st.UnitStates["queued"] != "" || st.Units.Queued != 0 {
+		t.Fatalf("held job: counts %+v, but unitStates %v", st.Units, st.UnitStates)
 	}
 }
 
