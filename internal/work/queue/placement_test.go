@@ -101,10 +101,7 @@ func TestPlacementStagesInputs(t *testing.T) {
 	if err := k8s.Create(ctx, m); err != nil {
 		t.Fatal(err)
 	}
-	m.Status.ViewID = "c4platesview"
-	if err := k8s.Status().Update(ctx, m); err != nil {
-		t.Fatal(err)
-	}
+	resolvedAs(t, ns, "plates", "c4platesview")
 	pr := &c4v1.Project{ObjectMeta: metav1.ObjectMeta{Name: "show-" + ns}, Spec: c4v1.ProjectSpec{Namespaces: []string{ns},
 		Store: c4v1.ProjectStore{Shards: []c4v1.StoreShard{{Name: "s0", URL: "file:///tmp/none"}}},
 		Work:  &c4v1.ProjectWork{BurstBudgetPerDay: "500", LateCostPerHour: "300"}}}

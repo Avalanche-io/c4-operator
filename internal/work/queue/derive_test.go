@@ -35,10 +35,7 @@ func derivationFarm(t *testing.T, sealed bool) (string, *Queue, *time.Time) {
 	if err := k8s.Create(ctx, m); err != nil {
 		t.Fatal(err)
 	}
-	m.Status.ViewID = "c4platesview"
-	if err := k8s.Status().Update(ctx, m); err != nil {
-		t.Fatal(err)
-	}
+	resolvedAs(t, ns, "plates", "c4platesview")
 	if sealed {
 		np := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "deny-egress"},
 			Spec: networkingv1.NetworkPolicySpec{PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeEgress}}}

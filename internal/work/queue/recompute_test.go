@@ -28,14 +28,7 @@ func TestRecomputeRerunsTheProducingUnit(t *testing.T) {
 	ctx := context.Background()
 	// A view ID a Materialization's source accepts.
 	plates := c4.Identify(strings.NewReader("plates view")).String()
-	var m c4v1.Materialization
-	if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "plates"}, &m); err != nil {
-		t.Fatal(err)
-	}
-	m.Status.ViewID = plates
-	if err := k8s.Status().Update(ctx, &m); err != nil {
-		t.Fatal(err)
-	}
+	resolvedAs(t, ns, "plates", plates)
 	out := func(i int) string { return "c4fx" + string(rune('a'+i)) }
 	if err := k8s.Create(ctx, exactJob(ns, "sh310", *now)); err != nil {
 		t.Fatal(err)
@@ -94,10 +87,7 @@ func TestRecomputeRerunsTheProducingUnit(t *testing.T) {
 	if in.Spec.Source.ID != plates || len(in.OwnerReferences) != 1 || in.OwnerReferences[0].Name != rc.Name {
 		t.Fatalf("pinned input %+v %+v", in.Spec.Source, in.OwnerReferences)
 	}
-	in.Status.ViewID = plates
-	if err := k8s.Status().Update(ctx, &in); err != nil {
-		t.Fatal(err)
-	}
+	resolvedAs(t, ns, in.Name, plates)
 
 	// It plans the one unit, with the same process.
 	tick(t, q)
