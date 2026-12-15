@@ -1,8 +1,12 @@
 package people
 
 import (
+	"context"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Avalanche-io/c4-operator/internal/farmbook"
@@ -69,4 +73,64 @@ func controlProven(farm string, roots *x509.CertPool, e *farmbook.Entry, record 
 		return false
 	}
 	return want.Act == e.Act && want.Subject == e.Subject && want.Person == e.Person && want.By == e.By
+}
+
+// RefusedFor is a farm book page's refused entries, read from the book's
+// store, as a reader who sees those sees returns true for may see them
+// (the HUD's GET /book/farm): one whose author is not proven (RefusedBy)
+// only to a person it names and the farm's admins, since a name someone
+// wrote, shown to the whole farm, reads as an accusation; a proven one as
+// a sealed entry of its kind is (a control entry to every reader, a
+// people's entry with its private part redacted). A refused control entry
+// carries the record it cites. An entry the store says it doesn't hold
+// is left out (its refusal is in its segment), and a record it doesn't
+// hold leaves its entry unproven, which it is. A read that fails any
+// other way fails the whole answer, marked farmbook.Unread, so the reader
+// reads again: left out or read as unproven, it would be told wrongly for
+// good, since a client hears of a segment's refusals once. The store is
+// read at most three times per refused entry, within the page's limit.
+func RefusedFor(ctx context.Context, st farmbook.Store, farm string, roots *x509.CertPool, refused []farmbook.PageEntry, sees func(string) bool) ([]farmbook.PageEntry, error) {
+	absent := func(err error) bool { return errors.Is(err, farmbook.ErrNotFound) || errors.Is(err, ErrNotFound) }
+	out := []farmbook.PageEntry{}
+	for _, pe := range refused {
+		raw, err := st.Get(ctx, pe.ID)
+		if absent(err) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("refused entry %.16s: %w", pe.ID, unread(err))
+		}
+		pe.Entry = raw
+		var head struct {
+			Kind   string `json:"kind"`
+			Record string `json:"record"`
+		}
+		json.Unmarshal(raw, &head)
+		control := head.Kind == farmbook.KindControl
+		if control && head.Record != "" {
+			rec, err := st.Get(ctx, head.Record)
+			switch {
+			case err == nil:
+				pe.Record = rec
+			case !absent(err):
+				return nil, fmt.Errorf("the record refused entry %.16s cites: %w", pe.ID, unread(err))
+			}
+		}
+		names, proven := RefusedBy(farm, roots, pe)
+		if !proven && !slices.ContainsFunc(names, sees) {
+			continue
+		}
+		if proven && !control {
+			private, red, err := Private(ctx, st, raw, sees)
+			if err != nil {
+				return nil, fmt.Errorf("refused entry %.16s: %w", pe.ID, unread(err))
+			}
+			if slices.Contains(red, farmbook.RedactedEntry) {
+				continue
+			}
+			pe.Private, pe.Redacted = private, red
+		}
+		out = append(out, pe)
+	}
+	return out, nil
 }
