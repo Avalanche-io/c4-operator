@@ -338,11 +338,14 @@ type jobMem struct {
 	interruptions  []interruptRec
 	interruptCount int
 	succeeded      map[int]bool
-	failed         map[int]bool
-	attempts       map[int]int // attempts made, including the running one
-	millis         map[int]int64
-	out            *output
-	foldedPod      map[types.UID]bool
+	// foldBase is each requeued unit's fold count at its requeue (-1: it
+	// could not be read): the no-output rule counts folds since (nooutput.go).
+	foldBase  map[int]int
+	failed    map[int]bool
+	attempts  map[int]int // attempts made, including the running one
+	millis    map[int]int64
+	out       *output
+	foldedPod map[types.UID]bool
 	// causes are the job's failures and flags by cause (causes.go).
 	causes        map[string]*causeRec
 	causesDropped int
@@ -950,6 +953,17 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 			delete(m.ended, i)
 			m.forgetAcks(i)
 			m.attempts[i] = 0
+			// What the unit produced before is the work asked for again:
+			// the no-output rule counts its folds from here (nooutput.go),
+			// or not at all if the count can't be read now.
+			base := -1
+			if n, known, _ := q.unitFolds(ctx, v, i); known {
+				base = n
+			}
+			if m.foldBase == nil {
+				m.foldBase = map[int]int{}
+			}
+			m.foldBase[i] = base
 		}
 		// Work run again is reviewed again: the job's review reopens,
 		// so an earlier approval does not pass the new work.
@@ -1213,6 +1227,20 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 				delete(m.yieldAsked, idx)
 				v.done = append(v.done, p)
 				continue
+			}
+			if capture && !m.succeeded[idx] {
+				// A captured unit that exits 0 having produced nothing at
+				// all has failed (nooutput.go).
+				nothing, wait := q.producedNothing(ctx, v, idx, p)
+				if wait {
+					v.finishing[idx] = true
+					continue
+				}
+				if nothing {
+					m.noOutput(v.job, idx, p, finishOf(p, now), retries)
+					v.done = append(v.done, p)
+					continue
+				}
 			}
 			vid, vdoc, ok := q.verdictOf(ctx, v, p)
 			if !ok {

@@ -27,8 +27,12 @@ const (
 	// AnnotationOutputChangeset is the ID of the changeset c4m (parent
 	// view ID on the first line, then the changed entries).
 	AnnotationOutputChangeset = "c4.avalanche.io/output-changeset"
-	// AnnotationOutputChanges summarizes the changeset:
-	// "added=N modified=N deleted=N bytes=N".
+	// AnnotationOutputChanges summarizes the capture:
+	// "added=N modified=N deleted=N bytes=N reused=N", reused counting files
+	// rewritten with the bytes they had. A captured unit that exits 0 with
+	// no changeset, reused=0 and no control output has produced nothing,
+	// and fails (the queue's no-output rule); one whose node does not say
+	// reused is not judged.
 	AnnotationOutputChanges = "c4.avalanche.io/output-changes"
 	// AnnotationOutputProvenance is the C4 ID of the signed task record
 	// (a DSSE envelope) the node daemon made for the capture.

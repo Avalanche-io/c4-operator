@@ -430,9 +430,12 @@ func upload(ctx context.Context, in Input, changed map[c4.ID]bool, paths map[c4.
 // AnnotationValues renders a result as the values of the pod annotations
 // output-tree, output-changeset and output-changes.
 func (r *Result) AnnotationValues() (tree, changeset, changes string) {
+	// reused (files rewritten with the bytes they had) is said with the
+	// rest: with no changeset it is what tells a unit that rewrote its
+	// output from one that wrote nothing (the queue's no-output rule).
 	if r.Changeset.IsNil() {
-		return r.Output.String(), "", "added=0 modified=0 deleted=0 bytes=0"
+		return r.Output.String(), "", fmt.Sprintf("added=0 modified=0 deleted=0 bytes=0 reused=%d", r.Reused)
 	}
 	return r.Output.String(), r.Changeset.String(),
-		fmt.Sprintf("added=%d modified=%d deleted=%d bytes=%d", r.Added, r.Modified, r.Deleted, r.Bytes)
+		fmt.Sprintf("added=%d modified=%d deleted=%d bytes=%d reused=%d", r.Added, r.Modified, r.Deleted, r.Bytes, r.Reused)
 }

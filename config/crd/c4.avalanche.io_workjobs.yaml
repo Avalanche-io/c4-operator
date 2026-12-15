@@ -524,8 +524,9 @@ spec:
                       description: |-
                         Kind is exit (a unit's process failed), node (a node failed units
                         up to the job's limit), verdict (a review reworked, escalated or
-                        failed units), needs (units need information their brief lacked) or
-                        conflict (a unit's writes did not commute with a parallel unit's).
+                        failed units), needs (units need information their brief lacked),
+                        conflict (a unit's writes did not commute with a parallel unit's) or
+                        output (NoOutput: a captured unit exited 0 having produced nothing).
                       type: string
                     last:
                       format: date-time

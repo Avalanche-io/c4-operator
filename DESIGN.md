@@ -925,7 +925,11 @@ It:
 6. records the result on the pod as annotations,
    `c4.avalanche.io/output-tree`, `c4.avalanche.io/output-changeset` and
    `c4.avalanche.io/output-changes` (`added=N modified=N deleted=N
-   bytes=N`), and as metrics.
+   bytes=N reused=N`, reused counting files rewritten with the bytes they
+   had), and as metrics. A captured unit that exits 0 having produced
+   nothing at all (no fold since its release, no changeset, `reused=0` and
+   no control output in `.c4/`) has failed: an attempt with the reason
+   `NoOutput`, retried within the job's budget.
 
 With `capture: live`, the same walk runs while the pod runs and seals
 checkpoints into the unit's output chain (section 2.5); the capture at
