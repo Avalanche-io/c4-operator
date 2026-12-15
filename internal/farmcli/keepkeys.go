@@ -86,7 +86,7 @@ func KeepKeys(ctx context.Context, c *Client, a KeepArgs) {
 			say("touch key you have no touch key, and its window closed at %s: the acts that need a touch can't be confirmed on this farm; c4 farm touch-key --reopen, at a terminal, opens a fresh one\n", until.Local().Format("Jan 2 15:04"))
 		}
 	}
-	ns, err := NewDevices(ctx, c, a.Store, cfg)
+	ns, acts, err := Notices(ctx, c, a.Store, cfg)
 	switch {
 	case errors.Is(err, ErrIndexRollback):
 		say("devices   %v: the farm may be hiding a device of yours; ask its admin, and trust no new device until it is explained\n", err)
@@ -98,6 +98,9 @@ func KeepKeys(ctx context.Context, c *Client, a KeepArgs) {
 	}
 	for _, n := range ns {
 		say("devices   %s\n", n)
+	}
+	for _, a := range acts {
+		say("acts      %s\n", a)
 	}
 }
 

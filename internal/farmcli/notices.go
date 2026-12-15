@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -139,17 +141,28 @@ var ErrIndexRollback = errors.New("the farm's people index goes back from what t
 // stopped and returns the person's devices booked since. The first run
 // reads it all, and reports only devices enrolled after this machine's own.
 func NewDevices(ctx context.Context, c *Client, st keystore.Store, cfg *people.Config) ([]DeviceNotice, error) {
+	devs, _, err := Notices(ctx, c, st, cfg)
+	return devs, err
+}
+
+// Notices is NewDevices, and the lines this machine's person is told
+// about acts in their name the farm book refused since: each proven one
+// ("your …"), and the ones not proven to be theirs counted in one line,
+// since anyone who could forge one could forge many. Who made each act is
+// verified here from the page's bytes (people.RefusedBy), never taken from
+// the farm.
+func Notices(ctx context.Context, c *Client, st keystore.Store, cfg *people.Config) ([]DeviceNotice, []string, error) {
 	mine, err := LoadCert(st, keystore.Device)
 	if err != nil || mine == nil {
-		return nil, err
+		return nil, nil, err
 	}
 	roots, err := farmRoots(mine, cfg.Farm)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	w, err := loadWatch(st)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	first := w == nil
 	if first {
@@ -162,13 +175,14 @@ func NewDevices(ctx context.Context, c *Client, st keystore.Store, cfg *people.C
 		w.Seen = map[string]bool{}
 	}
 	var entries []*people.Entry
+	var refused []refusedAct
 	if cfg.Order == people.OrderBook {
-		entries, err = readBook(ctx, c, roots, cfg.Farm, w)
+		entries, refused, err = readBook(ctx, c, roots, cfg.Farm, w)
 	} else {
 		entries, err = readIndex(ctx, c, roots, cfg.Farm, w)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	person := strings.TrimPrefix(mine.Identity, provenance.IdentityBase+"user/")
 	var out []DeviceNotice
@@ -199,7 +213,7 @@ func NewDevices(ctx context.Context, c *Client, st keystore.Store, cfg *people.C
 			}
 		}
 	}
-	return out, saveWatch(st, w)
+	return out, refusedLines(cfg.Farm, roots, person, refused), saveWatch(st, w)
 }
 
 // readIndex reads the people's own index from where this machine stopped:
@@ -271,19 +285,25 @@ type rawEntries struct {
 // farm's, following the last by number, link and time, every entry the
 // one its segment seals and hashing to its ID. It returns the people's
 // entries the book sealed since; pending ones count once sealed.
-func readBook(ctx context.Context, c *Client, roots *x509.CertPool, farm string, w *indexWatch) ([]*people.Entry, error) {
+func readBook(ctx context.Context, c *Client, roots *x509.CertPool, farm string, w *indexWatch) ([]*people.Entry, []refusedAct, error) {
 	var out []*people.Entry
+	var refused []refusedAct
 	for {
 		var p farmbook.Page
 		if err := c.Do(ctx, http.MethodGet, "/book/farm?since="+strconv.FormatInt(w.Book.Position, 10), nil, &p); err != nil {
-			return nil, fmt.Errorf("the farm book: %w", err)
+			return nil, nil, fmt.Errorf("the farm book: %w", err)
 		}
-		last, err := farmbook.CheckPage(farm, roots, w.Book, &p)
+		last, fresh, err := farmbook.CheckPageRefusals(farm, roots, w.Book, &p)
 		if errors.Is(err, farmbook.ErrRollback) {
-			return nil, fmt.Errorf("%w: %v", ErrIndexRollback, err)
+			return nil, nil, fmt.Errorf("%w: %v", ErrIndexRollback, err)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("the farm book doesn't check: %w", err)
+			return nil, nil, fmt.Errorf("the farm book doesn't check: %w", err)
+		}
+		for _, pe := range p.Refused {
+			if r, ok := fresh[pe.ID]; ok && len(pe.Entry) > 0 && string(pe.Entry) != "null" {
+				refused = append(refused, refusedAct{entry: pe, reason: r.Reason})
+			}
 		}
 		for _, pe := range p.Entries {
 			if len(pe.Entry) == 0 || string(pe.Entry) == "null" {
@@ -298,9 +318,61 @@ func readBook(ctx context.Context, c *Client, roots *x509.CertPool, farm string,
 		w.Book = last
 		if !p.More {
 			w.pending = len(p.Pending)
-			return out, nil
+			return out, refused, nil
 		}
 	}
+}
+
+// refusedAct is an entry the farm book refused, as a checked page gave it,
+// and the reason its signed segment gives.
+type refusedAct struct {
+	entry  farmbook.PageEntry
+	reason string
+}
+
+// refusedLines are what person is told of the refused acts that name
+// them: each one proven to be theirs on its own line, and those that are
+// not counted in one, with their reasons.
+func refusedLines(farm string, roots *x509.CertPool, person string, refused []refusedAct) []string {
+	var out []string
+	unproven := 0
+	reasons := map[string]bool{}
+	for _, r := range refused {
+		names, proven := people.RefusedBy(farm, roots, r.entry)
+		if !slices.Contains(names, person) {
+			continue
+		}
+		if !proven {
+			unproven++
+			reasons[r.reason] = true
+			continue
+		}
+		out = append(out, fmt.Sprintf("your %s was refused at the farm book's seal: %s; it never counted, so do it again if it should stand", Printable(actWords(r.entry.Entry)), r.reason))
+	}
+	if unproven > 0 {
+		why := slices.Sorted(maps.Keys(reasons))
+		what := "1 act in your name was"
+		if unproven > 1 {
+			what = fmt.Sprintf("%d acts in your name were", unproven)
+		}
+		out = append(out, fmt.Sprintf("%s refused at the farm book's seal (not proven to be yours): %s; if you didn't make them, tell the farm's admin", what, strings.Join(why, ", ")))
+	}
+	return out
+}
+
+// actWords names a refused entry's act: a control entry's act and what it
+// was on, or a people's entry's kind.
+func actWords(raw []byte) string {
+	var e struct {
+		Kind    string `json:"kind"`
+		Act     string `json:"act"`
+		Subject string `json:"subject"`
+	}
+	json.Unmarshal(raw, &e)
+	if e.Kind == farmbook.KindControl && e.Act != "" {
+		return e.Act + " on " + e.Subject
+	}
+	return e.Kind + " entry"
 }
 
 // farmOwner is the farm's owner key as its people's index books it: the
@@ -324,7 +396,7 @@ func farmOwner(ctx context.Context, c *Client, st keystore.Store, cfg *people.Co
 	w := &indexWatch{}
 	var entries []*people.Entry
 	if cfg.Order == people.OrderBook {
-		entries, err = readBook(ctx, c, roots, cfg.Farm, w)
+		entries, _, err = readBook(ctx, c, roots, cfg.Farm, w)
 	} else {
 		entries, err = readIndex(ctx, c, roots, cfg.Farm, w)
 	}
