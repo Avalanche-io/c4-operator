@@ -136,7 +136,9 @@ func TestSubmissionProxiesMovie(t *testing.T) {
 	if err := s.Client.Get(ctx, types.NamespacedName{Namespace: "show-a", Name: "sm0140-movie-v001"}, &movie); err != nil {
 		t.Fatal(err)
 	}
-	if len(movie.Spec.DependsOn) != 1 || movie.Spec.DependsOn[0] != "sm0140-proxies-v001" || movie.Spec.Params["frames"] != "1" ||
+	// It waits on proxies because it takes their output (a fromJob is a
+	// dependency); its stored spec names no dependsOn the submission didn't.
+	if w := movie.Spec.WaitsOn(); len(movie.Spec.DependsOn) != 0 || len(w) != 1 || w[0] != "sm0140-proxies-v001" || movie.Spec.Params["frames"] != "1" ||
 		movie.Labels[c4v1.LabelMilestone] != "dailies" || movie.Labels[c4v1.LabelJobType] != "transcode" ||
 		movie.Annotations[authoring.AnnotationSubmission] != out.Submission || movie.Annotations["c4.avalanche.io/derivation-class"] != "exact" {
 		t.Fatalf("movie %+v %v %v", movie.Spec, movie.Labels, movie.Annotations)

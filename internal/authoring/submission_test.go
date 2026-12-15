@@ -100,7 +100,7 @@ func TestLowerProxiesMovie(t *testing.T) {
 	for _, want := range []string{
 		"sm0140-movie-v001  WorkJob saltmarsh/sm0140-movie-v001",
 		"class render · params {frames: 1}",
-		"inputs   fromJob sm0140-proxies-v001 at /show (writable)   dependsOn [sm0140-proxies-v001]",
+		"inputs   fromJob sm0140-proxies-v001 at /show (writable)   waits on [sm0140-proxies-v001] (it takes their output)",
 		"command c4-unit run · tool transcode@v1",
 		"units    48 frames in 6 units",
 		"deadline milestone dailies (label c4.avalanche.io/milestone=dailies)",

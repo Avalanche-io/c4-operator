@@ -40,7 +40,7 @@ func Explain(p *Plan) string {
 		if len(ins) > 0 {
 			line := "  inputs   " + strings.Join(ins, ", ")
 			if len(j.After) > 0 {
-				line += "   dependsOn [" + strings.Join(j.After, ", ") + "]"
+				line += "   waits on [" + strings.Join(j.After, ", ") + "] (it takes their output)"
 			}
 			b.WriteString(line + "\n")
 		}

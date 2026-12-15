@@ -1605,7 +1605,8 @@ such job in the namespace (work on no shot, a repository's tests, takes `stem`, 
 as the client knows it: `textkit-ci-v001`), and past a name another submit took meanwhile; a `name`
 given and taken is `409`, "NAME is already a job; leave the name out for the next version"; makes a Materialization for each input view
 (named from the view's ID, so the same view is one Materialization);
-adds `fromJob` inputs to `dependsOn`; sets the deadline mode to `Suggested`
+stores a `fromJob` input as written, adding nothing to `dependsOn` (a `fromJob` is
+a dependency by itself: the job waits on that job); sets the deadline mode to `Suggested`
 when the spec has no deadline; and stamps `c4.avalanche.io/owner` (the
 viewer), `c4.avalanche.io/submitted-via` (`hud` or `mcp`), and the labels
 `c4.avalanche.io/shot`, `c4.avalanche.io/job-type` and

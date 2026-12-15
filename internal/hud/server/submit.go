@@ -794,10 +794,11 @@ func (s *Server) createJob(r *http.Request, v *api.Viewer, m *model, body api.Su
 				Spec:       c4v1.MaterializationSpec{Source: c4v1.ManifestSource{ID: in.View}}})
 			spec.Inputs = append(spec.Inputs, c4v1.WorkInput{Materialization: mn, MountPath: in.MountPath, ReadOnly: in.ReadOnly})
 		case in.FromJob != "":
+			// A fromJob is a dependency (WorkJobSpec.WaitsOn): the spec is
+			// stored as the person wrote and signed it, with no dependsOn
+			// line they didn't. The queue and this server read what a job
+			// waits on through WaitsOn, so they must be one binary.
 			spec.Inputs = append(spec.Inputs, c4v1.WorkInput{FromJob: in.FromJob, MountPath: in.MountPath, ReadOnly: in.ReadOnly})
-			if !contains(spec.DependsOn, in.FromJob) {
-				spec.DependsOn = append(spec.DependsOn, in.FromJob)
-			}
 		default:
 			return api.SubmitResponse{}, http.StatusBadRequest, fmt.Errorf("an input needs a view or a fromJob")
 		}
