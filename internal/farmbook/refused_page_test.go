@@ -79,8 +79,8 @@ func TestARefusedEntryIsCheckedAndItsAuthorRecomputed(t *testing.T) {
 
 	for what, tamper := range map[string]func(p *farmbook.Page){
 		"bytes that aren't the submission's": func(p *farmbook.Page) { p.Refused[0].Entry = p.Refused[1].Entry },
-		"a submission no segment refuses":   func(p *farmbook.Page) { p.Refused[0].ID = provtest.ID("never refused") },
-		"a record the entry doesn't cite":   func(p *farmbook.Page) { p.Refused[0].Record = []byte(`{"not":"its record"}`) },
+		"a submission no segment refuses":    func(p *farmbook.Page) { p.Refused[0].ID = provtest.ID("never refused") },
+		"a record the entry doesn't cite":    func(p *farmbook.Page) { p.Refused[0].Record = []byte(`{"not":"its record"}`) },
 	} {
 		p := r.filled(r.page(0))
 		tamper(p)
