@@ -187,7 +187,14 @@ func (q *Queue) egressDeniedBut(ctx context.Context, ns string, podLabels map[st
 
 // inputViews resolves the views a job mounts: each input's mount path
 // and the view its Materialization resolved to. It reports false while
-// any input is unresolved.
+// any input is unresolved: a view is taken only from a resolution that is
+// Ready at the Materialization's current generation, the one a node would
+// mount (node publish), never from a status left by a resolve that failed
+// or by a spec not yet resolved again.
+//
+// It reads the Materialization when asked, so an input re-pointed while a
+// unit runs is read as its new view when the unit's derivation is
+// recorded; what the unit mounted is not recorded anywhere this can read.
 func (q *Queue) inputViews(ctx context.Context, j *c4v1.WorkJob) ([]process.Input, bool) {
 	var out []process.Input
 	for _, in := range j.Spec.Inputs {
@@ -196,7 +203,7 @@ func (q *Queue) inputViews(ctx context.Context, j *c4v1.WorkJob) ([]process.Inpu
 			name = fromJobName(j.Name, in.FromJob)
 		}
 		var m c4v1.Materialization
-		if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: name}, &m); err != nil || m.Status.ViewID == "" {
+		if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: name}, &m); err != nil || !resolved(&m) {
 			return nil, false
 		}
 		out = append(out, process.Input{Mount: in.MountPath, View: m.Status.ViewID})
@@ -205,6 +212,12 @@ func (q *Queue) inputViews(ctx context.Context, j *c4v1.WorkJob) ([]process.Inpu
 }
 
 // book is a project's record of derivations, made if it has none.
+// resolved says a Materialization's status is a resolution of its present
+// spec that reached Ready: what a node mounts.
+func resolved(m *c4v1.Materialization) bool {
+	return m.Status.Phase == c4v1.PhaseReady && m.Status.ObservedGeneration == m.Generation && m.Status.ViewID != ""
+}
+
 func (q *Queue) book(project string) *process.Book {
 	q.derivMu.Lock()
 	defer q.derivMu.Unlock()

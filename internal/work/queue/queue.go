@@ -2620,7 +2620,7 @@ func (q *Queue) ensureMaterialization(ctx context.Context, j *c4v1.WorkJob, name
 		}
 		return false, q.Client.Patch(ctx, &m, patch)
 	}
-	return m.Status.Phase == c4v1.PhaseReady && m.Status.ObservedGeneration == m.Generation, nil
+	return resolved(&m), nil
 }
 
 // foldPod folds a finished unit pod's captured changeset into its job's
