@@ -142,7 +142,12 @@ type MaterializationStatus struct {
 	// SourceID identifies the exact description resolved.
 	// +optional
 	SourceID string `json:"sourceID,omitempty"`
-	// ViewID is the ID of the tree pods see.
+	// ViewID is the C4 ID of the view pods mount: the operator's form of
+	// the tree (times null, a mode kept only for the executable bit and
+	// links), narrowed by include and grant paths. It is not the C4 ID of
+	// the source's description: a c4m that states dates or modes, or an
+	// include that narrows, gives a different value. Only a whole view
+	// named by its C4 ID has the same ID as its source.
 	// +optional
 	ViewID string `json:"viewID,omitempty"`
 	// Layers are the view IDs of the source's changeset chain, base first.
