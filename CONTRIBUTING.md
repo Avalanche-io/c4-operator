@@ -14,6 +14,14 @@ make verify       # gofmt, go vet, generated code and CRDs in step, manifests re
 make test-linux   # overlay, layer and capture tests in a privileged Linux container
 ```
 
+`make test` and `make test-race` take the envtest binaries from
+`KUBEBUILDER_ASSETS` when it is set (a second checkout of the
+repository can name the first one's `bin/k8s/k8s/<version>` instead of
+fetching its own), and otherwise from `bin/k8s`, fetching them there
+the first time. Before the tests start, each prints the `c4` on PATH
+with its version, and the envtest folder: some tests run that `c4`, and
+how it reads a chain depends on its release.
+
 `go run ./hack/sim` runs the scheduling simulation. The HUD runs against a
 synthetic farm with no cluster: the mock that serves it lives in
 [c4-hud](https://github.com/Avalanche-io/c4-hud).

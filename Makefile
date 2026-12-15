@@ -65,6 +65,17 @@ manifests:
 envtest:
 	$(SETUP_ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(CURDIR)/bin/k8s -p path
 
+# The envtest binaries a suite runs with: KUBEBUILDER_ASSETS when it is
+# set (a checkout without bin/k8s names another's), else setup-envtest's
+# in bin/k8s, fetched there when they are missing.
+ENVTEST_ASSETS = $${KUBEBUILDER_ASSETS:-$$($(SETUP_ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(CURDIR)/bin/k8s -p path)}
+# A suite names the c4 and the envtest binaries it runs with, before it
+# starts: tests call the c4 on PATH, and a result can depend on its
+# release (2026-12-15: a chain test passed and then failed, the code
+# unchanged, when the c4 on PATH moved to 1.0.27 between two runs).
+# $$a is the envtest folder, set by the recipe.
+SUITE_TOOLS = echo "c4: $$(command -v c4 || echo 'not on PATH') $$(c4 version </dev/null 2>/dev/null | head -1)"; echo "envtest: $$a"
+
 # Every skip is reported, and one hack/skips/allowed.txt does not name
 # fails the run: a test that runs nowhere is noticed. The JSON stays in
 # bin/test.json for a closer look.
@@ -81,7 +92,8 @@ TEST_TIMEOUT ?= 30m
 TEST_BUDGET ?= 900
 test:
 	@mkdir -p bin
-	KUBEBUILDER_ASSETS="$$($(SETUP_ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(CURDIR)/bin/k8s -p path)" go test -json ./... -count=1 -timeout $(TEST_TIMEOUT) > bin/test.json; s=$$?; \
+	a="$(ENVTEST_ASSETS)"; $(SUITE_TOOLS); \
+	  KUBEBUILDER_ASSETS="$$a" go test -json ./... -count=1 -timeout $(TEST_TIMEOUT) > bin/test.json; s=$$?; \
 	  awk '!/"Test":/ && /"Action":"(pass|fail)"/ { p = $$0; sub(/.*"Package":"/, "", p); sub(/".*/, "", p); t = $$0; sub(/.*"Elapsed":/, "", t); sub(/[^0-9.].*/, "", t); if (t + 0 > $(TEST_BUDGET)) printf "::warning::%s took %ss, past its %ss budget\n", p, t, $(TEST_BUDGET) }' bin/test.json; \
 	  go run ./hack/skips -allow hack/skips/allowed.txt < bin/test.json || exit 1; exit $$s
 
@@ -108,7 +120,7 @@ RACE_TIMEOUT ?= 30m
 RACE_BUDGET ?= 900
 test-race:
 	@mkdir -p bin; rm -f bin/test-race.status
-	{ KUBEBUILDER_ASSETS="$$($(SETUP_ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(CURDIR)/bin/k8s -p path)" go test -race -count=1 -timeout $(RACE_TIMEOUT) $(RACE_PKGS) 2>&1; echo $$? > bin/test-race.status; } | tee bin/test-race.txt
+	{ a="$(ENVTEST_ASSETS)"; $(SUITE_TOOLS); KUBEBUILDER_ASSETS="$$a" go test -race -count=1 -timeout $(RACE_TIMEOUT) $(RACE_PKGS) 2>&1; echo $$? > bin/test-race.status; } | tee bin/test-race.txt
 	@awk '/^(ok|FAIL)[ \t]/ { t = $$3; sub(/s$$/, "", t); if (t + 0 > $(RACE_BUDGET)) printf "::warning::%s took %ss under the race detector, past its %ss budget\n", $$2, t, $(RACE_BUDGET) }' bin/test-race.txt
 	@s=$$(cat bin/test-race.status 2>/dev/null); exit $${s:-1}
 
