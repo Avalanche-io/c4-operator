@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -73,6 +74,9 @@ var uniqueSeq atomic.Int64
 // assertions depend on keep their real values.
 func unique() string { return fmt.Sprintf("t%d", uniqueSeq.Add(1)) }
 
+// farmsOf is the namespaces of the farms each running test has made.
+var farmsOf sync.Map
+
 func farm(t *testing.T, pool string, nodes, slots int) (string, *Queue, *time.Time) {
 	t.Helper()
 	ctx := context.Background()
@@ -101,7 +105,20 @@ func farm(t *testing.T, pool string, nodes, slots int) (string, *Queue, *time.Ti
 	now := time.Date(2026, 10, 16, 9, 0, 0, 0, time.UTC)
 	q := &Queue{Client: k8s, Policy: sched.Decide, Cfg: sched.DefaultConfig(), Log: zap.New(zap.WriteTo(os.Stderr)),
 		Now: func() time.Time { return now }}
+	// A test that makes another farm is done with the ones before it: their
+	// jobs go now, as they would at its end, or this farm's queue (which
+	// lists jobs in all namespaces) plans them against a store that isn't
+	// theirs, an error line ("not in store") that means nothing.
+	if earlier, ok := farmsOf.Load(t.Name()); ok {
+		for _, e := range earlier.([]string) {
+			k8s.DeleteAllOf(ctx, &c4v1.WorkJob{}, client.InNamespace(e))
+		}
+	}
+	prev, _ := farmsOf.Load(t.Name())
+	made, _ := prev.([]string)
+	farmsOf.Store(t.Name(), append(made, ns))
 	t.Cleanup(func() {
+		farmsOf.Delete(t.Name())
 		// The test's jobs go with it: every later test's queue lists jobs
 		// in all namespaces, and one left behind is planned against a
 		// store that went with its test, an error line ("not in store")
