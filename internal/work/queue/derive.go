@@ -203,7 +203,7 @@ func (q *Queue) inputViews(ctx context.Context, j *c4v1.WorkJob) ([]process.Inpu
 			name = fromJobName(j.Name, in.FromJob)
 		}
 		var m c4v1.Materialization
-		if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: name}, &m); err != nil || !resolved(&m) {
+		if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: name}, &m); err != nil || !resolved(&m) || m.Status.ViewID == "" {
 			return nil, false
 		}
 		out = append(out, process.Input{Mount: in.MountPath, View: m.Status.ViewID})
@@ -215,7 +215,7 @@ func (q *Queue) inputViews(ctx context.Context, j *c4v1.WorkJob) ([]process.Inpu
 // resolved says a Materialization's status is a resolution of its present
 // spec that reached Ready: what a node mounts.
 func resolved(m *c4v1.Materialization) bool {
-	return m.Status.Phase == c4v1.PhaseReady && m.Status.ObservedGeneration == m.Generation && m.Status.ViewID != ""
+	return m.Status.Phase == c4v1.PhaseReady && m.Status.ObservedGeneration == m.Generation
 }
 
 func (q *Queue) book(project string) *process.Book {
