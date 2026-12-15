@@ -784,6 +784,7 @@ answers `404`.
   segments: [ <book/v1 bundle> ],
   entries: [ { id, position, segment, entry, private?, redacted?, act?, binding? } ],
   pending: [ { id, position, entry, private?, redacted?, act?, binding? } ],
+  refused: [ { id, segment, entry, private?, redacted?, record? } ],
   more?, next }
 ```
 
@@ -800,6 +801,21 @@ answers `404`.
   `setting` and the rest), each with `sig`, the people's issuer's signature
   over it as written.
 - `pending` are the entries waiting for the seal, at provisional positions.
+- `refused` are the entries the page's segments refused, each as stored under
+  the C4 ID of its submission (a `refused` line of its segment, which gives
+  the reason), with the segment that refused it. The page says nothing of who
+  made one: a client verifies that itself. A people's entry is proven by the
+  issuer's signature in it. A control entry is proven by `record`, the
+  control record it cites, given only on a refused control entry: it must
+  hash to the entry's `record`, verify as the HUD's for this farm, and name
+  the same act, subject, person and actor. One whose author is not proven
+  goes only to the person it names and the farm's admins; a proven one is
+  shown as a sealed entry of its kind is. An entry the store doesn't hold is
+  not listed (its refusal is in its segment). A client takes the page only
+  if each refused entry is a submission one of its segments refuses and
+  hashes to it (`farmbook.CheckPageRefusals`). `c4 farm` tells its person of
+  each proven refusal of an act of theirs, and counts in one line the ones
+  in their name not proven to be theirs.
   The HUD and the people's issuer judge with them; no verifier counts them.
   The queue seals every `--farm-book-seal` (2 seconds by default, never more
   than 30).
