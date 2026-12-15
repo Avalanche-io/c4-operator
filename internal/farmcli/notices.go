@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/Avalanche-io/c4"
 
@@ -25,6 +24,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/keystore"
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/provenance/people"
+	"github.com/Avalanche-io/c4-operator/internal/termtext"
 	"github.com/Avalanche-io/c4-operator/schema"
 )
 
@@ -105,30 +105,8 @@ func (n DeviceNotice) String() string {
 	return s + ". If it wasn't you, remove it from another of your devices"
 }
 
-// Printable is s with nothing a terminal acts on: no control characters
-// (C0, DEL, C1, so no escape sequence), no bidirectional overrides, and at
-// most 80 characters.
-func Printable(s string) string {
-	var b strings.Builder
-	n := 0
-	for _, r := range s {
-		switch {
-		case r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f:
-			continue
-		case r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 || r == 0x200e || r == 0x200f || r == 0x061c:
-			continue
-		case unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r):
-			continue
-		}
-		if n == 80 {
-			b.WriteString("…")
-			break
-		}
-		b.WriteRune(r)
-		n++
-	}
-	return b.String()
-}
+// Printable is s with nothing a terminal acts on (termtext.Printable).
+func Printable(s string) string { return termtext.Printable(s) }
 
 // errNoHead is a page of the index without the head the issuer signed.
 var errNoHead = errors.New("the farm served no signed head")
