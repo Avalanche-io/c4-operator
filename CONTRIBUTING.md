@@ -53,7 +53,11 @@ To work against a local checkout of the c4 module, use an uncommitted
 1. Branch from `main`.
 2. Keep each change focused, with tests. Controllers and the queue are
    tested against envtest; code that mounts or captures has Linux tests
-   behind `C4_PRIVILEGED_TESTS`.
+   behind `C4_PRIVILEGED_TESTS`. When a test's claim is about what the API
+   server holds, read it from the server (an uncached client, such as the
+   controller tests' `direct`), not through the manager's cache: the cache
+   can still hold the object from before the write, and a test that read
+   it there has passed on the very code it was written to catch.
 3. Run `make verify` and `make test`. If you change the API in
    `api/v1alpha1`, run `make generate manifests` and commit the result.
 4. Write commit messages as one line that says what changed and why.
