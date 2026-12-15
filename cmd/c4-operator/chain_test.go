@@ -184,8 +184,13 @@ func TestChainsReadByC4CLI(t *testing.T) {
 	chainFile := r.svc.chainPath("refs/heads/main")
 
 	// From the root commit the chain's base is the empty view, and c4 log
-	// lists every commit's view.
-	if got := c4LogIDs(t, c4bin, chainFile); !equalIDs(got, views) {
+	// lists every commit's view. A c4 from 1.0.27 also lists the base, as
+	// layer 0 (its CHANGELOG: "c4 log lists the base as layer 0").
+	got := c4LogIDs(t, c4bin, chainFile)
+	if len(got) == len(views)+1 && got[0] == view.EmptyID() {
+		got = got[1:]
+	}
+	if !equalIDs(got, views) {
 		t.Fatalf("c4 log: %d versions, want %d", len(got), len(views))
 	}
 	dir := t.TempDir()
@@ -208,7 +213,7 @@ func TestChainsReadByC4CLI(t *testing.T) {
 	}
 	// The tail ends on its last section's entries, as every chain does, and
 	// resolves to the views after version 2, the head last.
-	got, err := tch.Verify(context.Background(), view.StoreRecords(r.st))
+	got, err = tch.Verify(context.Background(), view.StoreRecords(r.st))
 	if err != nil || !equalIDs(got, views[2:]) || !tch.Seal.IsNil() {
 		t.Fatalf("c4 split: tail verifies to %d views: %v", len(got), err)
 	}
@@ -252,10 +257,22 @@ func c4LogIDs(t *testing.T, bin, file string) []c4.ID {
 
 // run runs the c4 CLI with a home and a store of the test's own, so it
 // never reads the developer's c4 configuration or writes to their store.
+// The store holds the empty content, the empty view's listing: a chain from
+// a root commit is over the empty view, and a c4 from 1.0.27 resolves a
+// chain's base from the store or refuses it ("unresolved external base").
 func run(t *testing.T, bin string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command(bin, args...)
 	home := t.TempDir()
+	empty := filepath.Join(home, "empty")
+	if err := os.WriteFile(empty, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	put := exec.Command(bin, "id", "-s", empty)
+	put.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "C4_STORE="+filepath.Join(home, "store"), "C4_STORE_AUTO=false")
+	if out, err := put.CombinedOutput(); err != nil {
+		t.Fatalf("storing the empty content: %v: %s", err, out)
+	}
+	cmd := exec.Command(bin, args...)
 	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "C4_STORE="+filepath.Join(home, "store"), "C4_STORE_AUTO=false")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
