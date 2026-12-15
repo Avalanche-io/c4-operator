@@ -21,6 +21,7 @@ import (
 	"github.com/Avalanche-io/c4-operator/internal/provenance"
 	"github.com/Avalanche-io/c4-operator/internal/provenance/people"
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
+	"github.com/Avalanche-io/c4-operator/internal/termtext"
 )
 
 // runBookRefusals lists the refusals the farm book signed that the store
@@ -110,6 +111,12 @@ func refusalReport(farm string, roots *x509.CertPool, rep *farmbook.RefusalRepor
 	var b strings.Builder
 	for _, w := range rep.Wrongful {
 		names, proven := people.RefusedBy(farm, roots, farmbook.PageEntry{ID: w.Submission, Entry: w.Entry, Record: w.Record})
+		// Everything taken from the entry is whatever its writer wrote
+		// (a forger's, unless proven): printed only as text a terminal
+		// doesn't act on.
+		for i, n := range names {
+			names[i] = termtext.Printable(n)
+		}
 		who := "names " + strings.Join(names, ", ")
 		if len(names) == 0 {
 			who = "names no one"
@@ -137,7 +144,7 @@ func refusedAct(raw []byte) string {
 		return "an entry that does not read"
 	}
 	if e.Kind == farmbook.KindControl && e.Act != "" {
-		return e.Act + " on " + e.Subject
+		return termtext.Printable(e.Act) + " on " + termtext.Printable(e.Subject)
 	}
-	return e.Kind + " entry"
+	return termtext.Printable(e.Kind) + " entry"
 }
