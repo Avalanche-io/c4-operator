@@ -204,6 +204,7 @@ func (s *Server) handleFarmBook(w http.ResponseWriter, r *http.Request) {
 			es[k].Binding = s.FarmBookReader.Signer(ctx, view, es[k].Position)
 		}
 	}
+	page.Refused = s.refusedEntries(ctx, page.Refused, sees)
 	writeJSON(w, http.StatusOK, page)
 }
 
@@ -215,4 +216,47 @@ func isControlEntry(raw []byte) bool {
 	}
 	json.Unmarshal(raw, &e)
 	return e.Kind == farmbook.KindControl
+}
+
+// refusedEntries gives the page's refused entries as stored, each to a
+// reader who may see it: one whose author is not proven (people.RefusedBy)
+// only to a person it names and the farm's admins, since a name someone
+// wrote, shown to the whole farm, reads as an accusation; a proven one as
+// its kind is shown sealed (a control entry to every reader, a people's
+// entry with its private part redacted). A refused control entry carries
+// the record it cites, so a reader can verify who made it. The store is
+// read at most twice per refused entry, within the page's limit. An
+// entry the store doesn't hold is left out: its refusal is in its segment.
+func (s *Server) refusedEntries(ctx context.Context, refused []farmbook.PageEntry, sees func(string) bool) []farmbook.PageEntry {
+	out := []farmbook.PageEntry{}
+	st := s.FarmBookReader.Store
+	for _, pe := range refused {
+		raw, err := st.Get(ctx, pe.ID)
+		if err != nil {
+			continue
+		}
+		pe.Entry = raw
+		control := isControlEntry(raw)
+		if control {
+			var e farmbook.Entry
+			if json.Unmarshal(raw, &e) == nil && e.Record != "" {
+				if rec, err := st.Get(ctx, e.Record); err == nil {
+					pe.Record = rec
+				}
+			}
+		}
+		names, proven := people.RefusedBy(s.FarmBookReader.Farm, s.FarmBookReader.Roots, pe)
+		if !proven && !slices.ContainsFunc(names, sees) {
+			continue
+		}
+		if proven && !control {
+			private, red, err := people.Private(ctx, st, raw, sees)
+			if err != nil || slices.Contains(red, farmbook.RedactedEntry) {
+				continue
+			}
+			pe.Private, pe.Redacted = private, red
+		}
+		out = append(out, pe)
+	}
+	return out
 }
