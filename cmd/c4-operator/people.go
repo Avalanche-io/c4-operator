@@ -183,11 +183,14 @@ func (s shardStore) Put(ctx context.Context, id string, data []byte) error {
 func (s shardStore) Get(ctx context.Context, id string) ([]byte, error) {
 	cid, err := c4.Parse(id)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %q is not a C4 ID", people.ErrNotFound, id)
+		return nil, fmt.Errorf("%w (%w): %q is not a C4 ID", people.ErrNotFound, farmbook.ErrNotFound, id)
 	}
 	body, _, _, err := s.s.For(cid).Get(ctx, cid, 0)
 	if errors.Is(err, storeurl.ErrNotFound) {
-		return nil, fmt.Errorf("%w: %.16s", people.ErrNotFound, id)
+		// Absent, said to both its readers: the people's index and the
+		// farm book (which refuses only for absent, never for a read
+		// that failed).
+		return nil, fmt.Errorf("%w (%w): %.16s", people.ErrNotFound, farmbook.ErrNotFound, id)
 	}
 	if err != nil {
 		return nil, err
