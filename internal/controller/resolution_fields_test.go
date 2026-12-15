@@ -92,4 +92,22 @@ func TestAResolutionsFieldsBelongToIt(t *testing.T) {
 	m = waitMat(t, ns, "gone", c4v1.PhasePending, "SourceUnavailable")
 	onlyReady(m)
 	nothingOf(m)
+
+	// A Materialization stored by an earlier version, with the two
+	// conditions it kept beside Ready, loses them at its next status write.
+	putMat(t, ns, "stored", byID(vA.ID))
+	waitMat(t, ns, "stored", c4v1.PhaseReady, "Ready")
+	var old c4v1.Materialization
+	if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "stored"}, &old); err != nil {
+		t.Fatal(err)
+	}
+	patch := client.MergeFrom(old.DeepCopy())
+	for _, typ := range []string{"Resolved", "ContentAvailable"} {
+		old.Status.Conditions = append(old.Status.Conditions, metav1.Condition{Type: typ, Status: metav1.ConditionTrue, Reason: "Earlier", Message: "an earlier version's", LastTransitionTime: metav1.Now()})
+	}
+	if err := k8s.Status().Patch(ctx, &old, patch); err != nil {
+		t.Fatal(err)
+	}
+	repoint("stored", byID(vB.ID))
+	onlyReady(waitMat(t, ns, "stored", c4v1.PhaseFailed, "ResolveFailed"))
 }
