@@ -374,6 +374,7 @@ func (s *Server) jobSummary(m *model, r *jobRec) api.Job {
 		aj.Causes = append(aj.Causes, api.Cause{Kind: c.Kind, Key: c.Key, Title: c.Title, Units: c.Units, Count: int(c.Count),
 			Sample: int(c.Sample), First: c.First.Time.UTC(), Last: c.Last.Time.UTC(), Nodes: c.Nodes, Did: c.Did, To: c.To})
 	}
+	aj.CausesDropped = int(st.CausesDropped)
 	if r.plan != nil && aj.Units.Total == 0 {
 		// Not yet seen by the queue: every unit is queued.
 		aj.Units.Total, aj.Units.Queued = len(r.plan.Units), len(r.plan.Units)

@@ -768,6 +768,9 @@ type Job struct {
 	// Causes are the job's failures and flags grouped by cause, newest
 	// last (status.causes).
 	Causes []Cause `json:"causes,omitempty"`
+	// CausesDropped counts the older causes status no longer keeps
+	// (status.causesDropped): Causes is the whole list only when it is 0.
+	CausesDropped int `json:"causesDropped,omitempty"`
 	// Waits are what the job waits for: its wait units (a ruling, an
 	// approval, an outside party, a clock) and units a review escalated,
 	// open and decided.

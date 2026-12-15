@@ -307,10 +307,17 @@ func (q *Queue) status(now time.Time, dec sched.Decisions, v *view) c4v1.WorkJob
 			st.UnitStates[name] = order.EncodeSet(set)
 		}
 	}
-	if v.blocked && len(queued)+len(backoff) > 0 {
+	// What the counts say, each unit's state says (the console draws a job
+	// from unitStates alone): a blocked job's waiting units are blocked, a
+	// held job's are held.
+	switch {
+	case v.blocked && len(queued)+len(backoff) > 0:
 		st.UnitStates["blocked"] = order.EncodeSet(slices.Sorted(slices.Values(append(append(append([]int{}, queued...), backoff...), blockedU...))))
 		delete(st.UnitStates, "queued")
 		delete(st.UnitStates, "backoff")
+	case !v.blocked && held && len(queued) > 0:
+		st.UnitStates["held"] = order.EncodeSet(slices.Sorted(slices.Values(append(append([]int{}, queued...), heldU...))))
+		delete(st.UnitStates, "queued")
 	}
 	st.Acked = m.acked
 	st.Acks = m.ackStatus()
