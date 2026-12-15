@@ -112,7 +112,9 @@ func (q *Queue) storeHistory(ctx context.Context, v *view) (string, error) {
 	return id.String(), nil
 }
 
-// sealJob signs the job record once the job has ended.
+// sealJob signs the job record once the job has ended, once per end: a
+// requeue that reopens a finished job clears the record (queue.go), so
+// the next end is sealed again.
 func (q *Queue) sealJob(ctx context.Context, v *view, st *c4v1.WorkJobStatus, now time.Time) {
 	m := v.mem
 	if q.Signer == nil || m.jobRecord != "" || st.Output == nil || st.Output.View == "" {

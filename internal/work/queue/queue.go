@@ -962,6 +962,10 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		}
 		m.requeued = token
 		m.finished = time.Time{}
+		// The job's record was of its first end: when it ends again it is
+		// sealed again, so its status names a record of the output it has
+		// then. The first record stays in the store, true of the first end.
+		m.jobRecord = ""
 		// Moments planned before the requeue did not foresee it.
 		m.calPts, m.learned = nil, true
 		m.finPts, m.finLearned = nil, true
