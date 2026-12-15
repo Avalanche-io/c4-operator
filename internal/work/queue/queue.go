@@ -524,7 +524,9 @@ func (m *jobMem) load(spec *c4v1.WorkJobSpec, st *c4v1.WorkJobStatus) {
 		m.out.count = int(o.Changesets)
 	}
 	for k, view := range st.Resume {
-		if i, err := strconv.Atoi(k); err == nil {
+		// A succeeded unit's view is spent (as at success): a job stored
+		// before that rule keeps none for it.
+		if i, err := strconv.Atoi(k); err == nil && !m.succeeded[i] {
 			m.resume[i] = view
 		}
 	}
