@@ -1287,6 +1287,13 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 			}
 			if !m.succeeded[idx] {
 				m.succeeded[idx] = true
+				// A resume view is a stop's promise to the attempt after
+				// it (a yield, a question, a usage limit, a rework): kept
+				// now, so spent. Nothing after this mounts it, and a
+				// requeue of the finished unit runs from the job's view.
+				// A unit that has not succeeded keeps it: its retry and a
+				// requeue continue from its last safe point.
+				delete(m.resume, idx)
 				m.millis[idx] = runMillis(p, now)
 				if !fixture(v.job) {
 					q.noteDuration(v.project, v.job.Spec.Class, float64(m.millis[idx])/1000)
