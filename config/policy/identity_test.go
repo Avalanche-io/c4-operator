@@ -50,6 +50,14 @@ func TestEveryManifestNamesTheOneManagerIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The start check's review is the manager's own grant, not a default
+	// binding a hardened cluster may have removed.
+	role := string(rbac)
+	if i := strings.Index(role, "kind: ClusterRole\nmetadata:\n  name: c4-manager\n"); i < 0 {
+		t.Error("no ClusterRole c4-manager in the RBAC")
+	} else if end := strings.Index(role[i:], "\n---"); !strings.Contains(role[i:i+max(end, 0)], "- apiGroups: [authentication.k8s.io]\n  resources: [selfsubjectreviews]\n  verbs: [create]\n") {
+		t.Error("the manager's ClusterRole doesn't grant it the SelfSubjectReview its start check makes")
+	}
 	for _, sub := range regexp.MustCompile(`\{kind: ServiceAccount, name: c4-manager, namespace: ([^}\s]+)\}`).FindAllStringSubmatch(string(rbac), -1) {
 		if sub[1] != c4v1.ManagerNamespace {
 			t.Errorf("the RBAC binds c4-manager in namespace %s, and the manager is in %s", sub[1], c4v1.ManagerNamespace)

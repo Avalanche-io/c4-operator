@@ -23,6 +23,13 @@ kind: ClusterRole
 metadata:
   name: c4-manager
 rules:
+# Who the API server says the manager is, checked at start against the
+# identity the admission policies trust (cmd/c4-operator/identity.go).
+# Granted here, not left to the default system:basic-user binding, which a
+# hardened cluster may have removed.
+- apiGroups: [authentication.k8s.io]
+  resources: [selfsubjectreviews]
+  verbs: [create]
 - apiGroups: [c4.avalanche.io]
   resources: [materializations, projects]
   verbs: [get, list, watch]
