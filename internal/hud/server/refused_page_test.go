@@ -15,7 +15,8 @@ import (
 // reader who may see each: one whose author is proven as a sealed entry
 // of its kind is shown (a control entry to every reader, with the record
 // it cites), and one whose author is not proven only to the person it
-// names and the farm's admins. Every page still checks.
+// names and the farm's admins, and without the bytes of whatever its
+// record field names. Every page still checks.
 func TestARefusedEntryGoesToWhoMaySeeIt(t *testing.T) {
 	b := newBookHUD(t)
 	signsIn(b.s) // a bearer token is dana's
@@ -52,8 +53,10 @@ func TestARefusedEntryGoesToWhoMaySeeIt(t *testing.T) {
 	book(rec, nil)
 	b.seal(t)
 	proven := book(rec, nil)
-	// An entry in dana's name whose record no one stored: not proven.
-	forged := book(grant("dana"), func(e *farmbook.Entry) { e.Record = c4id([]byte("a record no one stored")) })
+	// An entry in dana's name citing an object the store holds (noor's
+	// record), which doesn't prove it: not proven, and served without
+	// that object's bytes.
+	forged := book(grant("dana"), func(e *farmbook.Entry) { e.Record = c4id(rec) })
 	if res := b.seal(t); len(res.Refused) != 2 {
 		t.Fatalf("refused %+v", res.Refused)
 	}
@@ -69,6 +72,9 @@ func TestARefusedEntryGoesToWhoMaySeeIt(t *testing.T) {
 			got[pe.ID] = true
 			if pe.ID == proven && len(pe.Record) == 0 {
 				t.Errorf("%s: the proven control entry comes without the record it cites", who)
+			}
+			if pe.ID == forged && len(pe.Record) != 0 {
+				t.Errorf("%s: an entry not proven comes with the bytes of the object it cites", who)
 			}
 		}
 		return got
