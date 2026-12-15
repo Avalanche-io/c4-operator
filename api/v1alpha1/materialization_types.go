@@ -41,7 +41,8 @@ const (
 	// AnnotationSourceRecord on a Materialization names the signed record
 	// of its source (an import or ingest record whose subject is the
 	// source). The controller verifies it before resolving, refuses a
-	// mismatch, and links it from its own resolution record.
+	// mismatch, and links it from its own resolution record; adding,
+	// changing or removing it resolves again.
 	AnnotationSourceRecord = "c4.avalanche.io/source-record"
 	// AnnotationControlRecords on a WorkJob or CapacityRequest lists the
 	// C4 IDs of the signed control records of the HUD and MCP actions that

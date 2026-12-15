@@ -27,6 +27,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -128,7 +129,8 @@ func (r *MaterializationReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return r.finish(ctx, orig, &mat, r.Retry)
 	}
 	if st.ObservedGeneration == mat.Generation && st.ProjectGeneration == p.Generation &&
-		st.SourceID == sourceID.String() && st.Phase == c4v1.PhaseReady {
+		st.SourceID == sourceID.String() && st.SourceRecord == mat.Annotations[c4v1.AnnotationSourceRecord] &&
+		st.Phase == c4v1.PhaseReady {
 		return ctrl.Result{}, nil
 	}
 	st.ProjectGeneration = p.Generation
@@ -408,14 +410,27 @@ func LoadSource(ctx context.Context, c client.Reader, mat *c4v1.Materialization)
 }
 
 // SetupWithManager registers the controller. It re-resolves a
-// Materialization when its ConfigMap changes, and every Materialization of
-// a project's namespaces when the Project changes.
+// Materialization when its spec or the source record it names changes,
+// when its ConfigMap changes, and every Materialization of a project's
+// namespaces when the Project changes.
 func (r *MaterializationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&c4v1.Materialization{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&c4v1.Materialization{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, sourceRecordChanged))).
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.forConfigMap)).
 		Watches(&c4v1.Project{}, handler.EnqueueRequestsFromMapFunc(r.forProject)).
 		Complete(r)
+}
+
+// sourceRecordChanged passes an update that adds, changes or removes the
+// source record a Materialization names: an annotation, so no new
+// generation, and still something the resolution checks and signs.
+var sourceRecordChanged = predicate.Funcs{
+	UpdateFunc: func(e event.UpdateEvent) bool {
+		return e.ObjectOld.GetAnnotations()[c4v1.AnnotationSourceRecord] != e.ObjectNew.GetAnnotations()[c4v1.AnnotationSourceRecord]
+	},
+	CreateFunc:  func(event.CreateEvent) bool { return false },
+	DeleteFunc:  func(event.DeleteEvent) bool { return false },
+	GenericFunc: func(event.GenericEvent) bool { return false },
 }
 
 func (r *MaterializationReconciler) forConfigMap(ctx context.Context, obj client.Object) []reconcile.Request {
