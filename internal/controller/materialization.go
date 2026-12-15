@@ -410,12 +410,12 @@ func LoadSource(ctx context.Context, c client.Reader, mat *c4v1.Materialization)
 }
 
 // SetupWithManager registers the controller. It re-resolves a
-// Materialization when its spec or the source record it names changes,
-// when its ConfigMap changes, and every Materialization of a project's
-// namespaces when the Project changes.
+// Materialization when its spec changes, the source record it names
+// changes or its status is cleared, when its ConfigMap changes, and every
+// Materialization of a project's namespaces when the Project changes.
 func (r *MaterializationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&c4v1.Materialization{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, sourceRecordChanged))).
+		For(&c4v1.Materialization{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, sourceRecordChanged, cleared))).
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.forConfigMap)).
 		Watches(&c4v1.Project{}, handler.EnqueueRequestsFromMapFunc(r.forProject)).
 		Complete(r)
@@ -427,6 +427,23 @@ func (r *MaterializationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 var sourceRecordChanged = predicate.Funcs{
 	UpdateFunc: func(e event.UpdateEvent) bool {
 		return e.ObjectOld.GetAnnotations()[c4v1.AnnotationSourceRecord] != e.ObjectNew.GetAnnotations()[c4v1.AnnotationSourceRecord]
+	},
+	CreateFunc:  func(event.CreateEvent) bool { return false },
+	DeleteFunc:  func(event.DeleteEvent) bool { return false },
+	GenericFunc: func(event.GenericEvent) bool { return false },
+}
+
+// cleared passes an update that clears a Materialization's status
+// (observedGeneration to 0): the request to resolve it again that
+// migrate-pin makes for each Materialization naming a renamed view. A
+// status write makes no new generation, so without this it would wait for
+// a restart; the controller's own writes set observedGeneration to the
+// generation, never 0, so they don't wake it.
+var cleared = predicate.Funcs{
+	UpdateFunc: func(e event.UpdateEvent) bool {
+		o, ok1 := e.ObjectOld.(*c4v1.Materialization)
+		n, ok2 := e.ObjectNew.(*c4v1.Materialization)
+		return ok1 && ok2 && o.Status.ObservedGeneration != 0 && n.Status.ObservedGeneration == 0
 	},
 	CreateFunc:  func(event.CreateEvent) bool { return false },
 	DeleteFunc:  func(event.DeleteEvent) bool { return false },
