@@ -125,6 +125,12 @@ var (
 	ErrMoved = errors.New("the farm book's state moved")
 	// ErrNotFound means a Store doesn't hold a record.
 	ErrNotFound = errors.New("not in the farm book's store")
+
+	// ErrUnread marks a read of the book's store that failed with anything
+	// but ErrNotFound: a 503, a deadline, a denied request. It is no answer
+	// about the object, so nothing is refused for it; the read is tried
+	// again (Unread).
+	ErrUnread = errors.New("the farm book's store could not be read")
 )
 
 // Store keeps the book's segments, its entries and the records they cite,
@@ -212,6 +218,16 @@ func (m *MemorySealer) Write(_ context.Context, from, to SealerState) error {
 	to.Version = fmt.Sprint(m.n)
 	m.s = to
 	return nil
+}
+
+// Unread marks err, from a read of the book's store, as a failed read
+// unless it says the object is absent (ErrNotFound) or is marked already.
+// Only absent, or present and not what its ID says, may refuse an entry.
+func Unread(err error) error {
+	if err == nil || errors.Is(err, ErrNotFound) || errors.Is(err, ErrUnread) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrUnread, err)
 }
 
 // MemoryStore is a Store in memory.

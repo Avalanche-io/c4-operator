@@ -165,6 +165,10 @@ func (c *ControlChecker) Admit(ctx context.Context, raw []byte, p Placement) ([]
 		return nil, time.Time{}, Refuse(ReasonBooked, fmt.Errorf("control record %.16s is booked already", e.Record))
 	}
 	rec, err := c.Store.Get(ctx, e.Record)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		// Not read: no answer that the record is gone.
+		return nil, time.Time{}, Unread(fmt.Errorf("control record %.16s: %w", e.Record, err))
+	}
 	if err != nil {
 		return nil, time.Time{}, Refuse(ReasonRecordGone, fmt.Errorf("control record %.16s: %v", e.Record, err))
 	}

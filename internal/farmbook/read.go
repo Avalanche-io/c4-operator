@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -221,6 +222,11 @@ func (b *Book) add(ctx context.Context, st Store, roots *x509.CertPool, id strin
 	var news []*Sealed
 	for k, eid := range s.Entries {
 		raw, err := st.Get(ctx, eid)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			// A read that failed is the store's trouble, said as itself,
+			// not the book's (an absent entry is).
+			return fmt.Errorf("entry %.16s: %w", eid, Unread(err))
+		}
 		if err != nil {
 			return fmt.Errorf("%w: entry %.16s: %v", ErrBook, eid, err)
 		}
@@ -306,6 +312,9 @@ func (b *Book) extend(ctx context.Context, st Store, roots *x509.CertPool, head 
 			return fmt.Errorf("%w: segment %d is not named by the one after it", ErrBook, n)
 		}
 		raw, err := st.Get(ctx, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return fmt.Errorf("segment %.16s: %w", id, Unread(err))
+		}
 		if err != nil {
 			return fmt.Errorf("%w: segment %.16s: %v", ErrBook, id, err)
 		}

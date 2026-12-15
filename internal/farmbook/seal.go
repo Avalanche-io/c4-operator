@@ -164,6 +164,12 @@ func (s *Sealer) load(ctx context.Context, head Head) error {
 		}
 		p := Placement{Farm: s.Farm, Position: e.Entry.Position, Prev: e.Entry.Prev, Order: e.Entry.Order, Time: e.Time}
 		again, _, err := c.Admit(ctx, e.Raw, p)
+		if errors.Is(err, ErrUnread) {
+			// A sealed entry the checker could not read is not one that
+			// no longer checks: counted for nothing, it would let a later
+			// entry through that it should stop (a record booked twice).
+			return fmt.Errorf("replay the sealed entry at %d: %w", e.Entry.Position, err)
+		}
 		if err == nil && !bytes.Equal(again, e.Raw) {
 			err = errors.New("it checks as another entry")
 		}
@@ -175,10 +181,21 @@ func (s *Sealer) load(ctx context.Context, head Head) error {
 	return nil
 }
 
-// SealResult is what one seal did.
+// SealResult is what one seal did. Unread, when set, is the pending entry
+// the seal could not read (its own bytes, or a record its checker reads):
+// it and every entry after it are still pending, and the next seal tries
+// again. A seal that read nothing it could seal has only Unread.
 type SealResult struct {
 	Segment *Segment
 	Refused []schema.BookRefusal
+	Unread  *Unreadable
+}
+
+// Unreadable is a pending entry a seal could not read, and the store's
+// error.
+type Unreadable struct {
+	Submission string
+	Err        string
 }
 
 // Seal seals the entries pending now into one segment after the sealer's
@@ -259,17 +276,36 @@ func (s *Sealer) Seal(ctx context.Context) (*SealResult, error) {
 		delay = provenance.ActSkew
 	}
 	batch, done := s.batch(st.Pending)
-	raws := s.fetch(ctx, batch)
+	raws, errs := s.fetch(ctx, batch)
 	if s.firstSeen == nil {
 		s.firstSeen = map[string]time.Time{}
 	}
 	var refused []schema.BookRefusal
+	var unread *Unreadable
 	for k, sub := range batch {
 		seen, ok := s.firstSeen[sub]
 		if !ok {
 			seen = now
 		}
-		sealed, id, signedAt, err := s.check(ctx, sub, raws[k], pos+1, prev, now)
+		var sealed []byte
+		var id string
+		var signedAt time.Time
+		err := errs[k] // a read that failed: nothing to check
+		if err == nil {
+			sealed, id, signedAt, err = s.check(ctx, sub, raws[k], pos+1, prev, now)
+		}
+		if errors.Is(err, ErrUnread) {
+			// Not read, so not judged. A checker admits each entry against
+			// what the ones before it made, so none after it is judged
+			// without it either: it and they wait, in order, for the next
+			// seal, and this one says so.
+			unread = &Unreadable{Submission: sub, Err: err.Error()}
+			s.Log.Error(err, "the farm book could not read a pending entry: it and those after it wait for the next seal", "submission", sub, "waiting", len(batch)-k)
+			for _, later := range batch[k:] {
+				delete(done, later)
+			}
+			break
+		}
 		if err != nil {
 			refused = append(refused, schema.BookRefusal{Submission: sub, Reason: ReasonOf(err)})
 			s.Log.Info("the farm book refused an entry", "submission", sub, "reason", ReasonOf(err), "why", err.Error())
@@ -305,11 +341,15 @@ func (s *Sealer) Seal(ctx context.Context) (*SealResult, error) {
 		delete(s.firstSeen, sub)
 	}
 	if len(ids) == 0 && len(refused) == 0 {
+		var res *SealResult
+		if unread != nil {
+			res = &SealResult{Unread: unread}
+		}
 		if len(done) > 0 {
 			// Only dropped input: take it off the State.
-			return nil, s.writeState(ctx, st, head, done)
+			return res, s.writeState(ctx, st, head, done)
 		}
-		return nil, nil
+		return res, nil
 	}
 	p := schema.BookSegmentPredicate{Farm: s.Farm, Number: head.Number + 1, Prev: head.Segment, First: head.Position + 1, Last: pos,
 		Entries: ids, Refused: refused, Flags: flags, Adopted: adopted, SignedAt: now.Format(time.RFC3339Nano)}
@@ -370,7 +410,7 @@ func (s *Sealer) Seal(ctx context.Context) (*SealResult, error) {
 		s.Log.Error(err, "move the farm book's State; the next seal puts it right")
 	}
 	seg := s.book.segments[len(s.book.segments)-1]
-	return &SealResult{Segment: seg, Refused: refused}, nil
+	return &SealResult{Segment: seg, Refused: refused, Unread: unread}, nil
 }
 
 // writeState moves the State to head, without the entries done, keeping
@@ -421,10 +461,12 @@ func (s *Sealer) batch(pending []string) ([]string, map[string]bool) {
 	return out, done
 }
 
-// fetch reads the batch's entries from the store, a few at a time; one
-// the store lacks is nil.
-func (s *Sealer) fetch(ctx context.Context, batch []string) [][]byte {
+// fetch reads the batch's entries from the store, a few at a time. One
+// the store lacks is nil, and one it could not read is nil with its error
+// marked Unread.
+func (s *Sealer) fetch(ctx context.Context, batch []string) ([][]byte, []error) {
 	out := make([][]byte, len(batch))
+	errs := make([]error, len(batch))
 	sem := make(chan struct{}, 8)
 	var wg sync.WaitGroup
 	for k, sub := range batch {
@@ -433,13 +475,16 @@ func (s *Sealer) fetch(ctx context.Context, batch []string) [][]byte {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			if b, err := s.Store.Get(ctx, sub); err == nil {
+			b, err := s.Store.Get(ctx, sub)
+			if err == nil {
 				out[k] = b
+			} else if errors.Is(Unread(err), ErrUnread) {
+				errs[k] = Unread(err)
 			}
 		}()
 	}
 	wg.Wait()
-	return out
+	return out, errs
 }
 
 // check has the kind's checker admit one pending entry at pos, and returns

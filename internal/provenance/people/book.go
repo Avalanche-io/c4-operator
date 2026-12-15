@@ -98,7 +98,7 @@ func (x *Index) loadPrivate(ctx context.Context, e *Entry) error {
 	}
 	b, err := x.Store.Get(ctx, e.Private)
 	if err != nil {
-		return fmt.Errorf("its private part: %w", err)
+		return fmt.Errorf("its private part: %w", unread(err))
 	}
 	if c4id(b) != e.Private {
 		return errors.New("its private part isn't the one it names")
@@ -424,6 +424,16 @@ func (c *BookChecker) Kinds() []string {
 // Admit reads an entry strictly, checks it at its position against the
 // entries admitted before it, and returns it placed, with when it was
 // signed: its record's signedAt for a device record or an act, its
+
+// unread marks a failed read of the store, one that doesn't say the
+// object is absent, so the book refuses nothing for it (farmbook.Unread).
+func unread(err error) error {
+	if err == nil || errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return farmbook.Unread(err)
+}
+
 // signature's for the rest (nothing for an adopted entry with neither).
 func (c *BookChecker) Admit(ctx context.Context, raw []byte, p farmbook.Placement) ([]byte, time.Time, error) {
 	var e Entry
@@ -440,6 +450,11 @@ func (c *BookChecker) Admit(ctx context.Context, raw []byte, p farmbook.Placemen
 	defer func() { x.sealing = time.Time{} }()
 	e.Position, e.counts = p.Position, p.Time
 	if err := x.load(ctx, &e, false); err != nil {
+		if errors.Is(err, farmbook.ErrUnread) {
+			// Not read: no answer about the entry. The seal leaves it
+			// pending and tries again.
+			return nil, time.Time{}, err
+		}
 		reason := farmbook.ReasonOf(err)
 		if reason == farmbook.ReasonRejected && (errors.Is(err, ErrNotInForce) || errors.Is(err, ErrTouchKey)) {
 			reason = farmbook.ReasonNotInForce

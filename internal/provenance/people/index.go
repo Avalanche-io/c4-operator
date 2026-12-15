@@ -546,7 +546,7 @@ func (x *Index) loadKind(ctx context.Context, e *Entry, pending bool) error {
 	}
 	b, err := x.Store.Get(ctx, e.Record)
 	if err != nil {
-		return err
+		return unread(err)
 	}
 	if got := c4id(b); got != e.Record {
 		return fmt.Errorf("record %.16s hashes to %.16s", e.Record, got)
