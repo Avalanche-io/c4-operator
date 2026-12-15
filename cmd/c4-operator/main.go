@@ -37,6 +37,7 @@ commands:
   mcp        serve the farm's tools to agents (MCP, stdio or HTTP)
   egress-proxy  run the farm's egress proxy for units whose tool allows hosts
   migrate-pin   re-identify a project's stored views after a c4 library change
+  book-refusals list the farm book's refusals the store contradicts today (writes nothing)
 `
 
 func main() {
@@ -46,15 +47,16 @@ func main() {
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	commands := map[string]func([]string) error{
-		"manager":      runManager,
-		"node":         runNode,
-		"regional":     runRegional,
-		"ingest":       runIngest,
-		"tree-id":      runTreeID,
-		"import-git":   runImportGit,
-		"mcp":          runMCP,
-		"egress-proxy": runEgressProxy,
-		"migrate-pin":  runMigratePin,
+		"manager":       runManager,
+		"node":          runNode,
+		"regional":      runRegional,
+		"ingest":        runIngest,
+		"tree-id":       runTreeID,
+		"import-git":    runImportGit,
+		"mcp":           runMCP,
+		"egress-proxy":  runEgressProxy,
+		"migrate-pin":   runMigratePin,
+		"book-refusals": runBookRefusals,
 	}
 	run, ok := commands[cmd]
 	if !ok {
