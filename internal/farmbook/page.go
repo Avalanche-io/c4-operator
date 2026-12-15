@@ -7,6 +7,8 @@ import (
 	"slices"
 
 	"github.com/Avalanche-io/c4-operator/hud/api"
+	"github.com/Avalanche-io/c4-operator/internal/provenance"
+	"github.com/Avalanche-io/c4-operator/schema"
 )
 
 // Page is the book as GET /api/v1/book/farm?since= serves it
@@ -28,6 +30,14 @@ type Page struct {
 	// Pending are the entries waiting for the seal, at provisional
 	// positions: what the HUD judges with, and what no verifier counts.
 	Pending []PageEntry `json:"pending"`
+	// Refused are the entries the page's segments refused, as stored, each
+	// under its submission's C4 ID (Segment the segment that refused it),
+	// for a reader who may see them: an entry whose author is not proven
+	// only to the person it names and the farm's admins. A reader checks
+	// each against a submission its segment refuses (CheckPage) and
+	// verifies who made it itself; nothing here says who did. An entry
+	// the store doesn't hold is not listed: its refusal is in its segment.
+	Refused []PageEntry `json:"refused"`
 	// More says the page stopped at a segment before the head: read again
 	// from Next.
 	More bool  `json:"more,omitempty"`
@@ -57,6 +67,10 @@ type PageEntry struct {
 	// binding and owner, by book order (Reader.Signer), with a label where
 	// it leads to none: served beside the entry, never part of it.
 	Binding *api.SignerBinding `json:"binding,omitempty"`
+	// Record is the control record a refused control entry cites, as
+	// stored, so a reader can verify who made the act: only on a refused
+	// control entry, and only when the store holds it.
+	Record json.RawMessage `json:"record,omitempty"`
 }
 
 // Redactions a page entry may carry.
@@ -68,7 +82,7 @@ const (
 // NewPage is the page of view after since: whole segments, as many as hold
 // about limit entries (at least one), then the pending entries.
 func NewPage(v *View, since int64, limit int) *Page {
-	p := &Page{Farm: v.Farm, Since: since, Head: v.Head(), Segments: []json.RawMessage{}, Entries: []PageEntry{}, Pending: []PageEntry{}}
+	p := &Page{Farm: v.Farm, Since: since, Head: v.Head(), Segments: []json.RawMessage{}, Entries: []PageEntry{}, Pending: []PageEntry{}, Refused: []PageEntry{}}
 	p.Next = max(since, 0)
 	n := 0
 	for _, s := range v.Segments(since) {
@@ -77,6 +91,10 @@ func NewPage(v *View, since int64, limit int) *Page {
 			break
 		}
 		p.Segments = append(p.Segments, json.RawMessage(s.Signed))
+		// Its refusals, by ID: the HUD fills in the entries it may serve.
+		for _, r := range s.Refused {
+			p.Refused = append(p.Refused, PageEntry{ID: r.Submission, Segment: s.Number})
+		}
 		for k, id := range s.Entries {
 			pos := s.First + int64(k)
 			if pos <= since {
@@ -105,17 +123,27 @@ func NewPage(v *View, since int64, limit int) *Page {
 // that is what stops a rollback, since an older head the queue signed
 // verifies by itself. Nothing a page holds makes it panic.
 func CheckPage(farm string, roots *x509.CertPool, last LastHead, p *Page) (LastHead, error) {
+	next, _, err := CheckPageRefusals(farm, roots, last, p)
+	return next, err
+}
+
+// CheckPageRefusals is CheckPage, and also checks the page's refused
+// entries: each is a submission a segment of the page refuses, and an
+// entry given hashes to it, as a record given hashes to the one the entry
+// cites. It returns the refusals of the segments new to the client (not
+// the head it had), by submission, so a client says each one once.
+func CheckPageRefusals(farm string, roots *x509.CertPool, last LastHead, p *Page) (LastHead, map[string]schema.BookRefusal, error) {
 	if p == nil {
-		return last, fmt.Errorf("%w: no page", ErrBook)
+		return last, nil, fmt.Errorf("%w: no page", ErrBook)
 	}
 	if err := last.After(p.Head); err != nil {
-		return last, err
+		return last, nil, err
 	}
 	if p.Farm != farm {
-		return last, fmt.Errorf("%w: the page is farm %.16s's", ErrBook, p.Farm)
+		return last, nil, fmt.Errorf("%w: the page is farm %.16s's", ErrBook, p.Farm)
 	}
 	if p.Since != last.Position {
-		return last, fmt.Errorf("read from since=%d, the last head's position, to check the page against it", last.Position)
+		return last, nil, fmt.Errorf("read from since=%d, the last head's position, to check the page against it", last.Position)
 	}
 	var prev *Segment
 	lastEntry := last.Entry
@@ -124,18 +152,24 @@ func CheckPage(farm string, roots *x509.CertPool, last LastHead, p *Page) (LastH
 		prev.Number, prev.Last = last.Number, last.Position
 	}
 	var segs []*Segment
+	known := map[string]schema.BookRefusal{}
 	adoptedTo := int64(0)
 	for k, raw := range p.Segments {
 		id := c4id(raw)
 		if k == 0 && last.Number > 0 && id == last.Segment {
-			continue // the head the client has, when nothing is new
+			// the head the client has, when nothing is new: checked when
+			// it was new; its refusals may be given again
+			for _, r := range heldRefusals(roots, raw) {
+				known[r.Submission] = r
+			}
+			continue
 		}
 		s, err := checkSegment(farm, roots, id, raw, prev, lastEntry)
 		if err != nil {
 			if prev != nil && len(segs) == 0 {
-				return last, fmt.Errorf("%w: %v", ErrRollback, err)
+				return last, nil, fmt.Errorf("%w: %v", ErrRollback, err)
 			}
-			return last, err
+			return last, nil, err
 		}
 		segs = append(segs, s)
 		if s.Adopted != nil {
@@ -151,7 +185,7 @@ func CheckPage(farm string, roots *x509.CertPool, last LastHead, p *Page) (LastH
 		next = LastHead{Number: prev.Number, Segment: prev.ID, Position: prev.Last, Entry: lastEntry}
 	}
 	if !p.More && (next.Number != p.Head.Number || next.Segment != p.Head.Segment) {
-		return last, fmt.Errorf("%w: the page ends at segment %d, the head it names is %d", ErrBook, next.Number, p.Head.Number)
+		return last, nil, fmt.Errorf("%w: the page ends at segment %d, the head it names is %d", ErrBook, next.Number, p.Head.Number)
 	}
 	listed := map[int64]string{}
 	for _, s := range segs {
@@ -160,20 +194,42 @@ func CheckPage(farm string, roots *x509.CertPool, last LastHead, p *Page) (LastH
 		}
 	}
 	if int64(len(p.Entries)) != next.Position-last.Position {
-		return last, fmt.Errorf("%w: the page holds %d entries, its segments seal %d", ErrBook, len(p.Entries), next.Position-last.Position)
+		return last, nil, fmt.Errorf("%w: the page holds %d entries, its segments seal %d", ErrBook, len(p.Entries), next.Position-last.Position)
 	}
 	before := last.Entry
 	for k, e := range p.Entries {
 		want, ok := listed[e.Position]
 		if e.Position != last.Position+int64(k)+1 || !ok || want != e.ID {
-			return last, fmt.Errorf("%w: entry %.16s at %d isn't the one its segment seals there", ErrBook, e.ID, e.Position)
+			return last, nil, fmt.Errorf("%w: entry %.16s at %d isn't the one its segment seals there", ErrBook, e.ID, e.Position)
 		}
 		if err := checkPageEntry(farm, e, before, e.Position <= adoptedTo); err != nil {
-			return last, err
+			return last, nil, err
 		}
 		before = e.ID
 	}
-	return next, nil
+	fresh := map[string]schema.BookRefusal{}
+	for _, s := range segs {
+		for _, r := range s.Refused {
+			fresh[r.Submission], known[r.Submission] = r, r
+		}
+	}
+	for _, e := range p.Refused {
+		if _, ok := known[e.ID]; !ok {
+			return last, nil, fmt.Errorf("%w: refused entry %.16s is no submission the page's segments refuse", ErrBook, e.ID)
+		}
+		if len(e.Entry) > 0 && string(e.Entry) != "null" && c4id(e.Entry) != e.ID {
+			return last, nil, fmt.Errorf("%w: refused entry %.16s hashes to %.16s", ErrBook, e.ID, c4id(e.Entry))
+		}
+		if len(e.Record) > 0 {
+			var cites struct {
+				Record string `json:"record"`
+			}
+			if json.Unmarshal(e.Entry, &cites) != nil || cites.Record != c4id(e.Record) {
+				return last, nil, fmt.Errorf("%w: refused entry %.16s is given a record it doesn't cite", ErrBook, e.ID)
+			}
+		}
+	}
+	return next, fresh, nil
 }
 
 // checkPageEntry checks one entry of a page: whole unless withheld whole,
@@ -210,4 +266,18 @@ func checkPageEntry(farm string, e PageEntry, before string, adopted bool) error
 		return fmt.Errorf("%w: entry %d's private part isn't the one it names", ErrBook, e.Position)
 	}
 	return nil
+}
+
+// heldRefusals are the refusals of a segment a client checked before, read
+// again from its signed bytes; nothing if they don't verify.
+func heldRefusals(roots *x509.CertPool, signed []byte) []schema.BookRefusal {
+	v, err := provenance.VerifyBundle(signed, roots)
+	if err != nil || v.PredicateType != provenance.PredicateBook {
+		return nil
+	}
+	st, errs := schema.ParseBookSegment(v.Payload)
+	if errs != nil {
+		return nil
+	}
+	return st.Predicate.Refused
 }
