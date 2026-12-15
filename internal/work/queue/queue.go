@@ -618,10 +618,13 @@ type view struct {
 	blocked bool
 	// after lists the jobs it waits on that have not succeeded (keys).
 	after []string
-	// stuckOn names a dependency the job can never start after, and
-	// stuckWhy says why: it failed, or it succeeded with no output for an
-	// input to mount.
-	stuckOn, stuckWhy string
+	// stuckOn says which job it waits on can never let it start, and why:
+	// it failed, it succeeded with no output for an input to mount, it is
+	// not a job here, or it waits on this one (a cycle).
+	stuckOn string
+	// upstreamWait says what it waits for while a job it waits on is not
+	// there yet (younger than missingUpstreamGrace).
+	upstreamWait string
 	// unschedulable says why no unit of the job can ever be placed.
 	unschedulable string
 	// avoid is the job's blacklist: automatic plus person-set nodes.
@@ -790,6 +793,7 @@ func (q *Queue) Tick(ctx context.Context) error {
 	for _, j := range jobs.Items {
 		phases[j.Namespace+"/"+j.Name] = j.Status.Phase
 	}
+	waits := waitsOf(jobs.Items)
 	// Units reach nothing unless what they run under says so: every
 	// namespace with jobs or units, and every project's, keeps a policy
 	// denying its unit pods egress before a unit is released (tools.go).
@@ -801,7 +805,7 @@ func (q *Queue) Tick(ctx context.Context) error {
 	for i := range jobs.Items {
 		j := &jobs.Items[i]
 		seen[j.UID] = true
-		v := q.observe(ctx, j, podsByJob[j.Namespace+"/"+j.Name], phases, nsProject, poolInfo, now)
+		v := q.observe(ctx, j, podsByJob[j.Namespace+"/"+j.Name], phases, waits, nsProject, poolInfo, now)
 		if v == nil {
 			continue
 		}
@@ -881,7 +885,7 @@ func (q *Queue) Tick(ctx context.Context) error {
 // observe folds a job's pods into its memory and works out what is
 // runnable. Terminal pods are recorded here and deleted after the status
 // that records them is written.
-func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod, phases, nsProject map[string]string, pools map[string]*pool, now time.Time) *view {
+func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod, phases map[string]string, waits jobWaits, nsProject map[string]string, pools map[string]*pool, now time.Time) *view {
 	m, ok := q.jobs[j.UID]
 	if !ok {
 		m = newMem()
@@ -1386,20 +1390,46 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 		}
 	}
 
-	// Dependencies.
-	waits := j.Spec.WaitsOn()
-	for _, dep := range waits {
-		if ph := phases[j.Namespace+"/"+dep]; ph != "Succeeded" {
-			v.blocked = true
-			v.after = append(v.after, j.Namespace+"/"+dep)
-			if ph == "Failed" && v.stuckOn == "" {
-				v.stuckOn, v.stuckWhy = j.Namespace+"/"+dep, "failed"
+	// Dependencies. A job on a cycle of waits, or waiting on a job that is
+	// not there (past missingUpstreamGrace), is stuck: it can never start
+	// as written. The scheduler is given no edge of a cycle and none to a
+	// job that is not there, so it plans no start after them and moves no
+	// deadline round a loop.
+	key := j.Namespace + "/" + j.Name
+	upstream := j.Spec.WaitsOn()
+	ring, onCycle := waits.ring[key]
+	if onCycle {
+		v.stuckOn = cycleWords(waits.round[key])
+	}
+	for _, dep := range upstream {
+		up := j.Namespace + "/" + dep
+		ph, there := phases[up]
+		if ph == "Succeeded" {
+			continue
+		}
+		v.blocked = true
+		switch {
+		case !there:
+			what := "it waits on " + up + ", which is not a job here"
+			if now.Sub(j.CreationTimestamp.Time) < missingUpstreamGrace {
+				if v.upstreamWait == "" {
+					v.upstreamWait = what + " yet"
+				}
+			} else if v.stuckOn == "" {
+				v.stuckOn = what
 			}
+			continue
+		case onCycle && waits.inRing(up, ring):
+			continue
+		}
+		v.after = append(v.after, up)
+		if ph == "Failed" && v.stuckOn == "" {
+			v.stuckOn = "it waits on " + up + ", which failed"
 		}
 	}
 	if !v.blocked && m.readyAt.IsZero() {
 		m.readyAt = now
-		if len(waits) == 0 {
+		if len(upstream) == 0 {
 			m.readyAt = j.CreationTimestamp.Time
 		}
 	}
@@ -2736,7 +2766,7 @@ func (q *Queue) ensureFromJobs(ctx context.Context, v *view, byKey map[string]*v
 			// will have: the job is stuck on it, as on one that failed.
 			v.blocked = true
 			if v.stuckOn == "" {
-				v.stuckOn, v.stuckWhy = j.Namespace+"/"+in.FromJob, "succeeded with no output for its input to mount"
+				v.stuckOn = "it waits on " + j.Namespace + "/" + in.FromJob + ", which succeeded with no output for its input to mount"
 			}
 			return false, nil
 		}

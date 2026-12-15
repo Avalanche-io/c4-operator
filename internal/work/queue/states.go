@@ -1,7 +1,6 @@
 package queue
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -309,7 +308,7 @@ func needsPerson(st *c4v1.WorkJobStatus, v *view, approval *c4v1.CapacityRequest
 	case waitReason != "":
 		reason, msg = waitReason, waitMsg
 	case v.stuckOn != "":
-		reason, msg = c4v1.NeedsStuck, "it waits on "+v.stuckOn+", which "+cmp.Or(v.stuckWhy, "failed")
+		reason, msg = c4v1.NeedsStuck, v.stuckOn
 	case approval != nil:
 		reason, msg = c4v1.NeedsApproval, approvalWords(approval)
 	case len(v.captureErr) > 0:

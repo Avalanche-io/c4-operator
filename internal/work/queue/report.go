@@ -208,6 +208,14 @@ func (q *Queue) status(now time.Time, dec sched.Decisions, v *view) c4v1.WorkJob
 	} else {
 		meta.RemoveStatusCondition(&st.Conditions, "Schedulable")
 	}
+	if v.upstreamWait != "" {
+		// A job it waits on is not there yet: a plain wait, said, until
+		// the job is old enough for it to be stuck (missingUpstreamGrace).
+		meta.SetStatusCondition(&st.Conditions, metav1.Condition{Type: "Upstream", Status: metav1.ConditionFalse,
+			Reason: "Waiting", Message: v.upstreamWait, ObservedGeneration: v.job.Generation})
+	} else {
+		meta.RemoveStatusCondition(&st.Conditions, "Upstream")
+	}
 	if m.toolsWait != "" {
 		meta.SetStatusCondition(&st.Conditions, metav1.Condition{Type: "Tools", Status: metav1.ConditionFalse,
 			Reason: "Waiting", Message: m.toolsWait, ObservedGeneration: v.job.Generation})
