@@ -25,6 +25,10 @@ func TestAClearedMaterializationIsResolvedAgain(t *testing.T) {
 	ctx := context.Background()
 	putMat(t, ns, "plates", byID(v.ID))
 	waitMat(t, ns, "plates", c4v1.PhaseReady, "Ready")
+	// Let what its creation queued (the Project's and its own create
+	// events) run out first, as the time before a migration does: a
+	// reconcile still queued would resolve it again by chance.
+	time.Sleep(3 * time.Second)
 	var m c4v1.Materialization
 	key := types.NamespacedName{Namespace: ns, Name: "plates"}
 	if err := k8s.Get(ctx, key, &m); err != nil {
@@ -35,9 +39,11 @@ func TestAClearedMaterializationIsResolvedAgain(t *testing.T) {
 	if err := k8s.Status().Patch(ctx, &m, patch); err != nil {
 		t.Fatal(err)
 	}
+	// Read from the server, not the manager's cache, which can still hold
+	// the status from before the clear.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		if err := k8s.Get(ctx, key, &m); err != nil {
+		if err := direct.Get(ctx, key, &m); err != nil {
 			t.Fatal(err)
 		}
 		if m.Status.ObservedGeneration == m.Generation && m.Status.Phase == c4v1.PhaseReady {
