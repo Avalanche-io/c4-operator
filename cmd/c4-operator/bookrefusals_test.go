@@ -53,3 +53,22 @@ func TestTheRefusalReportSaysWhoseActAndWhatItCouldNotJudge(t *testing.T) {
 		t.Errorf("an empty report: %q", r)
 	}
 }
+
+// A forged entry's act, subject and names are whatever its writer wrote,
+// and the report prints them on an administrator's terminal: nothing in
+// them a terminal acts on gets through, and the names stay marked not
+// proven.
+func TestTheRefusalReportPrintsNothingATerminalActsOn(t *testing.T) {
+	forged, _ := json.Marshal(map[string]any{"kind": farmbook.KindControl, "act": "grant\x1b[2J\x1b]52;c;cGF5bG9hZA==\x07", "subject": "submitgrant:x/‮flow",
+		"by": "dana\x1b[31m", "person": "dana\x07", "record": "c4nothing", "order": "pending"})
+	f := provtest.NewFarm(t, time.Now().Add(-time.Hour))
+	out := refusalReport(f.ID, f.Roots, &farmbook.RefusalReport{Wrongful: []farmbook.Wrongful{{Submission: "c4forged", Reason: farmbook.ReasonMissing, Segment: 1, Entry: forged}}})
+	for _, bad := range []string{"\x1b", "\x07", "‮"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("the report carries %q to the terminal: %q", bad, out)
+		}
+	}
+	if !strings.Contains(out, "(not proven)") || !strings.Contains(out, "grant") {
+		t.Errorf("the report: %q, want the act's printable part, not proven", out)
+	}
+}
