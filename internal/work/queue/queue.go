@@ -622,9 +622,6 @@ type view struct {
 	// it failed, it succeeded with no output for an input to mount, it is
 	// not a job here, or it waits on this one (a cycle).
 	stuckOn string
-	// upstreamWait says what it waits for while a job it waits on is not
-	// there yet (younger than missingUpstreamGrace).
-	upstreamWait string
 	// unschedulable says why no unit of the job can ever be placed.
 	unschedulable string
 	// avoid is the job's blacklist: automatic plus person-set nodes.
@@ -1394,7 +1391,9 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 	// not there (past missingUpstreamGrace), is stuck: it can never start
 	// as written. The scheduler is given no edge of a cycle and none to a
 	// job that is not there, so it plans no start after them and moves no
-	// deadline round a loop.
+	// deadline round a loop. A job that has started had every job it
+	// waits on succeeded when it did: one deleted since (a finished
+	// upstream cleaned up) is not waited on again.
 	key := j.Namespace + "/" + j.Name
 	upstream := j.Spec.WaitsOn()
 	ring, onCycle := waits.ring[key]
@@ -1404,19 +1403,14 @@ func (q *Queue) observe(ctx context.Context, j *c4v1.WorkJob, pods []*corev1.Pod
 	for _, dep := range upstream {
 		up := j.Namespace + "/" + dep
 		ph, there := phases[up]
-		if ph == "Succeeded" {
+		if ph == "Succeeded" || !there && !m.started.IsZero() {
 			continue
 		}
 		v.blocked = true
 		switch {
 		case !there:
-			what := "it waits on " + up + ", which is not a job here"
-			if now.Sub(j.CreationTimestamp.Time) < missingUpstreamGrace {
-				if v.upstreamWait == "" {
-					v.upstreamWait = what + " yet"
-				}
-			} else if v.stuckOn == "" {
-				v.stuckOn = what
+			if now.Sub(j.CreationTimestamp.Time) >= missingUpstreamGrace && v.stuckOn == "" {
+				v.stuckOn = "it waits on " + up + ", which is not a job here"
 			}
 			continue
 		case onCycle && waits.inRing(up, ring):
@@ -2756,7 +2750,23 @@ func (q *Queue) ensureFromJobs(ctx context.Context, v *view, byKey map[string]*v
 		}
 		var up c4v1.WorkJob
 		if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: in.FromJob}, &up); err != nil {
-			return false, err
+			if !apierrors.IsNotFound(err) {
+				return false, err
+			}
+			// The upstream is gone: cleaned up after it succeeded, once
+			// this job had started (before that, the job is blocked on it
+			// and never gets here). The input it made names the view by
+			// C4 ID, and a view is content, not its job: it is mounted as
+			// made.
+			var made c4v1.Materialization
+			if err := q.Client.Get(ctx, types.NamespacedName{Namespace: j.Namespace, Name: fromJobName(j.Name, in.FromJob)}, &made); err != nil {
+				return false, fmt.Errorf("input from job %s, which is gone: %w", in.FromJob, err)
+			}
+			ready, err := q.ensureMaterialization(ctx, j, made.Name, made.Spec.Source.ID, made.Annotations[c4v1.AnnotationSourceRecord])
+			if err != nil || !ready {
+				return false, err
+			}
+			continue
 		}
 		if up.Status.Phase != "Succeeded" {
 			return false, nil
