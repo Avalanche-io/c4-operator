@@ -44,6 +44,10 @@ func EDF(s Snapshot, st *State, cfg Config) Decisions {
 }
 
 // Manual models a render farm run the usual way, by a competent wrangler.
+// The product cannot select it (the manager's policies are objective, edf
+// and fifo, cmd/c4-operator/manager.go): it exists as the simulator's
+// baseline, registered in hack/sim/engine.go, so the objective policy's
+// claims have something to stand against. It is not dead code.
 //
 // Static priorities are set at submission by show and job type (the
 // caller fills Job.Priority). Between checks the queue is strict
