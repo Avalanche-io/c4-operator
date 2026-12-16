@@ -107,10 +107,13 @@ spec:
                     x-kubernetes-map-type: atomic
                   id:
                     description: |-
-                      ID is the C4 ID of a description in the project's store: a c4m file,
-                      a view or snapshot root record, or a changeset (a c4m whose first
-                      line names its parent). A changeset resolves to a chain of views that
-                      nodes can mount as stacked layers.
+                      ID is the C4 ID of a c4m in the project's store: a description of a
+                      tree (a c4m file, or a view or snapshot root record), or a patch over
+                      a base (a changeset or a chain of them, a c4m whose first line names
+                      the state it was made for). A patch over a base is a fragment: it
+                      describes no tree by itself, and is materialized only once its base
+                      chain is built in full, or refused, naming what is missing. It
+                      resolves to a chain of views that nodes can mount as stacked layers.
                     pattern: ^c4[1-9A-HJ-NP-Za-km-z]{88}$
                     type: string
                 type: object

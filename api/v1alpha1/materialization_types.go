@@ -78,8 +78,8 @@ const (
 	LabelLocality = "topology.kubernetes.io/zone"
 )
 
-// ManifestSource says where the description comes from. Exactly one field
-// is set.
+// ManifestSource says where the c4m to materialize comes from: a
+// description of a tree, or a patch over a base. Exactly one field is set.
 // +kubebuilder:validation:XValidation:rule="has(self.configMapKeyRef) != has(self.id)",message="set exactly one of configMapKeyRef or id"
 // +kubebuilder:validation:XValidation:rule="!has(self.configMapKeyRef) || !has(self.configMapKeyRef.optional) || !self.configMapKeyRef.optional",message="configMapKeyRef.optional cannot be true: a Materialization's source must exist"
 type ManifestSource struct {
@@ -89,10 +89,13 @@ type ManifestSource struct {
 	// +optional
 	ConfigMapKeyRef *corev1.ConfigMapKeySelector `json:"configMapKeyRef,omitempty"`
 
-	// ID is the C4 ID of a description in the project's store: a c4m file,
-	// a view or snapshot root record, or a changeset (a c4m whose first
-	// line names its parent). A changeset resolves to a chain of views that
-	// nodes can mount as stacked layers.
+	// ID is the C4 ID of a c4m in the project's store: a description of a
+	// tree (a c4m file, or a view or snapshot root record), or a patch over
+	// a base (a changeset or a chain of them, a c4m whose first line names
+	// the state it was made for). A patch over a base is a fragment: it
+	// describes no tree by itself, and is materialized only once its base
+	// chain is built in full, or refused, naming what is missing. It
+	// resolves to a chain of views that nodes can mount as stacked layers.
 	// +kubebuilder:validation:Pattern=`^c4[1-9A-HJ-NP-Za-km-z]{88}$`
 	// +optional
 	ID string `json:"id,omitempty"`
