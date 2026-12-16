@@ -47,7 +47,12 @@ changeset's from the state it resolves to), which RootID must equal.
 `deepen-collapsed.c4m` has no expected ID (`-` in `root-ids.txt`): when a patch
 deepens a directory its base knows only by its ID, the description lists that
 directory's children only in part, and whether its ID is derived from the
-part, kept, or nulled is a format question awaiting a ruling.
+part, kept, or nulled waited on a ruling. Core 1.0.28 answered it
+(2026-12-15): the folder's whole listing is read by its ID, and the restated
+line must be the folder that results. Its `a/` line states the old C4 ID and
+a null size over a new child, so it is not, and the resolver refuses it
+(`rootIDRefused`), as core's reader does. The answer came from the
+operator's own rule for a deepened folder (fetch the listing, then apply).
 
 `view`, its records and `view.c4m` were made again on 2026-11-17, from the
 same tree, by the view package once views record a link as `lrwxrwxrwx`

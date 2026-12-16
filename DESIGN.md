@@ -605,7 +605,16 @@ modes, for one the c4 tools write), as core's reader checks it from c4
 1.0.28. A section that names another state is a patch made for something
 else: the chain is not resolved, nothing from it is mounted, and the
 Materialization reads `Ready` false with reason `ResolveFailed` and a
-message naming the section and both C4 IDs.
+message naming the section and both C4 IDs. A folder line a section adds or
+changes, with children under it and a C4 ID, is checked the same way once
+the section is applied: its C4 ID must be its listing's, and its size, when
+stated, what the folder holds (a stated size over children with null sizes
+is a claim nothing supports). A line that states another folder refuses the
+resolve, naming the folder and both sets of values, as core's reader does
+from 1.0.28; a line restated byte for byte, and a null C4 ID, stand as
+stated. The view engine (`ApplyPatch`, `ApplyPatchFrom`) does not make this
+check: it reads what the operator's own writers made, which restate the
+computed line, and older data the operator carries or mends.
 
 **A description made with `c4 id -S` by a released `c4` is made again
 before it is used as a source.** Every released `c4`, 1.0.0 through 1.0.26,
