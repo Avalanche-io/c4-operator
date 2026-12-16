@@ -24,6 +24,22 @@ import (
 // expected are each case's views, and the patch is each entry projected, as
 // a changeset over a view is written. testdata/apply-from-vector/COPIED.md
 // says where the vector came from and when it goes.
+// folderLineRefused are the vector's cases whose patch restates a folder
+// line, with children under it, that the folder does not hold once the
+// patch is applied (the vector was written on 11-09, before the size rule
+// of 11-17, and a projected patch keeps a dated folder line over a
+// projected listing). The resolver refuses them, as core's reader does
+// from 1.0.28 (checkFolderLine). The view engine reads them as it always
+// has: it reads what the operator's own writers made, which restate the
+// computed line, and older data it carries forward. So on exactly these
+// cases the two readers differ, by decision. Keyed by case and form
+// ("projected": each entry as a view writes it; "as written").
+var folderLineRefused = map[string]bool{
+	"dir-own-line-kept, projected": true, "dir-own-line-kept, as written": true,
+	"kind-conflict, projected": true,
+	"own-base, projected":      true, "own-base, as written": true,
+}
+
 func TestThePatchReadersMeetTheSharedVector(t *testing.T) {
 	ctx := context.Background()
 	st := objStore{}
@@ -86,6 +102,12 @@ func TestThePatchReadersMeetTheSharedVector(t *testing.T) {
 			t.Fatal(err)
 		}
 		res, err := FromBytes(cs, st, all)
+		if folderLineRefused[name+", projected"] {
+			if err == nil || !strings.Contains(err.Error(), "states size") {
+				t.Errorf("%s: the resolver took a folder line the folder doesn't hold: %v", name, err)
+			}
+			continue
+		}
 		if err != nil {
 			t.Errorf("%s: resolving: %v", name, err)
 		} else if res.View().ID != want {
@@ -278,7 +300,7 @@ func TestThePatchReadersAgree(t *testing.T) {
 	all, _ := NewFilter(nil)
 	cases, _ := filepath.Glob(filepath.Join("testdata", "apply-from-vector", "*", "patch.c4m"))
 	sort.Strings(cases)
-	compared := 0
+	compared, refused := 0, 0
 	for _, pf := range cases {
 		dir := filepath.Dir(pf)
 		name := filepath.Base(dir)
@@ -324,6 +346,13 @@ func TestThePatchReadersAgree(t *testing.T) {
 				t.Fatal(err)
 			}
 			rr, err := FromBytes(cs, st, all)
+			if folderLineRefused[name+", "+form.name] {
+				if err == nil || !strings.Contains(err.Error(), "states size") {
+					t.Errorf("%s, %s: the resolver took a folder line the folder doesn't hold: %v", name, form.name, err)
+				}
+				refused++
+				continue
+			}
 			if err != nil {
 				t.Errorf("%s, %s: the resolver: %v", name, form.name, err)
 				continue
@@ -334,8 +363,8 @@ func TestThePatchReadersAgree(t *testing.T) {
 			compared++
 		}
 	}
-	if compared != 2*len(cases) || len(cases) < 7 {
-		t.Fatalf("compared %d of %d vector cases in two forms", compared, len(cases))
+	if compared+refused != 2*len(cases) || refused != len(folderLineRefused) || len(cases) < 7 {
+		t.Fatalf("compared %d and refused %d of %d vector cases in two forms", compared, refused, len(cases))
 	}
 }
 

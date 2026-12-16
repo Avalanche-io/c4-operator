@@ -95,10 +95,16 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 	// left it: its status names the view as stored.
 	pm.putMat(t, ns, "frames", byID(views["null-depth2"]))
 	pm.waitMat(t, ns, "frames", c4v1.PhaseReady, "Ready")
-	// A changeset over a granted view: its base is recomputed with the
-	// library now, so the grant on the base's old ID does not cover it.
+	// A changeset over a granted view, stored at the 11-03 pin: its s/ line
+	// states size 100 over children whose lines state null sizes, the size
+	// rule of that pin. A stated size over null-size children is a claim
+	// nothing supports, so the resolver refuses the changeset, naming the
+	// folder and both sizes, as core's reader does from 1.0.28; a project
+	// stored then is brought back by importing it again.
 	pm.putMat(t, ns, "change", byID(changesets["chain1"]))
-	pm.waitMat(t, ns, "change", c4v1.PhaseFailed, "NotGranted")
+	if m := pm.waitMat(t, ns, "change", c4v1.PhaseFailed, "ResolveFailed"); !strings.Contains(readyMessage(m), "the folder s/ states size 100") {
+		t.Errorf("the old changeset is refused for another reason: %s", readyMessage(m))
+	}
 	// The operator stops: nothing resolves a Materialization again until
 	// the migration has run, so frames' status, planted as the operator
 	// before the move left it, is what the migration reads.
@@ -320,8 +326,10 @@ func TestThePinMoveMigratesAProjectWrittenBeforeIt(t *testing.T) {
 			t.Errorf("%s resolves to %s", name, m.Status.ViewID)
 		}
 	}
-	if m := pm.waitMat(t, ns, "change", c4v1.PhaseReady, "Ready"); m.Status.ViewID == "" {
-		t.Errorf("the changeset over a granted view: %+v", m.Status)
+	// The migration carries views and mappings, never a stored changeset's
+	// bytes: the old changeset is refused after it as before it.
+	if m := pm.waitMat(t, ns, "change", c4v1.PhaseFailed, "ResolveFailed"); !strings.Contains(readyMessage(m), "the folder s/ states size 100") {
+		t.Errorf("after the migration the old changeset is refused for another reason: %s", readyMessage(m))
 	}
 	// The Materialization left at the old view resolves again, to the new.
 	deadline := time.Now().Add(20 * time.Second)

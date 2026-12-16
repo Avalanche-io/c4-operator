@@ -42,11 +42,16 @@ var rootIDAsRecorded = func() map[string]bool {
 
 // rootIDPending are sources awaiting a format ruling, with no expected ID
 // in root-ids.txt ("-"): they must still resolve.
-var rootIDPending = map[string]string{
-	// A changeset deepening a directory its base knows only by its ID: the
-	// description lists that directory's children only in part.
-	"deepen-collapsed.c4m": "whether a directory deepened without its full listing derives its ID from the part, keeps it, or nulls it",
-}
+var rootIDPending = map[string]string{}
+
+// rootIDRefused are sources the resolver refuses, with no expected ID in
+// root-ids.txt ("-"). deepen-collapsed.c4m restates a/, which its base
+// knows only by its ID, with a new child under it, and states a/'s old C4
+// ID and a null size: core 1.0.28 answers the question it waited on (read
+// the folder's whole listing by its ID, then require the restated line to
+// be the folder that results), and the line is not, so it is refused
+// (checkFolderLine), as core's reader refuses it.
+var rootIDRefused = map[string]bool{"deepen-collapsed.c4m": true}
 
 // A resolution's RootID is the description's ID, the one c4 master's
 // `c4 id -q` reports, for every source in testdata/root-id (its README
@@ -86,7 +91,7 @@ func TestRootIDIsTheDescriptionID(t *testing.T) {
 		}
 		var want c4.ID
 		if idText == "-" {
-			if _, ok := rootIDPending[name]; !ok {
+			if _, ok := rootIDPending[name]; !ok && !rootIDRefused[name] {
 				t.Fatalf("root-ids.txt: %s has no expected ID and is not pending a ruling", name)
 			}
 		} else if want, err = c4.Parse(idText); err != nil {
@@ -101,6 +106,12 @@ func TestRootIDIsTheDescriptionID(t *testing.T) {
 				t.Fatal(rerr)
 			}
 			res, err = FromBytes(data, st, Filter{})
+		}
+		if rootIDRefused[name] {
+			if err == nil || !strings.Contains(err.Error(), "states size") {
+				t.Errorf("%s: the resolver took a folder line the folder doesn't hold: %v", name, err)
+			}
+			continue
 		}
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
