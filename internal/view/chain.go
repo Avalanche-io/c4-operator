@@ -137,13 +137,28 @@ func (ch *Chain) Verify(ctx context.Context, src RecordSource) ([]c4.ID, error) 
 		if i+1 < len(ch.Sections) {
 			named = ch.Sections[i+1].Base
 		}
-		if !named.IsNil() && res.ID != named {
-			return out, fmt.Errorf("section %d: the patch produces %s, the chain says %s", i+1, res.ID, named)
+		if err := checkpoint(i+1, res.ID, named); err != nil {
+			return out, err
 		}
 		cur = res.ID
 		out = append(out, cur)
 	}
 	return out, nil
+}
+
+// checkpoint compares a bare C4 ID a chain names after a section (the next
+// section's base, or the seal of a chain in the old form) with made, the
+// state the sections up to and including that one make. A nil ID names
+// nothing and passes. It is the one test of a chain's own IDs: Verify and
+// the resolver both call it, so a chain is intact in one sense wherever
+// the operator reads it, and in the sense core's c4m reader checks from
+// 1.0.28. The first section's base is not compared here: it was checked by
+// being read by that ID.
+func checkpoint(section int, made, named c4.ID) error {
+	if named.IsNil() || named == made {
+		return nil
+	}
+	return fmt.Errorf("section %d: the patch produces %s, the chain says %s", section, made, named)
 }
 
 // splitSeal separates a chain over an external base from the bare C4 ID

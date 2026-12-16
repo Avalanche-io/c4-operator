@@ -598,7 +598,14 @@ proposed c4 change (PROGRESS.md).
 A Materialization whose source is a changeset or a chain resolves to its
 sequence of views, base first (`status.layers` keeps the most recent 16 as
 stacking candidates). Chains are not bounded by length; they are re-based
-(section 2.5).
+(section 2.5). Every bare C4 ID after the first section is checked as the
+chain resolves, against the description the sections above it make (a
+view, for a chain this system writes; the description with its dates and
+modes, for one the c4 tools write), as core's reader checks it from c4
+1.0.28. A section that names another state is a patch made for something
+else: the chain is not resolved, nothing from it is mounted, and the
+Materialization reads `Ready` false with reason `ResolveFailed` and a
+message naming the section and both C4 IDs.
 
 **A description made with `c4 id -S` by a released `c4` is made again
 before it is used as a source.** Every released `c4`, 1.0.0 through 1.0.26,

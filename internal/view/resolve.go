@@ -304,7 +304,13 @@ func (r *resolver) resolveData(data []byte, depth int) ([][]item, error) {
 }
 
 // resolveSections resolves a chain section by section from its external
-// base.
+// base. Every section after the first names the state the sections before
+// it make, and that name is checked (checkpoint) against the description
+// they resolve to, its dates and modes as written: a chain this system
+// writes names views, whose description is the view, and one the c4 tools
+// write names its descriptions. A section that names another state is a
+// patch made for something else, and the chain is not resolved: nothing
+// from the sections before it is returned.
 func (r *resolver) resolveSections(sections []*c4m.PatchSection, depth int) ([][]item, error) {
 	if depth >= MaxChain {
 		return nil, fmt.Errorf("base references nest deeper than %d", MaxChain)
@@ -316,7 +322,12 @@ func (r *resolver) resolveSections(sections []*c4m.PatchSection, depth int) ([][
 	if err != nil {
 		return nil, fmt.Errorf("chain base %s: %w", sections[0].BaseID, err)
 	}
-	for _, sec := range sections {
+	for i, sec := range sections {
+		if i > 0 {
+			if err := checkpoint(i, descriptionID(r.desc), sec.BaseID); err != nil {
+				return nil, err
+			}
+		}
 		patch := &c4m.Manifest{Version: "1.0", Entries: sec.Entries}
 		top, err := r.applyPatch(levels[len(levels)-1], patch)
 		if err != nil {
