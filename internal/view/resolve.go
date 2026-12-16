@@ -423,7 +423,10 @@ func (r *resolver) expandRecord(id c4.ID, dir string, out *[]item) error {
 	if err != nil {
 		return fmt.Errorf("%w: directory %s: %v", ErrIncomplete, dir, err)
 	}
-	sub, err := c4m.NewDecoder(bytes.NewReader(data)).Decode()
+	sub, err := decodeListing(data)
+	if errors.Is(err, ErrNotAListing) {
+		return fmt.Errorf("the folder %s names %s, which is %w", dir, id, err)
+	}
 	if err != nil {
 		return fmt.Errorf("directory %s (%s): %w", dir, id, err)
 	}

@@ -22,6 +22,7 @@ package view
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -312,15 +313,37 @@ func ParseRecord(data []byte) ([]*c4m.Entry, error) {
 	return out, nil
 }
 
+// ErrNotAListing reports an object read as a folder's listing that is a
+// patch over a base. A folder's C4 ID names its one-level listing; a c4m
+// that opens with a bare C4 ID describes no tree by itself (a fragment,
+// whole only once its base chain is built), so taken for a listing its
+// entries would stand for the folder's contents with its base never read.
+// Building its base would not make it the folder either: its byte ID is
+// not the ID of the tree it makes.
+var ErrNotAListing = errors.New("a patch over a base, not a listing")
+
+// decodeListing decodes an object fetched as a folder's listing, and
+// refuses a patch over a base (ErrNotAListing). Every reader that walks a
+// fetched object as a listing decodes it here: the record reader
+// (parseRecordRaw) and the resolver (expandRecord), so the two cannot
+// disagree about what a listing is.
+func decodeListing(data []byte) (*c4m.Manifest, error) {
+	m, err := c4m.NewDecoder(bytes.NewReader(data)).Decode()
+	if err != nil {
+		return nil, err
+	}
+	if !m.Base.IsNil() {
+		return nil, ErrNotAListing
+	}
+	return m, nil
+}
+
 // parseRecordRaw is ParseRecord's decode and checks, with each entry as
 // the record holds it.
 func parseRecordRaw(data []byte) ([]*c4m.Entry, error) {
-	m, err := c4m.NewDecoder(bytes.NewReader(data)).Decode()
+	m, err := decodeListing(data)
 	if err != nil {
 		return nil, fmt.Errorf("parse record: %w", err)
-	}
-	if !m.Base.IsNil() {
-		return nil, fmt.Errorf("a record has no base; this is a changeset")
 	}
 	out := make([]*c4m.Entry, 0, len(m.Entries))
 	for _, e := range m.Entries {
