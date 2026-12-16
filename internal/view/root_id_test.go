@@ -123,8 +123,8 @@ func TestRootIDIsTheDescriptionID(t *testing.T) {
 			t.Errorf("view: RootID %s is not the view's own ID %s", res.RootID, res.View().ID)
 		}
 	}
-	if n != 21 {
-		t.Fatalf("root-ids.txt holds %d sources, not 21", n)
+	if n != 20 {
+		t.Fatalf("root-ids.txt holds %d sources, not 20", n)
 	}
 }
 

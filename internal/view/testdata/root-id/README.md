@@ -27,7 +27,7 @@ and that ID.
 | `seq.c4m`                    | c4 master `c4 id` of three frames and a file, collapsed by the library's `DetectSequences`               | a top-level sequence, hashed as its own line; its ID list is in `records/`                             |
 | `changeset-file.c4m`         | the c4m library's changeset over a stored base                                                           | `h.txt` replaced; the expected ID is `c4 id -q` of the state it resolves to                            |
 | `changeset-dirline.c4m`      | the same                                                                                                 | `a/`'s line restated with a time, no children                                                          |
-| `chain-two.c4m`              | two of the library's changesets over the empty tree, concatenated as gitimport's `ChainFile.Append` does | `h.txt` added, then `k.txt`; the expected ID is `c4 id -q` of the state after both                     |
+| `chain-two.c4m`              | two of the library's changesets over the empty tree, concatenated as gitimport's `ChainFile.Append` does | refused, not in root-ids.txt: its 2nd boundary names the view, not the state its 1st section makes     |
 | `changeset-empty-base.c4m`   | the library's changeset over the empty tree                                                              | `h.txt` added to nothing                                                                               |
 | `deepen-collapsed.c4m`       | the same, over the view's root record                                                                    | `a/`, known to the base only by its ID, deepened with a new `g.txt`: pending a format ruling           |
 
