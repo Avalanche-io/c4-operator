@@ -649,6 +649,13 @@ The repository is public at
 7. **Proposed upstream changes.** The c4, c4d, c4-containers and c4git changes
    below were found while building; none was made. Which to take into the next
    c4 suite release is the maintainer's call.
+8. **kind's node image and kind's version (open, 2026-12-16).** The Makefile
+   installs kind v0.33.0, whose release notes list `kindest/node:v1.36.4` for
+   Kubernetes 1.36, while `hack/e2e/kind.yaml` and `c4 farm up`
+   (`internal/localfarm`, `NodeImage`) use `v1.36.1`, kind v0.32.0's default.
+   Nothing has failed from it. Which node image a person's local farm gets,
+   and whether it is pinned by digest, is the maintainer's; the e2e pin
+   follows that answer.
 
 ## Release blockers
 
