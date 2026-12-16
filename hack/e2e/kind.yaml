@@ -3,11 +3,16 @@
 # for the work queue (P5) are labels on the same workers: cpu, gpu-sim
 # (labeled as GPU nodes; kind has no GPUs) and spot (tainted as
 # unprovisioned until the kind-sim actuator "provisions" them).
+#
+# The node image is pinned by digest: kind v0.32.0's release notes name
+# kindest/node:v1.36.1 by this digest, and Docker Hub serves it. It is on
+# Docker Hub only, whose pulls without signing in are limited per address,
+# so a run that has the image already never asks for it again.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:
 - role: control-plane
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   extraPortMappings:
   # The Garage shards' S3 APIs, so the ingest tool on the host can upload,
   # and their admin APIs (setup and request metrics); then P3's projects'
@@ -30,26 +35,26 @@ nodes:
   - {containerPort: 30080, hostPort: 30080, listenAddress: 127.0.0.1}
   - {containerPort: 30081, hostPort: 30081, listenAddress: 127.0.0.1}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-a, c4.avalanche.io/pool: cpu}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-a, c4.avalanche.io/pool: cpu}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-a, c4.avalanche.io/pool: gpu-sim}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-a, c4.avalanche.io/pool: spot}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-b, c4.avalanche.io/pool: cpu}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-b, c4.avalanche.io/pool: cpu}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-b, c4.avalanche.io/pool: gpu-sim}
 - role: worker
-  image: kindest/node:v1.36.1
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
   labels: {topology.kubernetes.io/zone: zone-b, c4.avalanche.io/pool: spot}

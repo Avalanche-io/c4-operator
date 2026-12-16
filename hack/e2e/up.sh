@@ -26,16 +26,18 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -o "$ROOT/bin/linux_$
 go build -o "$TOOL" "$ROOT/hack/e2e/tool"
 go build -o "$OP" "$ROOT/cmd/c4-operator"
 docker build -q --build-arg TARGETARCH="$ARCH" -t c4-e2e:dev -f "$ROOT/hack/e2e/Dockerfile.tool" "$ROOT" >/dev/null
-# pulled IMAGE: the image here, as one platform. A pulled image can be a
-# multi-platform index naming layers of other platforms it never fetched,
-# which `kind load` refuses ("content digest ... not found", Docker
-# Desktop's containerd store); built FROM itself it is this machine's
+# pulled IMAGE [NAME]: the image here, as one platform, named NAME (IMAGE
+# when not given; IMAGE may be a digest, which can't name a build). A pulled
+# image can be a multi-platform index naming layers of other platforms it
+# never fetched, which `kind load` refuses ("content digest ... not found",
+# Docker Desktop's containerd store); built FROM itself it is this machine's
 # platform alone.
 pulled() {
   docker image inspect "$1" >/dev/null 2>&1 || docker pull -q "$1" >/dev/null
-  echo "FROM $1" | docker build -q -t "$1" - >/dev/null
+  echo "FROM $1" | docker build -q -t "${2:-$1}" - >/dev/null
 }
-for img in "$GARAGE_IMAGE" registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.15.0; do pulled "$img"; done
+pulled "$GARAGE_PIN" "$GARAGE_IMAGE"
+pulled registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.15.0
 for img in c4-operator:dev c4-e2e:dev "$GARAGE_IMAGE" registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.15.0; do
   "$KIND" load docker-image "$img" --name "$CLUSTER" >/dev/null
 done

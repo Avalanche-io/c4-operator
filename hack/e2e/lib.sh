@@ -60,7 +60,12 @@ since() { perl -e "printf '%.2f', $(now) - $1"; }
 # store itself counting. Each instance is one node (sqlite, replication 1)
 # on the control plane, with its S3 and admin APIs on NodePorts the kind
 # config maps to this machine.
+# GARAGE_IMAGE is the name the cluster runs and kind loads; GARAGE_PIN is
+# what is pulled, the same image by digest (Docker Hub's index for v2.4.1,
+# the only registry Garage publishes to), so a run never takes whatever the
+# tag names that day.
 GARAGE_IMAGE=dxflrs/garage:v2.4.1
+GARAGE_PIN=dxflrs/garage@sha256:9c96caa2612d3411acc5b0e6701fb238dbfba33e533a6d7d3d811a4b12d0d020
 GARAGE_TOKEN=c4-e2e-admin
 P3_STORES="iso-a iso-b dept-1 dept-2"
 
