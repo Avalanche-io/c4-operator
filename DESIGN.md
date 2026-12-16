@@ -616,6 +616,17 @@ stated. The view engine (`ApplyPatch`, `ApplyPatchFrom`) does not make this
 check: it reads what the operator's own writers made, which restate the
 computed line, and older data the operator carries or mends.
 
+A folder carried by reference (its line and C4 ID, no children listed) is
+read from the object its C4 ID names, and that object must be a one-level
+listing. A c4m that opens with a bare C4 ID is a patch over a base: a
+fragment, which describes no tree by itself and is whole only once its base
+chain is built. Read as a folder's listing, its entries would stand for the
+folder's contents with its base never read, and building its base would not
+make it the folder either (its byte ID is not the ID of the tree it makes).
+So a folder line naming one refuses the resolve: "the folder sub/ names
+<ID>, which is a patch over a base, not a listing". The record reader and
+the resolver decide what a listing is through one function.
+
 **A description made with `c4 id -S` by a released `c4` is made again
 before it is used as a source.** Every released `c4`, 1.0.0 through 1.0.26,
 can fold frame sequences wrongly in a scan holding more than one folder of
