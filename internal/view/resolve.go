@@ -471,8 +471,16 @@ func (r *resolver) applyPatch(parent []item, block *c4m.Manifest) ([]item, error
 		}
 	}
 
+	// A folder line the section adds or changes, with children under it
+	// and a C4 ID, states the folder the section leaves: checked once the
+	// section is applied (checkFolderLine). A line restated byte for byte
+	// stands as stated, and a null C4 ID states nothing.
+	var restated []item
 	for _, p := range rest {
 		old, exists := lookup(byPath, p.path)
+		if p.isDir && p.hasChildren && !p.entry.C4ID.IsNil() && (!exists || !entriesIdentical(old.entry, p.entry)) {
+			restated = append(restated, p)
+		}
 		switch {
 		case !exists:
 			byPath[p.path] = p
@@ -515,7 +523,73 @@ func (r *resolver) applyPatch(parent []item, block *c4m.Manifest) ([]item, error
 		out = append(out, it)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].path < out[j].path })
+	// Under a filter the items are sparse, and a folder's listing can't be
+	// read from them: the check runs where the resolve holds the whole
+	// tree. A Materialization's source is resolved whole for its grant
+	// before it is resolved for the mount (grantIDs), so the check is made.
+	if r.f.All() {
+		if err := checkRestatedItems(out, restated); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
+}
+
+// checkRestatedItems checks each folder line in dirs against what items,
+// a resolved state, hold under it: the C4 ID of its one-level listing as
+// written, and the size PropagateMetadata gives its subtree.
+func checkRestatedItems(items, dirs []item) error {
+	if len(dirs) == 0 {
+		return nil
+	}
+	children := map[string][]item{}
+	for _, it := range items {
+		parent := parentPath(it.path)
+		children[parent] = append(children[parent], it)
+	}
+	for _, d := range dirs {
+		listing := c4m.NewManifest()
+		for _, c := range children[d.path] {
+			e := *c.entry
+			e.Depth = 0
+			listing.AddEntry(&e)
+		}
+		size := int64(-1)
+		if d.entry.Size >= 0 {
+			sub := []*c4m.Entry{}
+			self := *d.entry
+			self.Depth, self.Size = 0, -1
+			sub = append(sub, &self)
+			var walk func(dir string, depth int)
+			walk = func(dir string, depth int) {
+				for _, c := range children[dir] {
+					e := *c.entry
+					e.Depth = depth
+					sub = append(sub, &e)
+					if c.isDir {
+						walk(c.path, depth+1)
+					}
+				}
+			}
+			walk(d.path, 1)
+			c4m.PropagateMetadata(sub)
+			size = sub[0].Size
+		}
+		if err := checkFolderLine(d.path, d.entry, size, listing.ComputeC4ID()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// parentPath is the folder a relative path sits in ("" for the root):
+// "sub/new.txt" and "sub/deep/" are in "sub/".
+func parentPath(p string) string {
+	p = strings.TrimSuffix(p, "/")
+	if i := strings.LastIndex(p, "/"); i >= 0 {
+		return p[:i+1]
+	}
+	return ""
 }
 
 // lookup finds the parent's item at a path as a file or a directory.

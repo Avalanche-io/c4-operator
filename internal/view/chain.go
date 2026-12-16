@@ -161,6 +161,38 @@ func checkpoint(section int, made, named c4.ID) error {
 	return fmt.Errorf("section %d: the patch produces %s, the chain says %s", section, made, named)
 }
 
+// checkFolderLine compares a folder line a section adds or changes, with
+// children under it, with what the folder holds once the section is
+// applied: heldID is the C4 ID of its one-level listing, heldSize what its
+// contents give (null when a child's size is null). A stated C4 ID is
+// checked, never trusted and never filled in; a stated size is checked
+// when it is not null. A line that states another folder is refused,
+// naming the folder and both sets of values: kept, the description would
+// claim a folder nobody described. It is the one test of a section's
+// folder lines, as checkpoint is for its bare IDs, and core's c4m reader
+// makes the same check from 1.0.28. The resolver makes it: that is the
+// path a person's source takes. The view engine (ApplyPatch,
+// ApplyPatchFrom) does not: it reads what the operator's own writers made,
+// which restate the computed line, and older and damaged data the
+// operator carries forward or mends, which is a separate decision. A line
+// restated byte for byte, and a line with a null C4 ID, are not passed to
+// it.
+func checkFolderLine(path string, stated *c4m.Entry, heldSize int64, heldID c4.ID) error {
+	if stated.C4ID == heldID && (stated.Size < 0 || stated.Size == heldSize) {
+		return nil
+	}
+	return fmt.Errorf("the folder %s states size %s and C4 ID %s; what it holds after the section gives size %s and C4 ID %s: its line is not the folder it lists, so the section is refused",
+		path, sizeText(stated.Size), stated.C4ID, sizeText(heldSize), heldID)
+}
+
+// sizeText writes a size as a c4m line does, "-" for null.
+func sizeText(n int64) string {
+	if n < 0 {
+		return "-"
+	}
+	return fmt.Sprint(n)
+}
+
 // splitSeal separates a chain over an external base from the bare C4 ID
 // that ended it when it was written before 2026-11-09 (the view it resolves
 // to, appended by hand). It returns that chain without the line, and the ID.
