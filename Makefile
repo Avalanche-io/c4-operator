@@ -131,7 +131,11 @@ test-race:
 # is seen in this output or nowhere.
 # The image the privileged tests run in, pinned by digest (a multi-arch
 # index: alpine 3.25), so a run never takes whatever "latest" is that day.
-LINUX_TEST_IMAGE ?= alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+# It is pulled from Docker's own copy of its official images on ECR Public:
+# the digest names the same bytes on either host (the daemon checks it), and
+# Docker Hub limits pulls without signing in to 100 per address per 6 hours,
+# which runners that share addresses use up.
+LINUX_TEST_IMAGE ?= public.ecr.aws/docker/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 test-linux:
 	@mkdir -p bin/linux-tests
@@ -145,7 +149,7 @@ test-linux:
 	@# an outage fails here with its own message, never as a test failure.
 	@for i in 1 2 3; do \
 	  docker pull -q $(LINUX_TEST_IMAGE) >/dev/null && break; \
-	  if [ $$i = 3 ]; then echo "test-linux: could not pull $(LINUX_TEST_IMAGE) after 3 tries: the registry failed, not a test" >&2; exit 1; fi; \
+	  if [ $$i = 3 ]; then echo "test-linux: could not pull $(LINUX_TEST_IMAGE) after 3 tries: the registry failed, not a test (a 429 is a registry's rate limit on this address, not a missing credential)" >&2; exit 1; fi; \
 	  echo "test-linux: pulling $(LINUX_TEST_IMAGE) failed (try $$i of 3); trying again in 20s" >&2; sleep 20; \
 	done
 	@for t in bin/linux-tests/*.test; do \
