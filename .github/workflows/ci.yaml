@@ -40,20 +40,20 @@ jobs:
     # The c4 CLI of the suite release, checksum checked, so the tests that
     # read chains with it (TestChainsReadByC4CLI) run here, not skip. On
     # both legs: the skip allow-list is per GOOS, not per architecture.
-    - name: c4 CLI 1.0.27
+    - name: c4 CLI 1.0.28
       env:
         ARCH: ${{ matrix.arch }}
       run: |
         case "$ARCH" in
-          amd64) sum=d8ac0d8397c8c185f376bf1eb9f0e201c0e18ce82f1579e59814244167b9660e ;;
-          arm64) sum=f3c18ccc9e61ba734e7304247db40f736022a4ce065058ed74bde39163de1459 ;;
+          amd64) sum=7bfea2d8429a7ec1de93fb3bafe19c96d3d4bd13d451211d1ecc5470fe2c381c ;;
+          arm64) sum=48da503165b56a21fc12fca351f15ee75000755ba627102d7c748ee9a90a3327 ;;
         esac
-        f=c4_v1.0.27_linux_$ARCH.tar.gz
-        curl -fsSL -o "$RUNNER_TEMP/$f" "https://github.com/Avalanche-io/c4toolkit/releases/download/v1.0.27/$f"
+        f=c4_v1.0.28_linux_$ARCH.tar.gz
+        curl -fsSL -o "$RUNNER_TEMP/$f" "https://github.com/Avalanche-io/c4toolkit/releases/download/v1.0.28/$f"
         echo "$sum  $RUNNER_TEMP/$f" | sha256sum -c -
         tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP"
         mkdir -p "$HOME/.local/bin"
-        install -m 0755 "$RUNNER_TEMP/c4_v1.0.27_linux_$ARCH/c4" "$HOME/.local/bin/c4"
+        install -m 0755 "$RUNNER_TEMP/c4_v1.0.28_linux_$ARCH/c4" "$HOME/.local/bin/c4"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
     # The controllers and the queue run against a real API server and etcd
     # (envtest); setup-envtest downloads them. Every skip is reported, and
