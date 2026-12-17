@@ -299,7 +299,7 @@ func (r *resolver) resolveData(data []byte, depth int) ([][]item, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.desc = topLevel(c4m.ApplyPatch(r.desc, existsOnly(r.desc, m)))
+	r.desc = topLevel(c4m.ApplyPatch(r.desc, topLevelPatch(r.desc, m)))
 	return append(chain, top), nil
 }
 
@@ -334,31 +334,56 @@ func (r *resolver) resolveSections(sections []*c4m.PatchSection, depth int) ([][
 			return nil, err
 		}
 		levels = append(levels, top)
-		r.desc = topLevel(c4m.ApplyPatch(r.desc, existsOnly(r.desc, patch)))
+		r.desc = topLevel(c4m.ApplyPatch(r.desc, topLevelPatch(r.desc, patch)))
 	}
 	return levels, nil
 }
 
-// existsOnly is a copy of patch for the description's own lines, without
-// each top-level folder line that carries the empty listing's C4 ID, lists
-// no children, and falls on a folder desc holds with another C4 ID. Such a
-// line says only that the folder exists, and both readers keep what the
-// folder holds (applyPatch here; ApplyPatch, chain.go), so the description
-// keeps the line that describes it, and its C4 ID never names the folder
-// empty while the view holds its files. A folder below the top is the
-// description's only through its parent's line, as the patch states it.
-func existsOnly(desc, patch *c4m.Manifest) *c4m.Manifest {
-	held := map[string]c4.ID{}
+// topLevelPatch is what patch says about the description's own lines,
+// its top level, which is all the description holds: each folder there is
+// carried by its C4 ID, its listing a separate object. c4 from 1.0.28
+// refuses to apply a section that changes something under a folder carried
+// by reference (it would take the section's entries for the folder's
+// whole content), so the description is never given them:
+//
+//   - each top-level line is kept without what the section lists under it;
+//   - a top-level folder line repeated byte for byte, with children under
+//     it, is skipped: it says nothing new about the top level (what such a
+//     line's values mean for the folder beneath is not decided here, and
+//     the description has no children to decide it with);
+//   - a top-level folder line that carries the empty listing's C4 ID, lists
+//     no children, and falls on a folder desc holds with another C4 ID is
+//     skipped: such a line says only that the folder exists, and both
+//     readers keep what the folder holds (applyPatch here; ApplyPatch,
+//     chain.go), so the description keeps the line that describes it, and
+//     its C4 ID never names the folder empty while the view holds its files.
+//
+// A folder below the top is the description's only through its parent's
+// line, as the patch states it. The result names no base: the base a
+// changeset names is an object the resolver has already read by its C4 ID
+// (a view, or for an older changeset another changeset), not this
+// description, and c4 from 1.0.28 applies a patch that names a base only to
+// that state.
+func topLevelPatch(desc, patch *c4m.Manifest) *c4m.Manifest {
+	held := map[string]*c4m.Entry{}
 	for _, e := range desc.Entries {
 		if e.Depth == 0 && e.IsDir() {
-			held[e.Name] = e.C4ID
+			held[e.Name] = e
 		}
 	}
 	out := patch.Copy()
+	out.Base = c4.ID{}
 	kept := out.Entries[:0]
 	for i, e := range out.Entries {
+		if e.Depth != 0 {
+			continue
+		}
 		listed := i+1 < len(out.Entries) && out.Entries[i+1].Depth > e.Depth
-		if id, ok := held[e.Name]; ok && e.Depth == 0 && e.IsDir() && !listed && e.C4ID == emptyID && id != emptyID {
+		h, ok := held[e.Name]
+		if ok && e.IsDir() && listed && e.Canonical() == h.Canonical() {
+			continue
+		}
+		if ok && e.IsDir() && !listed && e.C4ID == emptyID && h.C4ID != emptyID {
 			continue
 		}
 		kept = append(kept, e)
