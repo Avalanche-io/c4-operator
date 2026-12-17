@@ -187,7 +187,7 @@ push by push).
 
 c4-operator follows semantic versioning; before 1.0, a minor version may
 change the API, the manifests and the record formats. It builds against the
-c4 suite release v1.0.27 (`go.mod`), and moves with each suite release.
+c4 suite release v1.0.28 (`go.mod`), and moves with each suite release.
 
 C4 IDs are SMPTE ST 2114, public since 2015. C4 has been in continuous
 development since 2011, and adopted Kubernetes as its task management platform

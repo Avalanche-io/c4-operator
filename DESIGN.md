@@ -589,11 +589,14 @@ recomputed; nothing writes the form any more, and a chain read in it is
 stored and served in the current one.
 
 The c4 CLI reads these chains as they are. `c4 split` works on a stored
-chain unchanged. `c4 log` computes each version's ID from the chain text
-alone, so a chain exported with its base listing written out in full lists
-exactly the view IDs (checked with c4 1.0.24, and with c4's change that refuses a trailing ID); a chain stored with
-an external base needs `c4 log` to resolve that base from the store, a
-proposed c4 change (PROGRESS.md).
+chain unchanged. `c4 log` lists each version's ID and reads the base a chain
+opens with. A chain from a root commit opens with the empty view, which c4
+resolves without any stored object from 1.0.28 (1.0.27 needs the empty
+content in its store) and lists as layer 0. Any other base it reads from its
+store by its C4 ID, or refuses, naming it. So a chain over another base is
+exported for c4 with its base listing written out in full (`ExportChain`),
+and `c4 log` of that lists exactly the view IDs (`TestChainsReadByC4CLI`,
+with c4 1.0.27 and 1.0.28).
 
 A Materialization whose source is a changeset or a chain resolves to its
 sequence of views, base first (`status.layers` keeps the most recent 16 as
