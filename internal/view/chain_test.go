@@ -715,24 +715,26 @@ func TestOldChangesetsNest(t *testing.T) {
 	}
 }
 
-// A last line the c4m library reads as a bare ID, though no ID prints that
-// way, is taken off and checked like any other, not left for the library
-// to drop.
+// A last line shaped like a bare C4 ID that names no ID as written is never
+// dropped and never resolved. c4 through 1.0.27 parsed "c4" and 88 "z" to
+// another ID, so the line was taken off as a seal and checked, and failed;
+// from 1.0.28 it is not a C4 ID at all (its digits name a number of 2^512
+// or more), and reading the chain refuses it. Either way the chain is not
+// resolved.
 func TestALastLineNoIDPrintsAsIsStillChecked(t *testing.T) {
 	chain, _, ram := buildChain(t, 3, 2)
 	odd := "c4" + strings.Repeat("z", 88)
-	if id, err := c4.Parse(odd); err != nil || id.String() == odd {
-		t.Skipf("%q is not a line that parses to an ID printed otherwise (%v)", odd, err)
+	data := append(append([]byte(nil), chain...), odd+"\n"...)
+	if ch, err := ReadChain(data); err == nil {
+		if ch.Seal.IsNil() {
+			t.Fatal("the line was left in the chain for the library to drop")
+		}
+		if _, err := ch.Verify(context.Background(), StoreRecords(ram)); err == nil {
+			t.Fatal("a chain ending with a line that names nothing it resolves to verified")
+		}
 	}
-	ch, err := ReadChain(append(append([]byte(nil), chain...), odd+"\n"...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ch.Seal.IsNil() {
-		t.Fatal("the line was left in the chain for the library to drop")
-	}
-	if _, err := ch.Verify(context.Background(), StoreRecords(ram)); err == nil {
-		t.Fatal("a chain ending with a line that names nothing it resolves to verified")
+	if _, err := FromBytes(data, ram, Filter{}); err == nil {
+		t.Fatal("a chain ending with a line that names nothing it resolves to was resolved")
 	}
 }
 
