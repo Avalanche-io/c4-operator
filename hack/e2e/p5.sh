@@ -97,16 +97,24 @@ until curl -sf "http://127.0.0.1:$HUD_PORT/api/v1/snapshot" >/dev/null; do sleep
 log "t=0: renders, a CI change and two training runs"
 T0=$(now)
 # The reclaim (show-a taking its nominal GPU quota back) stops the running
-# unit with the least work to lose: the least time since its start or last
-# checkpoint (work/sched lostWork), then the lower unit name. With both runs
-# checkpointing every 50 steps (10 s) that came down to which checkpointed
-# last, a coin a second's skew between their submissions flipped (p6's
-# answer 9). train-upres never checkpoints (every 100000 steps, past its
-# 1200), so once both have run longer than train-denoise's 10 s interval
-# (the reclaim comes about a minute in), train-denoise always has less to
-# lose and is the one that yields.
-workjob show-b train-denoise ml 0 gpu 'ranks: "4", steps: "1200", checkpointEvery: "50", estimateSeconds: "250", turnaround: "24h"' c4e2e train --dir /data/train --step 200ms
+# unit with the least work to lose: the least time since its last safe
+# point, or its start when it has announced none (work/sched lostWork), then
+# the lower unit name. c4e2e train writes checkpoint files but announces no
+# safe point (c4-unit safepoint), so the queue sees no checkpoint of either
+# run and compares their pods' start times, which are whole seconds: the
+# one started later has less to lose, and in the same second the lower name
+# (train-denoise) yields. Submitted together, which started later was a
+# coin (p6's answer 9: train-upres yielded on 2026-12-17, train-denoise on
+# every run before). So train-upres goes first and train-denoise only once
+# train-upres's unit has started: train-denoise starts in the same second
+# or later and is the one that yields. train-upres checkpoints only at its
+# end (every 100000 steps, past its 1200); its files are never read here.
 workjob show-b train-upres ml 0 gpu 'ranks: "4", steps: "1200", checkpointEvery: "100000", estimateSeconds: "250", turnaround: "24h"' c4e2e train --dir /data/train --step 200ms
+until [ -n "$(k -n show-b get pods -l c4.avalanche.io/job=train-upres -o jsonpath='{.items[*].status.startTime}' 2>/dev/null)" ]; do
+  [ "$(perl -e "print $(now) - $T0 > 180 ? 1 : 0")" = 1 ] && fail "train-upres's unit has not started after 3 minutes"
+  sleep 1
+done
+workjob show-b train-denoise ml 0 gpu 'ranks: "4", steps: "1200", checkpointEvery: "50", estimateSeconds: "250", turnaround: "24h"' c4e2e train --dir /data/train --step 200ms
 workjob show-a sh010-comp-v003 render 420 cpu 'frames: "1001-1096", order: binary, estimateSeconds: "8"' c4e2e frame --out /show/renders/sh010 --cost 6s --heavy 1040-1052:4
 workjob show-b sh020-light-v002 render 540 cpu 'frames: "1001-1072", order: binary, estimateSeconds: "8"' c4e2e frame --out /show/renders/sh020 --cost 8s
 workjob show-a ci-change-4521 ci 0 cpu 'shards: "16", latencyTarget: "4m", estimateSeconds: "20", change: "4521"' c4e2e shard --mean 20s --flaky 0.1
