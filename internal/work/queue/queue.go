@@ -365,11 +365,12 @@ type jobMem struct {
 	yieldAsked map[int]time.Time
 	// moveTo is the pool a unit moved at a safe point runs in next
 	// (safepoint_decide.go).
-	moveTo      map[int]string
-	preemptions map[int]int
-	preemptBase int // preemptions counted before the last restart
-	yields      []yieldRecord
-	requeued    string
+	moveTo map[int]string
+	// preempted is how often the trade took each unit, net of withdrawals
+	// (preemptcount.go).
+	preempted map[int]int
+	yields    []yieldRecord
+	requeued  string
 	// allowed is the last allow-node request carried out.
 	allowed string
 	// accepted are failed units a person accepted (also in failed);
@@ -449,7 +450,7 @@ type jobMem struct {
 func newMem() *jobMem {
 	return &jobMem{succeeded: map[int]bool{}, failed: map[int]bool{}, accepted: map[int]bool{}, superseded: map[int]bool{}, attempts: map[int]int{},
 		millis: map[int]int64{}, launched: map[int]time.Time{}, nodeFails: map[string]int{}, blacklist: map[string]bool{},
-		resume: map[int]string{}, yieldAsked: map[int]time.Time{}, preemptions: map[int]int{},
+		resume: map[int]string{}, yieldAsked: map[int]time.Time{}, preempted: map[int]int{},
 		out: newOutput(), foldedPod: map[types.UID]bool{}, ended: map[int]time.Time{}, unitOut: map[int]string{}}
 }
 
@@ -505,15 +506,17 @@ func (m *jobMem) load(spec *c4v1.WorkJobSpec, st *c4v1.WorkJobStatus) {
 	m.loadAppends(st)
 	m.loadPlans(st)
 	m.loadLead(st)
-	// Yields and preemptions before a restart stay in the record.
+	// Yields before a restart stay in the record.
 	for _, y := range st.Yields {
 		m.yields = append(m.yields, yieldRecord{Unit: int(y.Unit), At: y.At.Time, Reason: y.Reason, View: y.View})
 	}
-	m.preemptBase = int(st.Preemptions)
 	m.sugg = loadSuggestion(st.Suggestion)
 	for _, d := range st.Decisions {
 		m.decisions = append(m.decisions, decisionRecord{Unit: int(d.Unit), At: d.At.Time, Kind: d.Kind, Reason: d.Reason, For: d.For, Record: d.Record, Policy: d.Policy})
 	}
+	// The trade's preemptions per unit, after the decisions (a status
+	// written before the per-unit count is read once from them).
+	m.loadPreemptions(st.UnitPreemptions, st.Preemptions)
 	if st.Output != nil {
 		m.jobRecord = st.Output.Record
 	}
@@ -1804,29 +1807,6 @@ func schedJob(v *view, free int) sched.Job {
 	return j
 }
 
-// tradePreemptions is how often the policy's trade between jobs asked
-// each unit to give way (reclaim, feasibility, guard), from the job's
-// decision records: the count MaxPreemptionsPerUnit caps. A soft stop is
-// counted when it is asked, since the forced stop at its deadline writes
-// no record of its own; one withdrawn at the unit's safe point
-// (safepoint-continue) still counts, which only tightens the cap. A
-// hold-stop, a wrangler's suspend or a pool shrinking is not the trade
-// taking a unit, and is not counted. The records come back from status
-// after a restart, the newest 16.
-func tradePreemptions(m *jobMem) map[int]int {
-	out := map[int]int{}
-	for _, d := range m.decisions {
-		if d.Kind != "stop" && d.Kind != "yield" {
-			continue
-		}
-		switch sched.PreemptReason(d.Reason) {
-		case sched.ReasonReclaim, sched.ReasonFeasibility, sched.ReasonGuard:
-			out[d.Unit]++
-		}
-	}
-	return out
-}
-
 // nsProjectOf is the Project namespace ns belongs to, "namespace/<ns>" for
 // one no Project lists, and "" for one more than one lists: that is not an
 // unowned namespace, and gets no Project's store, quotas or spend.
@@ -2069,7 +2049,6 @@ func (q *Queue) act(ctx context.Context, now time.Time, dec sched.Decisions, vie
 		if pod == nil {
 			continue
 		}
-		v.mem.preemptions[idx]++
 		_, safe := q.safepointOf(v, idx)
 		if pr.Yield && (v.driver.Checkpoints() || safe) {
 			// A soft stop: ask the unit to stop at its next safe point (a
@@ -2115,8 +2094,15 @@ func (q *Queue) act(ctx context.Context, now time.Time, dec sched.Decisions, vie
 			if now.Sub(at) < yieldGrace {
 				continue
 			}
-			if pod := v.pods[idx]; pod != nil {
-				q.Client.Delete(ctx, pod)
+			// The queue stops it: a stop decision whose reason names the
+			// deadline, so the book tells it from a yield in time. Not the
+			// trade's: the request it carries out was counted when asked.
+			if pod := v.pods[idx]; pod != nil && pod.DeletionTimestamp == nil {
+				if err := q.Client.Delete(ctx, pod); err == nil {
+					q.recordDecision(ctx, v, idx, "stop", reasonYieldDeadline, "", now)
+				} else if !apierrors.IsNotFound(err) {
+					q.Log.Error(err, "stop at the yield deadline", "job", v.key, "unit", idx)
+				}
 			}
 			delete(v.mem.yieldAsked, idx)
 		}

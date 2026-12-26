@@ -30,12 +30,14 @@ func TestTheCapStillCountsAfterANewLeaderReadsStatus(t *testing.T) {
 	}
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	plan := &class.Plan{Units: []class.Unit{{Index: 0, Slots: 1}, {Index: 1, Slots: 1}}}
-	m := &jobMem{plan: plan, decisions: []decisionRecord{
-		{Unit: 0, At: at, Kind: "stop", Reason: string(sched.ReasonReclaim), For: "ns/other"},
-		{Unit: 0, At: at.Add(time.Minute), Kind: "yield", Reason: string(sched.ReasonFeasibility), For: "ns/other"},
-	}}
+	m := &jobMem{plan: plan}
+	// Recorded as the queue records them.
+	rv := &view{job: &c4v1.WorkJob{}, key: "ns/job", mem: m, driver: d}
+	rq, ctx := &Queue{}, context.Background()
+	rq.recordDecision(ctx, rv, 0, "stop", string(sched.ReasonReclaim), "ns/other", at)
+	rq.recordDecision(ctx, rv, 0, "yield", string(sched.ReasonFeasibility), "ns/other", at.Add(time.Minute))
 	for i := 0; i < 16; i++ {
-		m.decisions = append(m.decisions, decisionRecord{Unit: 1, At: at.Add(time.Duration(2+i) * time.Minute), Kind: "placed", Reason: "on n0 (locality)"})
+		rq.recordDecision(ctx, rv, 1, "placed", "on n0 (locality)", "", at.Add(time.Duration(2+i)*time.Minute))
 	}
 	told := func(m *jobMem) int {
 		v := &view{job: &c4v1.WorkJob{}, key: "ns/job", mem: m, driver: d,
@@ -153,10 +155,15 @@ func TestAForcedStopAtTheYieldDeadlineIsRecorded(t *testing.T) {
 		}
 	}
 	got := get(t, ns, "forced")
+	// As the leader that asked would have written them: each request, and
+	// each unit's count.
+	got.Status.UnitPreemptions = map[string]int32{}
 	for u := 0; u < 3; u++ {
 		got.Status.Decisions = append(got.Status.Decisions, c4v1.WorkDecision{Unit: int32(u), At: metav1.NewTime(asked.Truncate(time.Second)),
 			Kind: "yield", Reason: string(sched.ReasonReclaim), For: ns + "/other"})
+		got.Status.UnitPreemptions[fmt.Sprint(u)] = 1
 	}
+	got.Status.Preemptions = 3
 	if err := k8s.Status().Update(ctx, got); err != nil {
 		t.Fatal(err)
 	}
@@ -192,12 +199,13 @@ func TestAForcedStopAtTheYieldDeadlineIsRecorded(t *testing.T) {
 	}
 	t.Logf("status.preemptions %d, interrupted %d", got.Status.Preemptions, got.Status.Interrupted)
 
-	// The stop in time and the forced stops have one record each: the
-	// "yield" asked. A decision that says the farm carried out a stop at
-	// the deadline is what the cap and the shown count would read.
+	// The queue's stop at the deadline is a stop decision whose reason
+	// names it, so the book tells the forced stops from the one in time. A
+	// unit that saved on SIGTERM keeps its yield and view as well: both
+	// are true.
 	forced := map[int]bool{}
 	for _, x := range got.Status.Decisions {
-		if x.Kind != "yield" && x.Kind != "safepoint-continue" && x.Reason == string(sched.ReasonReclaim) {
+		if x.Kind == "stop" && x.Reason == reasonYieldDeadline {
 			forced[int(x.Unit)] = true
 		}
 	}
@@ -206,11 +214,21 @@ func TestAForcedStopAtTheYieldDeadlineIsRecorded(t *testing.T) {
 			t.Errorf("unit %d was deleted at its yield deadline and no decision records that the farm stopped it", u)
 		}
 	}
+	if forced[0] {
+		t.Errorf("unit 0 yielded in time and is recorded as stopped at its deadline")
+	}
 	yielded := map[int]bool{}
 	for _, y := range got.Status.Yields {
 		yielded[int(y.Unit)] = true
 	}
-	if yielded[2] {
-		t.Errorf("unit 2, deleted by the farm at its deadline, is recorded as a yield, the same as unit 0's yield in time")
+	if !yielded[0] || !yielded[2] {
+		t.Errorf("the units that saved their work (0 in time, 2 on SIGTERM) are not both recorded as yields: %v", yielded)
+	}
+	// The stop at the deadline carries out a request counted when asked:
+	// each unit was taken once.
+	for _, u := range []string{"0", "1", "2"} {
+		if n := got.Status.UnitPreemptions[u]; n != 1 {
+			t.Errorf("unit %s: %d preemptions, want 1 (its one request)", u, n)
+		}
 	}
 }

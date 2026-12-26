@@ -87,6 +87,7 @@ func (q *Queue) recordDecision(ctx context.Context, v *view, idx int, kind, reas
 		}
 	}
 	v.mem.decisions = append(v.mem.decisions, d)
+	v.mem.countDecision(idx, kind, reason)
 }
 
 // storeHistory stores the job's chain history (output.historyBytes) and

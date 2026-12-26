@@ -431,10 +431,7 @@ func (q *Queue) status(now time.Time, dec sched.Decisions, v *view) c4v1.WorkJob
 	}
 	st.Interruptions, st.Interrupted = interruptStatus(m)
 	st.Causes, st.CausesDropped = m.causeStatus(), int32(m.causesDropped)
-	st.Preemptions = int32(m.preemptBase)
-	for _, n := range m.preemptions {
-		st.Preemptions += int32(n)
-	}
+	st.UnitPreemptions, st.Preemptions = preemptStatus(m)
 	st.Requeued = m.requeued
 	st.Allowed = m.allowed
 	for node := range v.avoid {

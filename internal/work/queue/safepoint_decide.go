@@ -251,6 +251,7 @@ func waitChoice(v *view, idx int, n spNote) spChoice {
 
 // answerSafepoint writes the decision at safe point n and acts on it.
 func (q *Queue) answerSafepoint(ctx context.Context, v *view, idx int, pod *corev1.Pod, n spNote, c spChoice, free map[string]int, now time.Time) {
+	asked := pod.Annotations[c4v1.AnnotationYield] // the request a continue withdraws
 	data, _ := json.Marshal(spDecision{Seq: n.Seq, Do: c.do, Why: c.why, At: now.UTC()})
 	patch := client.MergeFrom(pod.DeepCopy())
 	if pod.Annotations == nil {
@@ -306,6 +307,7 @@ func (q *Queue) answerSafepoint(ctx context.Context, v *view, idx int, pod *core
 		extra["to"] = c.move
 		q.recordDecision(ctx, v, idx, "safepoint-move", c.why, "", now, extra)
 	case c.cancel:
+		v.mem.takeBack(idx, asked)
 		delete(v.mem.yieldAsked, idx)
 		q.st.CancelPreempt(unitID(v.key, idx))
 		extra["asked"] = string(c.reason)

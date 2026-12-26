@@ -698,9 +698,21 @@ type WorkJobStatus struct {
 	// of siblings.
 	// +optional
 	Rounds []WorkRounds `json:"rounds,omitempty"`
-	// Preemptions counts units stopped or asked to yield to make room.
+	// Preemptions is how often the trade between jobs took this job's
+	// units to make room (reclaim-nominal, restore-feasibility,
+	// guard-unit): the sum of UnitPreemptions. Each time a unit was
+	// stopped, or asked to stop and not released, counts once; a request
+	// withdrawn at the unit's safe point is taken back. A request the unit
+	// outran, by finishing or failing on its own first, still counts: it
+	// was asked and not released. A hold-stop, a suspend, a pool shrinking
+	// and the queue's stop at a yield deadline are not counted.
 	// +optional
 	Preemptions int32 `json:"preemptions,omitempty"`
+	// UnitPreemptions is Preemptions per unit index, for the units taken
+	// at least once: the count MaxPreemptionsPerUnit caps. It can be
+	// recomputed from the job's decision transitions in the book.
+	// +optional
+	UnitPreemptions map[string]int32 `json:"unitPreemptions,omitempty"`
 	// Holds lists each unit holding claims that others wait on, with its
 	// waiting line in dispatch order.
 	// +optional

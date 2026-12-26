@@ -44,7 +44,9 @@ func (q *Queue) stateFromRecords(views []*view) sched.StateDoc {
 		m := v.mem
 		yieldFor := map[int]string{} // each unit's newest yield decision's job
 		for _, dr := range m.decisions {
-			if dr.Kind != "stop" && dr.Kind != "yield" {
+			if dr.Kind != "stop" && dr.Kind != "yield" || dr.Reason == reasonYieldDeadline {
+				// The stop at a yield deadline carries out a request
+				// already recorded: not another preemption.
 				continue
 			}
 			r := sched.PreemptReason(dr.Reason)

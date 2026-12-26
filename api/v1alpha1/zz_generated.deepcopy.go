@@ -3206,6 +3206,13 @@ func (in *WorkJobStatus) DeepCopyInto(out *WorkJobStatus) {
 			(*in)[i].DeepCopyInto(&(*out)[i])
 		}
 	}
+	if in.UnitPreemptions != nil {
+		in, out := &in.UnitPreemptions, &out.UnitPreemptions
+		*out = make(map[string]int32, len(*in))
+		for key, val := range *in {
+			(*out)[key] = val
+		}
+	}
 	if in.Holds != nil {
 		in, out := &in.Holds, &out.Holds
 		*out = make([]WorkHold, len(*in))
