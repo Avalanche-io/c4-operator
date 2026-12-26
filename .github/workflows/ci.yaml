@@ -123,6 +123,73 @@ jobs:
         path: ${{ runner.temp }}/base
         key: base-image-${{ steps.pin.outputs.digest }}
 
+  # The pinned bases, kept on main for every pull request. A cache a pull
+  # request's run saves "can only be restored by re-runs of the pull
+  # request"; one saved on the default branch can be restored by every
+  # run of every workflow (GitHub's dependency-caching page, read
+  # 2026-12-26). So main's CI keeps each pinned base the workflows pull,
+  # keyed by its digest, at the path every job restores. Today both pins
+  # are one image (alpine 3.25, one digest), so one key; pins that part
+  # make two.
+  pinned-bases:
+    name: the pinned bases, kept for pull requests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: the test image's pin
+      id: pin1
+      run: |
+        img=$(sed -n 's/^LINUX_TEST_IMAGE ?= //p' Makefile)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache1
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin1.outputs.digest }}
+        lookup-only: true
+    - name: the test image's pin, pulled and kept
+      if: steps.cache1.outputs.cache-hit != 'true'
+      run: |
+        for w in 20 40 80 160 0; do
+          docker pull -q "${{ steps.pin1.outputs.image }}" >/dev/null && break
+          if [ "$w" = 0 ]; then echo "could not pull ${{ steps.pin1.outputs.image }} after 5 tries: the registry failed" >&2; exit 1; fi
+          echo "pulling failed; trying again in ${w}s" >&2; sleep "$w"
+        done
+        hack/base-cache.sh save "$RUNNER_TEMP/base" "${{ steps.pin1.outputs.image }}"
+    - if: steps.cache1.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin1.outputs.digest }}
+    - name: the e2e tool image's base pin
+      id: pin2
+      run: |
+        img=$(sed -n 's/^FROM //p' hack/e2e/Dockerfile.tool | head -1)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache2
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin2.outputs.digest }}
+        lookup-only: true
+    - name: the e2e tool image's base pin, pulled and kept
+      if: steps.cache2.outputs.cache-hit != 'true'
+      run: |
+        for w in 20 40 80 160 0; do
+          docker pull -q "${{ steps.pin2.outputs.image }}" >/dev/null && break
+          if [ "$w" = 0 ]; then echo "could not pull ${{ steps.pin2.outputs.image }} after 5 tries: the registry failed" >&2; exit 1; fi
+          echo "pulling failed; trying again in ${w}s" >&2; sleep "$w"
+        done
+        hack/base-cache.sh save "$RUNNER_TEMP/base" "${{ steps.pin2.outputs.image }}"
+    - if: steps.cache2.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin2.outputs.digest }}
+
   build:
     name: binaries and the release config
     runs-on: ubuntu-latest
