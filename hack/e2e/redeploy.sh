@@ -19,7 +19,8 @@ quiet make -C "$ROOT" image
 CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -o "$ROOT/bin/linux_$ARCH/c4e2e" "$ROOT/hack/e2e/tool"
 go build -o "$TOOL" "$ROOT/hack/e2e/tool"
 go build -o "$OP" "$ROOT/cmd/c4-operator"
-quiet docker build -q --build-arg TARGETARCH="$ARCH" -t c4-e2e:dev -f "$ROOT/hack/e2e/Dockerfile.tool" "$ROOT"
+BASE=$("$ROOT/hack/pull-pinned.sh" "$(sed -n 's/^ARG BASE=//p' "$ROOT/hack/e2e/Dockerfile.tool")")
+quiet docker build -q --build-arg BASE="$BASE" --build-arg TARGETARCH="$ARCH" -t c4-e2e:dev -f "$ROOT/hack/e2e/Dockerfile.tool" "$ROOT"
 for img in c4-operator:dev c4-e2e:dev; do
   quiet "$KIND" load docker-image "$img" --name "$CLUSTER"
 done

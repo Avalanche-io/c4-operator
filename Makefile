@@ -131,10 +131,12 @@ test-race:
 # is seen in this output or nowhere.
 # The image the privileged tests run in, pinned by digest (a multi-arch
 # index: alpine 3.25), so a run never takes whatever "latest" is that day.
-# It is pulled from Docker's own copy of its official images on ECR Public:
-# the digest names the same bytes on either host (the daemon checks it), and
-# Docker Hub limits pulls without signing in to 100 per address per 6 hours,
-# which runners that share addresses use up.
+# It is pulled by its digest from whoever serves it (hack/pull-pinned.sh):
+# Docker's own copy of its official images on ECR Public, then Google's
+# mirror of Docker Hub, then Docker Hub. The digest names the same bytes on
+# every host, and the daemon checks them on a pull by digest; each registry
+# limits pulls without signing in by address (Docker Hub to 100 per 6
+# hours), which runners that share addresses use up.
 LINUX_TEST_IMAGE ?= public.ecr.aws/docker/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 test-linux:
@@ -145,17 +147,14 @@ test-linux:
 	  CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go test -c -o bin/linux-tests/$$n.test $$p || exit 1; \
 	done
 	docker volume create c4-linux-tests >/dev/null
-	@# Pulled once, before any test, and tried again on a registry error, so
-	@# an outage fails here with its own message, never as a test failure.
-	@for i in 1 2 3; do \
-	  docker pull -q $(LINUX_TEST_IMAGE) >/dev/null && break; \
-	  if [ $$i = 3 ]; then echo "test-linux: could not pull $(LINUX_TEST_IMAGE) after 3 tries: the registry failed, not a test (a 429 is a registry's rate limit on this address, not a missing credential)" >&2; exit 1; fi; \
-	  echo "test-linux: pulling $(LINUX_TEST_IMAGE) failed (try $$i of 3); trying again in 20s" >&2; sleep 20; \
-	done
-	@for t in bin/linux-tests/*.test; do \
+	@# Pulled once, before any test, from whoever serves the digest, so an
+	@# outage fails here with its own message, never as a test failure; the
+	@# tests run the reference that answered.
+	@img=$$(hack/pull-pinned.sh $(LINUX_TEST_IMAGE)) || exit 1; \
+	for t in bin/linux-tests/*.test; do \
 	  echo "== $$t"; \
 	  docker run --rm --pull never --privileged -v $(CURDIR)/bin/linux-tests:/t:ro -v c4-linux-tests:/scratch \
-	    -e TMPDIR=/scratch -e C4_PRIVILEGED_TESTS=1 $(LINUX_TEST_IMAGE) /t/$$(basename $$t) -test.count=1 -test.v || exit 1; \
+	    -e TMPDIR=/scratch -e C4_PRIVILEGED_TESTS=1 $$img /t/$$(basename $$t) -test.count=1 -test.v || exit 1; \
 	done
 
 build:
