@@ -7,6 +7,8 @@ import (
 
 	"github.com/Avalanche-io/c4"
 	"github.com/Avalanche-io/c4-operator/internal/storeurl"
+	c4view "github.com/Avalanche-io/c4-operator/internal/view"
+	"github.com/Avalanche-io/c4/c4m"
 )
 
 // The fold's check that parallel writes commute compares what each unit
@@ -72,6 +74,74 @@ func TestFoldComparesPathsTwoLevelsDown(t *testing.T) {
 			}
 			if len(got) != len(want) {
 				t.Errorf("the output holds %d files, want %d: %v", len(got), len(want), got)
+			}
+		})
+	}
+}
+
+// A unit changeset that adds a whole folder by its C4 ID alone, its files
+// not listed, still meets a parallel write under that folder: the fold's
+// effects are the output's whole difference before and after (view.Diff),
+// which reads the folder's listing by its C4 ID and adds every file under
+// it, so the folder's files are effects like any other. Capture never
+// writes such a changeset; this one is encoded by the library. Either
+// order is refused.
+func TestAFolderAddedByItsIDMeetsParallelWritesUnderIt(t *testing.T) {
+	ctx := context.Background()
+	for _, byIDFirst := range []bool{true, false} {
+		name := "the folder by its ID first"
+		if !byIDFirst {
+			name = "the file first"
+		}
+		t.Run(name, func(t *testing.T) {
+			st, _ := foldStore(t)
+			q := &Queue{}
+			in := inputView(t, st, map[string]string{"in.txt": "input"})
+			// x/ holding f.txt, as a view the library made: its listing is stored.
+			holder := inputView(t, st, map[string]string{"x/f.txt": "by its ID"})
+			hv, err := c4view.Load(ctx, holder, c4view.StoreRecords(st), 4)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A patch holding x/'s own line alone, its listing not inlined,
+			// encoded by the library (view.Apply would make x/ an empty
+			// folder, never a folder by its C4 ID).
+			line := *hv.Root.Dirs["x/"].Entry
+			line.Depth = 0
+			patch := c4m.NewManifest()
+			patch.AddEntry(&line)
+			data, err := c4view.EncodeChangeset(in, patch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), "f.txt") || !strings.Contains(string(data), line.C4ID.String()) {
+				t.Fatalf("the changeset does not name x/ by its C4 ID alone:\n%s", data)
+			}
+			stored, err := st.PutBytes(ctx, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			byID := stored.String()
+			file := unitChangeset(t, st, in, map[string]string{"x/f.txt": "by its path"})
+			first, second := byID, file
+			if !byIDFirst {
+				first, second = file, byID
+			}
+			o := newOutput()
+			if err := q.fold(ctx, st, o, Fold{Unit: 0, Changeset: first, Record: "record-0"}); err != nil {
+				t.Fatal(err)
+			}
+			kept := o.view
+			err = q.fold(ctx, st, o, Fold{Unit: 1, Changeset: second, Record: "record-1"})
+			if err == nil {
+				t.Fatalf("folded as commuting: the output holds %v", outputFilesOf(t, st, o.view))
+			}
+			t.Logf("refused: %v", err)
+			if byIDFirst && !strings.Contains(err.Error(), "x/f.txt") {
+				t.Errorf("the refusal does not name x/f.txt: %v", err)
+			}
+			if o.view != kept {
+				t.Errorf("the refused fold changed the output")
 			}
 		})
 	}
