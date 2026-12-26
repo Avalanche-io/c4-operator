@@ -605,16 +605,16 @@ The repository is public at
 
 ## Pending end-to-end runs
 
-1. Run `hack/e2e/p7.sh`, rewritten for a signer per entity: a signed ingest,
-   a source record from another project refused, a held denoise released
-   through MCP, the custody walk across node, controller, queue, HUD and
-   workload signers, the issuer's refusals, and the CA's reach. It needs
-   `hack/e2e/redeploy.sh` first (new manifests: `config/signing`, the node
-   daemon's `c4-signer` token, the manager's issuer port).
-2. Validate `docs/quickstart.md` on a fresh kind cluster with locally built
+Brought up to date 2026-12-26: the p7 run that stood first here now runs in
+every labelled e2e (P7 passes, for example in run 50110374206).
+
+1. Validate `docs/quickstart.md` on a fresh kind cluster with locally built
    images, then delete that cluster.
-3. `make release-snapshot` and `make images`: the release images, built
+2. `make release-snapshot` and `make images`: the release images, built
    locally and published nowhere.
+3. An upgrade of a v0.2.2 farm to main (`e2e-migrate`, old v0.2.2, new main).
+   It last ran on 2026-11-21 (729331f0), before core's pin moved to 1.0.27 and
+   1.0.28.
 
 ## Open questions for the maintainer
 
@@ -669,26 +669,21 @@ The repository is public at
 
 ## Release blockers
 
-1. **The c4 pin is a pseudo-version of core's `master`.** `go.mod` requires
-   `github.com/Avalanche-io/c4 v1.0.17-0.20261117130123-f1bbcda26bc4` (f1bbcda
-   on `master`), a commit that is in no release. Core's releases continue on
-   core's release line (the maintainer's decision of 2026-11-24); the pin moves
-   to a commit of core's release line when what the operator needs is there,
-   and nothing is released or tagged from `master`. The pseudo-version sorts
-   below v1.0.18, so a build that also requires a released c4 would select that
-   and fail; moving the pin ends that. (Corrected 2026-12-12: this item named an
-   earlier pin and expected a re-pin after a re-scope, and a tag on `master`.)
+Brought up to date 2026-12-26; the earlier text named a pin two moves old and
+said no image had been built.
 
-2. **Images.** The Dockerfiles only copy a cross-compiled binary, so
-   multi-arch images need no emulation: `make images` (buildx, linux/amd64 and
-   linux/arm64; an OCI archive unless `PUSH=1`) and GoReleaser
-   (`Dockerfile.release`, run by the release workflow on a tag). Neither has
-   built an image yet, because Docker is stopped; `make release-snapshot` will
-   check both.
-
-3. **Image name.** Proposed: `ghcr.io/avalanche-io/c4-operator`
-   (`config/release`, `.goreleaser.yaml`). The maintainer's decision.
-
+1. **The c4 pin is a released core:** `go.mod` requires
+   `github.com/Avalanche-io/c4 v1.0.28` (since `pin-v1.0.28`, e45a8f7b).
+   Nothing is built from core's `master`. The pin moves with each suite
+   release.
+2. **Images.** Published by the release workflow since v0.1.0: v0.2.2's
+   release names `ghcr.io/avalanche-io/c4-operator:v0.2.2` and
+   `ghcr.io/avalanche-io/c4-sync:v0.2.2`. What a release still needs before
+   its tag is in `RELEASING.md`: the job and runtime images built and passing
+   (`make job-images runtime-images`; no pull request's checks build them),
+   `make release-snapshot`, and the quickstart followed on a fresh machine.
+3. **Image name:** `ghcr.io/avalanche-io/c4-operator`, in use since the first
+   release (`config/release`, `.goreleaser.yaml`).
 4. **History.** Published with option B of `RELEASING.md` (2026-10-16): the
    internal working note was dropped from the history with `git filter-repo`,
    and the commit IDs the docs cite were updated to the rewritten ones.
