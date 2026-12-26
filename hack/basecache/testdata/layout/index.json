@@ -1,0 +1,1 @@
+{"manifests": [{"annotations": {"org.opencontainers.image.ref.name": "base"}, "digest": "sha256:8440efb37cefe1d5e0564e8b22d2e3c3a3368294874e31a7c11d5f4f6303a0bd", "mediaType": "application/vnd.oci.image.index.v1+json", "size": 517}], "schemaVersion": 2}

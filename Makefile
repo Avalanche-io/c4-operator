@@ -147,9 +147,10 @@ test-linux:
 	docker volume create c4-linux-tests >/dev/null
 	@# Pulled once, before any test, and tried again on a registry error, so
 	@# an outage fails here with its own message, never as a test failure. An
-	@# image already here (CI loads it from its cache, hack/base-cache.sh) is
-	@# not asked for again; a registry that refuses is waited on, 20, 40, 80
-	@# and 160 s, longer than a short rate-limit window.
+	@# image already here is not asked for again (CI passes the image's ID,
+	@# sha256:<config>, after hack/base-cache.sh has checked it from the pin
+	@# link by link); a registry that refuses is waited on, 20, 40, 80 and
+	@# 160 s, longer than a short rate-limit window.
 	@if docker image inspect $(LINUX_TEST_IMAGE) >/dev/null 2>&1; then \
 	  echo "test-linux: $(LINUX_TEST_IMAGE) is here already; not pulled"; \
 	else \
