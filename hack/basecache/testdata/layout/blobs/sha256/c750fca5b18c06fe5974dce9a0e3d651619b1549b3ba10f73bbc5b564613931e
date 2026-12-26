@@ -1,0 +1,1 @@
+{"architecture": "arm64", "config": {}, "os": "linux", "rootfs": {"diff_ids": ["sha256:7d9bcc13e6a37a9d88c115f4dd3f3788c7c3ef33feebe1e56d2b60e272187045"], "type": "layers"}}

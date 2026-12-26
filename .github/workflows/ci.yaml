@@ -94,9 +94,95 @@ jobs:
     - uses: actions/setup-go@v7
       with:
         go-version-file: go.mod
+    # The image the tests run in is kept between runs as an OCI layout, the
+    # pin's own bytes under their digests, keyed by the pin (hack/base-cache.sh:
+    # ECR Public limits anonymous pulls by address). This daemon keeps no
+    # digest for a loaded image, so base-cache.sh checks the chain from the
+    # pin to the image link by link, and CI runs it by its ID.
+    - name: the test image's pin
+      id: pin
+      run: |
+        img=$(sed -n 's/^LINUX_TEST_IMAGE ?= //p' Makefile)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin.outputs.digest }}
+    - name: the test image from its registry, kept
+      if: steps.cache.outputs.cache-hit != 'true'
+      run: hack/base-cache.sh fetch "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin.outputs.digest }}
+    - name: the test image, checked from its pin and loaded
+      run: |
+        id=$(hack/base-cache.sh load-run "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}")
+        echo "LINUX_TEST_IMAGE=$id" >> "$GITHUB_ENV"
+    - name: the registry out of reach (a cache hit)
+      if: steps.cache.outputs.cache-hit == 'true'
+      run: hack/base-cache.sh block "${{ steps.pin.outputs.image }}"
     # Overlay mounts, whiteouts and capture need root: the test binaries run
     # in a privileged container on a Docker volume.
     - run: make test-linux ARCH=amd64
+
+  # The pinned bases, kept on main for every pull request. A cache a pull
+  # request's run saves "can only be restored by re-runs of the pull
+  # request"; one saved on the default branch can be restored by every
+  # run of every workflow (GitHub's dependency-caching page, read
+  # 2026-12-26). So main's CI keeps each pinned base the workflows pull,
+  # keyed by its digest, at the path every job restores. Today both pins
+  # are one image (alpine 3.25, one digest), so one key; pins that part
+  # make two.
+  pinned-bases:
+    name: the pinned bases, kept for pull requests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: the test image's pin
+      id: pin1
+      run: |
+        img=$(sed -n 's/^LINUX_TEST_IMAGE ?= //p' Makefile)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache1
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin1.outputs.digest }}
+        lookup-only: true
+    - name: the test image from its registry, kept
+      if: steps.cache1.outputs.cache-hit != 'true'
+      run: hack/base-cache.sh fetch "$RUNNER_TEMP/base" "${{ steps.pin1.outputs.image }}"
+    - if: steps.cache1.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin1.outputs.digest }}
+    - name: the e2e tool image's base pin
+      id: pin2
+      run: |
+        img=$(sed -n 's/^FROM \(.*\) AS base$/\1/p' hack/e2e/Dockerfile.tool)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache2
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin2.outputs.digest }}
+        lookup-only: true
+    - name: the e2e tool image's base from its registry, kept
+      if: steps.cache2.outputs.cache-hit != 'true'
+      run: hack/base-cache.sh fetch "$RUNNER_TEMP/base" "${{ steps.pin2.outputs.image }}"
+    - if: steps.cache2.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin2.outputs.digest }}
 
   build:
     name: binaries and the release config

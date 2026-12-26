@@ -60,6 +60,51 @@ jobs:
         npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/chs" >/dev/null
         echo "CHROME=$(find "$RUNNER_TEMP/chs" -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
         echo "HUD_SHOTS_OUT=$RUNNER_TEMP/hud-shots" >> "$GITHUB_ENV"
+    # The e2e tool image's pinned base is kept between runs as an OCI
+    # layout, keyed by the pin (hack/base-cache.sh), and handed to the build
+    # as the stage `base`, so the builder resolves it by the pin's own digest
+    # from the layout and the registry is not asked. On a miss it is fetched,
+    # waiting on a registry that refuses, and kept at once.
+    - name: the tool image's base pin
+      id: pin
+      run: |
+        img=$(sed -n 's/^FROM \(.*\) AS base$/\1/p' hack/e2e/Dockerfile.tool)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin.outputs.digest }}
+    - name: the base from its registry, kept
+      if: steps.cache.outputs.cache-hit != 'true'
+      run: hack/base-cache.sh fetch "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-layout-${{ steps.pin.outputs.digest }}
+    - name: the base as a build context, checked from its pin
+      run: |
+        ctx=$(hack/base-cache.sh context "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}")
+        echo "E2E_BASE_CONTEXT=$ctx" >> "$GITHUB_ENV"
+    - name: the registry out of reach (a cache hit)
+      if: steps.cache.outputs.cache-hit == 'true'
+      run: hack/base-cache.sh block "${{ steps.pin.outputs.image }}"
+    # A developer's plain build is what it was before the base became a
+    # stage, and the build from the layout gives the same image: three
+    # builds of one context compared by image ID. Only on a miss, while the
+    # registry is reachable, and before the run, so its result stands alone.
+    - name: the tool image, built three ways, is one image
+      if: steps.cache.outputs.cache-hit != 'true'
+      run: |
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/linux_amd64/c4e2e ./hack/e2e/tool
+        sed -e 's/ AS base$//' -e '/^FROM base$/d' hack/e2e/Dockerfile.tool > "$RUNNER_TEMP/Dockerfile.before"
+        a=$(docker build -q --build-arg TARGETARCH=amd64 -f "$RUNNER_TEMP/Dockerfile.before" .)
+        b=$(docker build -q --build-arg TARGETARCH=amd64 -f hack/e2e/Dockerfile.tool .)
+        c=$(docker build -q --build-context "base=$E2E_BASE_CONTEXT" --build-arg TARGETARCH=amd64 -f hack/e2e/Dockerfile.tool .)
+        echo "before (no stage): $a"; echo "plain, with the stage: $b"; echo "from the layout: $c"
+        [ "$a" = "$b" ] && [ "$b" = "$c" ] || { echo "the three builds are not one image" >&2; exit 1; }
     - run: hack/e2e/run.sh
     - if: always()
       uses: actions/upload-artifact@v7

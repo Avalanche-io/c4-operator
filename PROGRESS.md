@@ -592,6 +592,7 @@
 | `pin-v1.0.28`                | 2026-12-17 |            | The operator builds against the c4 suite release v1.0.28 (`go.mod`; the docs line; DESIGN 2.3 on how `c4 log` reads a chain's base, the empty view needing no stored object from 1.0.28). Two of 1.0.28's rules met the operator's own code. (1) c4 refuses to apply a section that changes something under a folder carried by reference; the resolver followed each section on the root's one-level description that way, so with the pin alone every changeset changing a file below the top panicked (view, gitimport, capture, checkout, and the Materialization reconciler in controller). The description now takes only what a section says about its top level (`topLevelPatch`, replacing `existsOnly`): each top-level line without its children, a folder line repeated byte for byte skipped as saying nothing new about the top (what its values mean beneath is not decided here), and no base named, since the resolver has read the base object itself. (2) c4 parses C4 IDs strictly, so `TestALastLineNoIDPrintsAsIsStillChecked`'s line is no longer an ID: the test now asserts the chain is refused, not skipped. A prediction made on core's release branch before #303 and #308 landed, that the pin changed nothing the operator accepts, was wrong on the tag. Its e2e run also met p6's old reclaim race, which `p6-reclaim-fixture` had not closed (corrected there): p5 now starts train-upres first and train-denoise once train-upres's unit has started, so train-denoise is the one with less to lose.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `ci-c4-1028`                 | 2026-12-17 |            | CI installs the c4 CLI 1.0.28 for `TestChainsReadByC4CLI`, as `ci-c4-1027` did for 1.0.27: the toolkit release's Linux archives for amd64 and arm64, each checked against the release's published `checksums.txt` (fetched from the release page; both archives were downloaded and hashed to those sums before the change).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `preempt-count`              | 2026-12-26 |            | **The cap could bind late after a restart, and a stop at a yield deadline was unrecorded; both measured on main first** (`preempt_record_test.go`, failing on 5455cbb3, natively and as amd64). (1) The count the cap reads was taken from a job's decisions, and a new leader reads back only the newest 16 status keeps: a unit taken twice, then 16 other decisions on its job, was told 0 after a restart, and the policy's own reclaim took it a third time. (2) The queue's deletion of a unit that had not yielded by `yieldGrace` wrote no decision: a killed unit showed only as a `Deleted` interruption, and one that saved on SIGTERM as a yield indistinguishable from one in time. **Now:** each unit's count is kept in the job's memory as decisions are recorded (`preemptcount.go`): a stop or a yield for the trade's three reasons counts once; a request withdrawn at the unit's safe point is taken back; a request the unit outran (it finished or failed first) still counts, so the cap binds early by one and never late. Status carries it per unit (`unitPreemptions`) and summed (`preemptions`); a new leader reads it back and adds what it records, and never counts the kept decisions again; a status written before the field is read once from its decisions. The in-memory counter and `preemptBase` are gone; `status.preemptions` no longer counts a hold-stop, a suspend or a pool shrinking. The stop at a yield deadline is a `stop` decision with reason `yield-deadline`, which the restart rebuild leaves out of the rate limit. `TestThePreemptionCountIsRecomputedFromTheBook` shows the count is recomputable from the job's decision transitions alone (600 generated steps, 82 restarts, 31 withdrawals). **Released v0.2.2 has no working cap:** the policy is told 0 for every unit; main counts since e85ba6ea, and until this change lost the count at a restart.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `base-image-cache`           | 2026-12-26 |            | ECR Public refused a kind-farm pull of the e2e base with "429 … Data limit exceeded" (PR #145); its anonymous limit is 1 pull a second and 500 GB a month (read 2026-12-26), so a retry cannot cure it. The pinned base (`make test-linux`'s image and `hack/e2e/Dockerfile.tool`'s, one digest) is now kept between runs with `actions/cache` as an OCI layout (`skopeo copy --all`), keyed by the pin. A miss fetches the digest alone from the first source that serves it (its own registry, then for an official image Docker Hub and `mirror.gcr.io`), naming the source; a hit makes the registry unreachable for the rest of the job. **Two earlier versions failed their own proof:** a `docker save` tarball lost its digest on `docker load`, and `skopeo` refused the pin written with both tag and digest, which the fetch's message blamed on the registry (runs 52020260856, 52020260876). The build takes the base as the stage `base` from `--build-context base=oci-layout://…@sha256:<pin>`, so the builder resolves it by digest; a plain build is as before, and a step on each miss requires the old, plain and layout builds to be one image ID. `test-linux` runs the image by its ID after `hack/base-cache.sh` checks the chain (index, manifest, config, Docker's image ID, its layers), each link's two values printed; CI only. `hack/basecache` tests the chain against a tiny layout and the fetch against a stand-in `skopeo`. Main's `pinned-bases` job fills the cache for every pull request. No secret, nothing published.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Worktrees live under `.worktrees/` (ignored by git). `go.mod` requires a published
 c4 pseudo-version, so worktrees need nothing else; to build against a local c4
@@ -604,16 +605,16 @@ The repository is public at
 
 ## Pending end-to-end runs
 
-1. Run `hack/e2e/p7.sh`, rewritten for a signer per entity: a signed ingest,
-   a source record from another project refused, a held denoise released
-   through MCP, the custody walk across node, controller, queue, HUD and
-   workload signers, the issuer's refusals, and the CA's reach. It needs
-   `hack/e2e/redeploy.sh` first (new manifests: `config/signing`, the node
-   daemon's `c4-signer` token, the manager's issuer port).
-2. Validate `docs/quickstart.md` on a fresh kind cluster with locally built
+Brought up to date 2026-12-26: the p7 run that stood first here now runs in
+every labelled e2e (P7 passes, for example in run 50110374206).
+
+1. Validate `docs/quickstart.md` on a fresh kind cluster with locally built
    images, then delete that cluster.
-3. `make release-snapshot` and `make images`: the release images, built
+2. `make release-snapshot` and `make images`: the release images, built
    locally and published nowhere.
+3. An upgrade of a v0.2.2 farm to main (`e2e-migrate`, old v0.2.2, new main).
+   It last ran on 2026-11-21 (729331f0), before core's pin moved to 1.0.27 and
+   1.0.28.
 
 ## Open questions for the maintainer
 
@@ -668,26 +669,21 @@ The repository is public at
 
 ## Release blockers
 
-1. **The c4 pin is a pseudo-version of core's `master`.** `go.mod` requires
-   `github.com/Avalanche-io/c4 v1.0.17-0.20261117130123-f1bbcda26bc4` (f1bbcda
-   on `master`), a commit that is in no release. Core's releases continue on
-   core's release line (the maintainer's decision of 2026-11-24); the pin moves
-   to a commit of core's release line when what the operator needs is there,
-   and nothing is released or tagged from `master`. The pseudo-version sorts
-   below v1.0.18, so a build that also requires a released c4 would select that
-   and fail; moving the pin ends that. (Corrected 2026-12-12: this item named an
-   earlier pin and expected a re-pin after a re-scope, and a tag on `master`.)
+Brought up to date 2026-12-26; the earlier text named a pin two moves old and
+said no image had been built.
 
-2. **Images.** The Dockerfiles only copy a cross-compiled binary, so
-   multi-arch images need no emulation: `make images` (buildx, linux/amd64 and
-   linux/arm64; an OCI archive unless `PUSH=1`) and GoReleaser
-   (`Dockerfile.release`, run by the release workflow on a tag). Neither has
-   built an image yet, because Docker is stopped; `make release-snapshot` will
-   check both.
-
-3. **Image name.** Proposed: `ghcr.io/avalanche-io/c4-operator`
-   (`config/release`, `.goreleaser.yaml`). The maintainer's decision.
-
+1. **The c4 pin is a released core:** `go.mod` requires
+   `github.com/Avalanche-io/c4 v1.0.28` (since `pin-v1.0.28`, e45a8f7b).
+   Nothing is built from core's `master`. The pin moves with each suite
+   release.
+2. **Images.** Published by the release workflow since v0.1.0: v0.2.2's
+   release names `ghcr.io/avalanche-io/c4-operator:v0.2.2` and
+   `ghcr.io/avalanche-io/c4-sync:v0.2.2`. What a release still needs before
+   its tag is in `RELEASING.md`: the job and runtime images built and passing
+   (`make job-images runtime-images`; no pull request's checks build them),
+   `make release-snapshot`, and the quickstart followed on a fresh machine.
+3. **Image name:** `ghcr.io/avalanche-io/c4-operator`, in use since the first
+   release (`config/release`, `.goreleaser.yaml`).
 4. **History.** Published with option B of `RELEASING.md` (2026-10-16): the
    internal working note was dropped from the history with `git filter-repo`,
    and the commit IDs the docs cite were updated to the rewritten ones.

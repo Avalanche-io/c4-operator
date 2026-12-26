@@ -25,7 +25,7 @@ make -C "$ROOT" image >/dev/null
 CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -o "$ROOT/bin/linux_$ARCH/c4e2e" "$ROOT/hack/e2e/tool"
 go build -o "$TOOL" "$ROOT/hack/e2e/tool"
 go build -o "$OP" "$ROOT/cmd/c4-operator"
-docker build -q --build-arg TARGETARCH="$ARCH" -t c4-e2e:dev -f "$ROOT/hack/e2e/Dockerfile.tool" "$ROOT" >/dev/null
+docker build -q ${E2E_BASE_CONTEXT:+--build-context "base=$E2E_BASE_CONTEXT"} --build-arg TARGETARCH="$ARCH" -t c4-e2e:dev -f "$ROOT/hack/e2e/Dockerfile.tool" "$ROOT" >/dev/null
 # pulled IMAGE [NAME]: the image here, as one platform, named NAME (IMAGE
 # when not given; IMAGE may be a digest, which can't name a build). A pulled
 # image can be a multi-platform index naming layers of other platforms it

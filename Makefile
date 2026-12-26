@@ -146,12 +146,20 @@ test-linux:
 	done
 	docker volume create c4-linux-tests >/dev/null
 	@# Pulled once, before any test, and tried again on a registry error, so
-	@# an outage fails here with its own message, never as a test failure.
-	@for i in 1 2 3; do \
-	  docker pull -q $(LINUX_TEST_IMAGE) >/dev/null && break; \
-	  if [ $$i = 3 ]; then echo "test-linux: could not pull $(LINUX_TEST_IMAGE) after 3 tries: the registry failed, not a test (a 429 is a registry's rate limit on this address, not a missing credential)" >&2; exit 1; fi; \
-	  echo "test-linux: pulling $(LINUX_TEST_IMAGE) failed (try $$i of 3); trying again in 20s" >&2; sleep 20; \
-	done
+	@# an outage fails here with its own message, never as a test failure. An
+	@# image already here is not asked for again (CI passes the image's ID,
+	@# sha256:<config>, after hack/base-cache.sh has checked it from the pin
+	@# link by link); a registry that refuses is waited on, 20, 40, 80 and
+	@# 160 s, longer than a short rate-limit window.
+	@if docker image inspect $(LINUX_TEST_IMAGE) >/dev/null 2>&1; then \
+	  echo "test-linux: $(LINUX_TEST_IMAGE) is here already; not pulled"; \
+	else \
+	  for w in 20 40 80 160 0; do \
+	    docker pull -q $(LINUX_TEST_IMAGE) >/dev/null && break; \
+	    if [ $$w = 0 ]; then echo "test-linux: could not pull $(LINUX_TEST_IMAGE) after 5 tries: the registry failed, not a test (a 429 is a registry's limit on this address, not a missing credential)" >&2; exit 1; fi; \
+	    echo "test-linux: pulling $(LINUX_TEST_IMAGE) failed; trying again in $${w}s" >&2; sleep $$w; \
+	  done; \
+	fi
 	@for t in bin/linux-tests/*.test; do \
 	  echo "== $$t"; \
 	  docker run --rm --pull never --privileged -v $(CURDIR)/bin/linux-tests:/t:ro -v c4-linux-tests:/scratch \
