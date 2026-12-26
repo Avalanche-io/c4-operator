@@ -450,12 +450,23 @@ func transitions(job, project string, before, after *c4v1.WorkJobStatus, now tim
 		}
 		add("ack", nil, a.At.Time, a.Actor, a.Kind, a.Record, msg, k)
 	}
+	// A decision is its signed record, so it is keyed by the record's C4
+	// ID: two decisions of one kind for one unit within one second are two
+	// (keyed by unit, kind and the second, the second was taken for the
+	// first and never written). One with no record (a queue with no signer)
+	// has nothing better, and keeps that key.
+	dkey := func(d c4v1.WorkDecision) string {
+		if d.Record != "" {
+			return d.Record
+		}
+		return fmt.Sprintf("%d/%s/%s", d.Unit, d.Kind, d.At.UTC().Format(time.RFC3339))
+	}
 	dk := map[string]bool{}
 	for _, d := range before.Decisions {
-		dk[fmt.Sprintf("%d/%s/%s", d.Unit, d.Kind, d.At.UTC().Format(time.RFC3339))] = true
+		dk[dkey(d)] = true
 	}
 	for _, d := range after.Decisions {
-		k := fmt.Sprintf("%d/%s/%s", d.Unit, d.Kind, d.At.UTC().Format(time.RFC3339))
+		k := dkey(d)
 		if seen(k, dk) {
 			continue
 		}
