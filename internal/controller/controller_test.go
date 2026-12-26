@@ -52,8 +52,11 @@ func TestMain(m *testing.M) {
 	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
 		matches, _ := filepath.Glob("../../bin/k8s/k8s/*")
 		if len(matches) == 0 {
-			println("envtest binaries not found; run `make envtest`")
-			os.Exit(0)
+			// This package's tests need a real API server: without one
+			// none of them runs, so the package fails rather than report
+			// ok having run nothing.
+			println("envtest binaries not found: set KUBEBUILDER_ASSETS, or run `make envtest` to fetch them into bin/k8s; this package's tests need a real API server and none ran")
+			os.Exit(1)
 		}
 		abs, _ := filepath.Abs(matches[len(matches)-1])
 		os.Setenv("KUBEBUILDER_ASSETS", abs)
