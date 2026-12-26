@@ -18,10 +18,12 @@
 #   5. the daemon's layers are the config's diff_ids
 # The check is ours, not the daemon's.
 #
-#   base-cache.sh fetch DIR IMAGE       copy IMAGE (every platform) into the
-#                                       layout DIR/layout, waiting 20, 40, 80
-#                                       and 160 s on a registry that refuses;
-#                                       then links 1 to 3
+#   base-cache.sh fetch DIR IMAGE       copy IMAGE's digest (every platform)
+#                                       into the layout DIR/layout from the
+#                                       first source that serves it (see
+#                                       sources), each tried twice, 15 s
+#                                       apart (BASE_CACHE_RETRY); then links
+#                                       1 to 3
 #   base-cache.sh chain LAYOUT IMAGE [ID LAYERS_JSON]
 #                                       the chain, printing each link's two
 #                                       values; stops at the first that
@@ -39,8 +41,34 @@
 #
 # IMAGE is the pinned reference, NAME[:TAG]@sha256:DIGEST. PLATFORM (the
 # environment) picks the manifest, linux/amd64 by default.
+#
+# The digest names the bytes, so who serves them does not matter: the chain
+# check makes the layout the pin or fails the job. A fetch asks for the
+# digest alone (skopeo refuses a reference with both a tag and a digest),
+# from IMAGE's own registry first and then, for Docker's official images on
+# ECR Public (public.ecr.aws/docker/library/NAME), from Docker Hub and from
+# Google's Docker Hub mirror (mirror.gcr.io; both served alpine's digests
+# to a HEAD on 2026-12-26). It says which source answered.
 set -euo pipefail
 PLATFORM=${PLATFORM:-linux/amd64}
+
+# sources IMAGE: the references by digest a fetch tries, in order.
+sources() {
+  local name=${1%@*} pin
+  pin=$(pin_of "$1")
+  # The repository without its tag: a tag after the last slash.
+  local repo=$name
+  case "${name##*/}" in
+  *:*) repo=${name%:*} ;;
+  esac
+  printf '%s@%s\n' "$repo" "$pin"
+  case "$repo" in
+  public.ecr.aws/docker/library/*)
+    printf 'docker.io/library/%s@%s\n' "${repo#public.ecr.aws/docker/library/}" "$pin"
+    printf 'mirror.gcr.io/library/%s@%s\n' "${repo#public.ecr.aws/docker/library/}" "$pin"
+    ;;
+  esac
+}
 
 pin_of() {
   case "$1" in
@@ -103,13 +131,22 @@ fetch)
   dir=${1:?usage: base-cache.sh fetch DIR IMAGE}; image=${2:?usage: base-cache.sh fetch DIR IMAGE}
   pin=$(pin_of "$image")
   mkdir -p "$dir"
-  for w in 20 40 80 160 0; do
-    skopeo copy --all --quiet "docker://$image" "oci:$dir/layout:base" && break
-    if [ "$w" = 0 ]; then echo "base-cache: could not fetch $image after 5 tries: the registry failed, not a test" >&2; exit 1; fi
-    echo "base-cache: fetching $image failed; trying again in ${w}s" >&2; sleep "$w"
+  got=""
+  for src in $(sources "$image"); do
+    w=${BASE_CACHE_RETRY:-15}
+    for try in 1 2; do
+      if skopeo copy --all --quiet "docker://$src" "oci:$dir/layout:base"; then got=$src; break 2; fi
+      [ "$try" = 2 ] && break
+      echo "base-cache: fetching $src failed; trying it again in ${w}s" >&2; sleep "$w"
+    done
+    echo "base-cache: $src did not serve it; trying the next source" >&2
   done
+  if [ -z "$got" ]; then
+    echo "base-cache: no source served $pin (tried: $(sources "$image" | tr '\n' ' ')); not a test failure" >&2
+    exit 1
+  fi
   chain "$dir/layout" "$pin" >&2
-  echo "base-cache: $image fetched into $dir/layout ($(du -sh "$dir/layout" | cut -f1))" >&2
+  echo "base-cache: $image fetched from $got into $dir/layout ($(du -sh "$dir/layout" | cut -f1))" >&2
   ;;
 chain)
   layout=${1:?usage: base-cache.sh chain LAYOUT IMAGE [ID LAYERS_JSON]}; image=${2:?usage: base-cache.sh chain LAYOUT IMAGE [ID LAYERS_JSON]}
