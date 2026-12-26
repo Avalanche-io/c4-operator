@@ -94,9 +94,34 @@ jobs:
     - uses: actions/setup-go@v7
       with:
         go-version-file: go.mod
+    # The image the tests run in is kept between runs, keyed by its pinned
+    # digest, so a run asks the registry for it only when the pin moves
+    # (hack/base-cache.sh: ECR Public limits anonymous pulls by address).
+    - name: the test image's pin
+      id: pin
+      run: |
+        img=$(sed -n 's/^LINUX_TEST_IMAGE ?= //p' Makefile)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin.outputs.digest }}
+    - name: the test image from the cache
+      if: steps.cache.outputs.cache-hit == 'true'
+      run: hack/base-cache.sh load "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}"
     # Overlay mounts, whiteouts and capture need root: the test binaries run
     # in a privileged container on a Docker volume.
     - run: make test-linux ARCH=amd64
+    - name: the test image, kept for the next run
+      if: always() && steps.cache.outputs.cache-hit != 'true'
+      run: hack/base-cache.sh save "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}"
+    - if: always() && steps.cache.outputs.cache-hit != 'true' && hashFiles(format('{0}/base/base.tar', runner.temp)) != ''
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin.outputs.digest }}
 
   build:
     name: binaries and the release config

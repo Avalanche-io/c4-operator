@@ -60,6 +60,38 @@ jobs:
         npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/chs" >/dev/null
         echo "CHROME=$(find "$RUNNER_TEMP/chs" -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
         echo "HUD_SHOTS_OUT=$RUNNER_TEMP/hud-shots" >> "$GITHUB_ENV"
+    # The e2e tool image's pinned base is kept between runs, keyed by its
+    # digest, so a run asks the registry for it only when the pin moves
+    # (hack/base-cache.sh). On a miss it is pulled first, waiting on a
+    # registry that refuses, and kept at once, whatever the run does after.
+    - name: the tool image's base pin
+      id: pin
+      run: |
+        img=$(sed -n 's/^FROM //p' hack/e2e/Dockerfile.tool | head -1)
+        echo "image=$img" >> "$GITHUB_OUTPUT"
+        echo "digest=${img##*@sha256:}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cache
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin.outputs.digest }}
+    - name: the base from the cache
+      if: steps.cache.outputs.cache-hit == 'true'
+      run: hack/base-cache.sh load "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}"
+    - name: the base from its registry, kept
+      if: steps.cache.outputs.cache-hit != 'true'
+      run: |
+        for w in 20 40 80 160 0; do
+          docker pull -q "${{ steps.pin.outputs.image }}" >/dev/null && break
+          if [ "$w" = 0 ]; then echo "could not pull ${{ steps.pin.outputs.image }} after 5 tries: the registry failed, not a test" >&2; exit 1; fi
+          echo "pulling the base failed; trying again in ${w}s" >&2; sleep "$w"
+        done
+        hack/base-cache.sh save "$RUNNER_TEMP/base" "${{ steps.pin.outputs.image }}"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/base
+        key: base-image-${{ steps.pin.outputs.digest }}
     - run: hack/e2e/run.sh
     - if: always()
       uses: actions/upload-artifact@v7
